@@ -28,6 +28,7 @@ var _practice_hud: Label
 var _boss_hp: ProgressBar
 var _player_hp: ProgressBar
 var _status: Label
+var _echo_status: Label
 var _finished: bool = false
 var _layout_scale: float = 1.0
 var _previous_canvas: Vector2i
@@ -60,6 +61,8 @@ func _ready() -> void:
 		_player.scale = Vector2.ONE * _layout_scale
 	_player.connect(&"health_changed", _on_player_health)
 	_player.connect(&"died", _on_player_died)
+	if player_scene == null:
+		_player.connect(&"echo_changed", _on_echo_changed)
 	add_child(_player)
 
 	_boss = boss_scene.instantiate() as Eclipse
@@ -138,8 +141,10 @@ func _setup_hud() -> void:
 	_add_label(overlay, Vector2(420, 17), Vector2(440, 30), "ECLIPSE", 23)
 	_status = _add_label(overlay, Vector2(400, 66), Vector2(480, 28), "", 16)
 	if player_scene == null:
+		_echo_status = _add_label(overlay, Vector2(44, 70), Vector2(290, 46),
+			"Dash through a hit to charge Echo", 13)
 		_practice_hud = _add_label(overlay, Vector2(220, 658), Vector2(840, 36),
-			"← / →  Move     Space  Jump     J  Strike     Shift  Dash", 18)
+			"A / D  Move     Space  Jump     Left click  Strike     Shift  Dash", 18)
 
 
 func _add_meter(parent: Node, point: Vector2, width: float, color: Color) -> ProgressBar:
@@ -208,9 +213,17 @@ func _on_phase_changed(phase: int) -> void:
 			_status.text = ""
 
 
+func _on_echo_changed(charged: bool) -> void:
+	if _echo_status != null:
+		_echo_status.text = "Echo charged · next strike +2" if charged else "Dash through a hit to charge Echo"
+
+
 func _on_weak_point_sealed() -> void:
 	if not _finished:
 		_status.text = "%s sealed" % _boss.weak_point_name()
+		var strained: String = _boss.strained_limb_name()
+		if not strained.is_empty():
+			_status.text += " · " + strained
 
 
 func _on_player_died() -> void:

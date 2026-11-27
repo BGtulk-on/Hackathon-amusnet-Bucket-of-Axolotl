@@ -2,6 +2,7 @@ extends CharacterBody2D
 
 signal health_changed(current: int, maximum: int)
 signal died
+signal echo_changed(charged: bool)
 
 const MAX_HEALTH: int = 6
 const MOVE_SPEED: float = 285.0
@@ -24,6 +25,18 @@ var _attack_shape: CollisionShape2D
 var _hit_ids: Array[int] = []
 var _attack_damage: int = 1
 var _controls_enabled: bool = true
+var _jump_buffer: float = 0.0
+var _coyote: float = 0.0
+var _attack_buffer: float = 0.0
+var _combo_step: int = 0
+var _combo_remaining: float = 0.0
+var _echo_charged: bool = false
+var _echo_swing: bool = false
+var _dash_rewarded: bool = false
+var _dash_cooldown: float = 0.0
+var _swing_damage: int = 1
+var _clock: float = 0.0
+var _mouse_attack_pending: bool = false
 
 
 func _ready() -> void:
@@ -33,7 +46,7 @@ func _ready() -> void:
 	_bind(&"move_left", KEY_LEFT, KEY_A)
 	_bind(&"move_right", KEY_RIGHT, KEY_D)
 	_bind(&"jump", KEY_SPACE)
-	_bind(&"attack", KEY_J)
+	_bind_attack()
 	_bind(&"dash", KEY_SHIFT)
 	_bind(&"interact", KEY_R)
 
@@ -58,6 +71,25 @@ func _ready() -> void:
 	health_changed.emit(_health, MAX_HEALTH)
 
 
+func _bind_attack() -> void:
+	if not InputMap.has_action(&"attack"):
+		InputMap.add_action(&"attack")
+	for event: InputEvent in InputMap.action_get_events(&"attack"):
+		if event is InputEventKey and (event.physical_keycode == KEY_J or event.keycode == KEY_J):
+			InputMap.action_erase_event(&"attack", event)
+	var click: InputEventMouseButton = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	if not InputMap.action_has_event(&"attack", click):
+		InputMap.action_add_event(&"attack", click)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _controls_enabled and event is InputEventMouseButton:
+		if event.is_action_pressed(&"attack"):
+			_mouse_attack_pending = true
+			_attack_buffer = 0.13
+
+
 func _bind(action: StringName, key: Key, alternate: Key = KEY_NONE) -> void:
 	if not InputMap.has_action(action):
 		InputMap.add_action(action)
@@ -72,6 +104,12 @@ func _bind(action: StringName, key: Key, alternate: Key = KEY_NONE) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_clock += delta
+	_jump_buffer = maxf(0.0, _jump_buffer - delta)
+	_attack_buffer = maxf(0.0, _attack_buffer - delta)
+	_coyote = maxf(0.0, _coyote - delta)
+	_combo_remaining = maxf(0.0, _combo_remaining - delta)
+	_dash_cooldown = maxf(0.0, _dash_cooldown - delta)
 	_invulnerable = maxf(0.0, _invulnerable - delta)
 	_swing = maxf(0.0, _swing - delta)
 	_swing_cooldown = maxf(0.0, _swing_cooldown - delta)
@@ -83,18 +121,21 @@ func _physics_process(delta: float) -> void:
 		return
 	if is_on_floor():
 		_dash_ready = true
+		_coyote = 0.10
+	if _controls_enabled and Input.is_action_just_pressed(&"jump"):
+		_jump_buffer = 0.12
+	if _controls_enabled and Input.is_action_just_pressed(&"attack"):
+		_attack_buffer = 0.13
 	var axis: float = Input.get_axis(&"move_left", &"move_right") if _controls_enabled else 0.0
 	if _dash <= 0.0 and not is_zero_approx(axis):
 		_facing = signf(axis)
-	if _controls_enabled and _dash_ready and _dash <= 0.0 and Input.is_action_just_pressed(&"dash"):
+	if _controls_enabled and _dash_ready and _dash_cooldown <= 0.0 and Input.is_action_just_pressed(&"dash"):
 		_dash = DASH_TIME
 		_dash_ready = false
-	if _controls_enabled and _swing_cooldown <= 0.0 and Input.is_action_just_pressed(&"attack"):
-		_swing = ATTACK_TIME
-		_swing_cooldown = 0.30
-		_attack.position.x = 47.0 * _facing
-		_hit_ids.clear()
-		_attack_shape.disabled = false
+		_dash_rewarded = false
+		_dash_cooldown = 0.44
+	if _controls_enabled and _swing_cooldown <= 0.0 and _attack_buffer > 0.0:
+		_start_swing()
 
 	if _dash > 0.0:
 		_dash = maxf(0.0, _dash - delta)
@@ -102,9 +143,32 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.x = axis * MOVE_SPEED
 		velocity.y = minf(velocity.y + GRAVITY * delta, 760.0)
-		if _controls_enabled and is_on_floor() and Input.is_action_just_pressed(&"jump"):
+		if _controls_enabled and _coyote > 0.0 and _jump_buffer > 0.0:
 			velocity.y = -JUMP_SPEED
+			_coyote = 0.0
+			_jump_buffer = 0.0
 	_move_scaled()
+
+
+func _start_swing() -> void:
+	if _mouse_attack_pending:
+		var horizontal: float = get_global_mouse_position().x - global_position.x
+		if absf(horizontal) > 8.0:
+			_facing = signf(horizontal)
+	_mouse_attack_pending = false
+	_combo_step = (_combo_step + 1) % 3 if _combo_remaining > 0.0 else 0
+	_combo_remaining = 0.70
+	_attack_buffer = 0.0
+	_swing = ATTACK_TIME
+	_swing_cooldown = 0.38 if _combo_step == 2 else 0.30
+	_echo_swing = _echo_charged
+	_swing_damage = _attack_damage + (1 if _combo_step == 2 else 0) + (2 if _echo_swing else 0)
+	if _echo_charged:
+		_echo_charged = false
+		echo_changed.emit(false)
+	_attack.position.x = 47.0 * _facing
+	_hit_ids.clear()
+	_attack_shape.disabled = false
 
 
 func _move_scaled() -> void:
@@ -115,10 +179,29 @@ func _move_scaled() -> void:
 
 
 func take_damage(amount: int) -> void:
-	if amount <= 0 or _invulnerable > 0.0 or _dash > 0.0 or _health <= 0:
+	_receive_damage(amount, true)
+
+
+func take_contact_damage(amount: int) -> void:
+	_receive_damage(amount, false)
+
+
+func _receive_damage(amount: int, grants_echo: bool) -> void:
+	if amount <= 0 or _health <= 0:
+		return
+	if _dash > 0.0:
+		if grants_echo and not _dash_rewarded:
+			_dash_rewarded = true
+			_echo_charged = true
+			echo_changed.emit(true)
+		return
+	if _invulnerable > 0.0:
 		return
 	_health = maxi(0, _health - amount)
 	_invulnerable = 0.9
+	if _echo_charged:
+		_echo_charged = false
+		echo_changed.emit(false)
 	health_changed.emit(_health, MAX_HEALTH)
 	if _health == 0:
 		_swing = 0.0
@@ -132,6 +215,10 @@ func set_attack_damage(amount: int) -> void:
 
 func set_controls_enabled(enabled: bool) -> void:
 	_controls_enabled = enabled
+	if not enabled:
+		_attack_buffer = 0.0
+		_jump_buffer = 0.0
+		_mouse_attack_pending = false
 
 
 func _on_attack_area_entered(area: Area2D) -> void:
@@ -141,7 +228,7 @@ func _on_attack_area_entered(area: Area2D) -> void:
 	var id: int = body.get_instance_id()
 	if not _hit_ids.has(id):
 		_hit_ids.append(id)
-		body.call(&"take_damage", _attack_damage)
+		body.call(&"take_damage", _swing_damage)
 
 
 func _draw() -> void:
@@ -156,10 +243,22 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([
 		Vector2(-17, 18), Vector2(-11, -10), Vector2(10, -10), Vector2(16, 18),
 	]), cloak)
+	var scarf_tip: Vector2 = Vector2(-_facing * 31.0, -3.0 + sin(_clock * 8.0) * 4.0)
+	draw_polyline(PackedVector2Array([Vector2(0, -4), Vector2(-_facing * 18, -7), scarf_tip]),
+		Color("#c789a2"), 5.0, true)
+	draw_line(Vector2(-7, 15), Vector2(-8, 21), Color("#d5c3b1"), 4.0)
+	draw_line(Vector2(7, 15), Vector2(8, 21), Color("#d5c3b1"), 4.0)
 	draw_circle(Vector2(0, -11), 10.0, Color("#211a2b"), true, -1.0, true)
 	draw_line(Vector2(_facing * 2, -11), Vector2(_facing * 9, -11),
 		Color("#fce1ae"), 3.0, true)
+	if _echo_charged:
+		draw_arc(Vector2(0, -7), 25.0, _clock * 2.0, _clock * 2.0 + PI * 1.6,
+			28, Color("#9ceeff"), 2.0, true)
+	var blade_start: Vector2 = Vector2(_facing * 14, 3)
+	draw_line(blade_start, blade_start + Vector2(_facing * 11, -23),
+		Color("#dbe6e0"), 3.0, true)
 	if _swing > 0.0:
 		var sword_angle: float = 0.0 if _attack.position.x > 0.0 else PI
 		draw_arc(Vector2.ZERO, 79.0, sword_angle - 0.50, sword_angle + 0.50,
-			24, Color("#ffe0ad"), 6.0 * (_swing / ATTACK_TIME), true)
+			24, Color("#9ceeff") if _echo_swing else Color("#ffe0ad"),
+			(9.0 if _combo_step == 2 else 6.0) * (_swing / ATTACK_TIME), true)

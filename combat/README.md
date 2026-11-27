@@ -1,6 +1,6 @@
 # Eclipse combat playtest
 
-Open `combat/arena/arena.tscn` in Godot 4.7.2 and press F6. Move with the arrows or A/D, jump with Space, strike with J, and dash with Shift. Press R after a win or loss to restart.
+Open `combat/arena/arena.tscn` in Godot 4.7.2 and press F6. Move with the arrows or A/D, jump with Space, strike with the left mouse button, and dash with Shift. Press R after a win or loss to restart.
 
 The arena defaults to the 1920×1080 challenge layout. Eclipse has 24 HP, most major attacks deal 3 HP, and punish windows are shorter. The rooted body’s marked lower sides deal 1 HP on contact. The upper islands give you a route to the crown and flanks above the contact zone. The inner gap beside either upper island leaves room to drop or retreat.
 
@@ -12,11 +12,21 @@ After the opening jab and cast, Eclipse varies its attacks with your position an
 
 Enable **Practice Enemy** on the arena root to add an Ash Crawler on the right. It patrols, marks its lunge direction, and recovers after each lunge. It takes two practice sword hits to defeat. The enemy prefab is at `combat/enemy/ash_crawler.tscn`.
 
+## The Echo duelist
+
+Left click strikes toward the cursor's side. Three consecutive clicks form a sword sequence, with +1 damage on its final strike. Early clicks and jumps are buffered briefly, and a short grace period lets you jump just after leaving a ledge. Shift dashes through attacks, with one dash per jump and a short cooldown on the ground.
+
+Dashing through an enemy hit charges Echo. The blue ring and HUD confirm the charge. Your next strike spends it for +2 damage, including a missed strike. Taking damage removes it. Body contact cannot grant Echo.
+
+A clean hit to either tentacle's weak point strains that limb for Eclipse's next decision. The jab tentacle injury forces a magic attack. The magic tentacle injury forces a jab or fault. Crosslash is unavailable during that response because it needs both limbs. Watch the scar and the HUD to anticipate the response.
+
+The character now has a trailing scarf, a visible blade, and a glowing Echo ring. These are combat-owned placeholder visuals for the practice avatar.
+
 ## Moving weak points
 
 In Challenge Mode, a broken ring previews the next weak point during windup. Choose your route before the ring turns solid gold. Eclipse picks from seven spots based on your side and height, with no immediate repeats. Tentacle roots and tips are reachable from the floor with a jump or a slash, flanks from a higher jump or island, and the crown from the upper islands.
 
-A point seals after one clean hit. With the practice sword, a tip hit deals 1 HP, a root or flank hit deals 2 HP, and a crown hit deals 3 HP. The outer ring shows the time left, and farther openings give you extra time to reach them. A reflected orb still deals direct damage and opens the marked point for a follow-up.
+A point seals after one clean hit. With the first practice sword strike, a tip hit deals 1 HP, a root or flank hit deals 2 HP, and a crown hit deals 3 HP. The outer ring shows the time left, and farther openings give you extra time to reach them. A reflected orb still deals direct damage and opens the marked point for a follow-up.
 
 ## Handoff
 

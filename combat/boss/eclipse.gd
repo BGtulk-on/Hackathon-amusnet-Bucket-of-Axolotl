@@ -68,6 +68,7 @@ var _contact_remaining: float = 0.0
 var _weak_point: WeakPoint = WeakPoint.NONE
 var _previous_weak_point: WeakPoint = WeakPoint.NONE
 var _weak_point_spent: bool = false
+var _strained_limb: int = 0
 var _weak_point_shape: CircleShape2D
 var _strikes: Array[Rect2] = []
 var _strike_index: int = 0
@@ -120,6 +121,7 @@ func start_intro() -> void:
 	_opening_attacks = 0
 	_late_pattern_shown = false
 	_previous_weak_point = WeakPoint.NONE
+	_strained_limb = 0
 	_enter(Phase.INTRO, 1.15)
 
 
@@ -139,6 +141,11 @@ func take_damage(amount: int) -> void:
 		_weak_point_spent = true
 		_weak_point_hurtbox.set_deferred(&"monitorable", false)
 		amount += WEAK_POINT_BONUS[_weak_point]
+		match _weak_point:
+			WeakPoint.LEFT_ROOT, WeakPoint.LEFT_TIP:
+				_strained_limb = -1
+			WeakPoint.RIGHT_ROOT, WeakPoint.RIGHT_TIP:
+				_strained_limb = 1
 		weak_point_sealed.emit()
 	_apply_damage(amount)
 
@@ -151,6 +158,14 @@ func is_weak_point_open() -> bool:
 
 func is_crown_open() -> bool:
 	return is_weak_point_open() and (not challenge_mode or _weak_point == WeakPoint.CROWN)
+
+
+func strained_limb_name() -> String:
+	if _strained_limb < 0:
+		return "Jab tentacle strained"
+	if _strained_limb > 0:
+		return "Magic tentacle strained"
+	return ""
 
 
 func weak_point_name() -> String:
@@ -296,6 +311,17 @@ func _advance_phase() -> void:
 
 
 func _choose_attack() -> Attack:
+	if challenge_mode and _strained_limb != 0:
+		var available: Array[Attack]
+		if _strained_limb < 0:
+			available = [Attack.ORB, Attack.DELAYED_ORB, Attack.RIFT]
+		else:
+			available = [Attack.JAB, Attack.DOUBLE_JAB, Attack.FAULT]
+		if not is_desperate():
+			available.erase(Attack.DELAYED_ORB)
+			available.erase(Attack.DOUBLE_JAB)
+		available.erase(_attack)
+		return available[_random.randi_range(0, available.size() - 1)]
 	if _opening_attacks < 2:
 		_opening_attacks += 1
 		return Attack.JAB if _opening_attacks == 1 else Attack.ORB
@@ -339,6 +365,7 @@ func _choose_attack() -> Attack:
 
 
 func _begin_attack(attack: Attack) -> void:
+	_strained_limb = 0
 	if challenge_mode:
 		_pick_weak_point(to_local(_target.global_position))
 	_attack = attack
@@ -400,7 +427,10 @@ func _check_contact(delta: float) -> void:
 		return
 	if _overlaps_target(CONTACT.size, Transform2D(0.0, CONTACT.get_center())):
 		_contact_remaining = 0.28
-		_target.call(&"take_damage", 1)
+		if _target.has_method(&"take_contact_damage"):
+			_target.call(&"take_contact_damage", 1)
+		else:
+			_target.call(&"take_damage", 1)
 
 
 func _enter(phase: Phase, seconds: float) -> void:
@@ -542,6 +572,10 @@ func _draw() -> void:
 				Color(CRIMSON, 0.45), 2.0, 8.0, true, true)
 	if challenge_mode and _weak_point != WeakPoint.NONE:
 		_draw_weak_point()
+	if _strained_limb != 0:
+		var scar: Vector2 = Vector2(118 * _strained_limb, -65)
+		draw_line(scar - Vector2(9, 9), scar + Vector2(9, 9), CRIMSON, 3.0, true)
+		draw_line(scar + Vector2(-9, 9), scar + Vector2(9, -9), CRIMSON, 3.0, true)
 
 
 func _draw_weak_point() -> void:

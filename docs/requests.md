@@ -8,3 +8,4 @@ Ask another role for a change here: who, what, why.
 | Combat | Lead | Confirm the arena FlowStep data and wire the Chronospike flag to the spear override in `combat/arena/arena.gd`. F6 uses the arena's exported defaults. | Pending |
 | Combat | Level & Environment | Preserve routes to Eclipse's crown from both flanks and an island above the rooted body. The practice layout is in `combat/arena/arena.tscn`. | Pending |
 | Combat | Art, UI, Audio & VFX | Provide Eclipse and Ash Crawler art direction and asset names in the asset guide. Preserve distinct jab/cast silhouettes and visible crown states. | Pending |
+| Combat | Lead | The practice avatar now uses left mouse attack, buffered jump/attack input, a three-strike combo, and Echo charge from dodging an attack. Move the approved player behavior into core/player when integrating. Optional take_contact_damage(amount) preserves dash immunity without granting Echo from body contact. | Pending |

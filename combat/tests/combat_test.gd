@@ -110,6 +110,8 @@ func _run() -> void:
 	await _test_ledge_clearance()
 	await _frames(2)
 	await _test_weak_points()
+	await _frames(2)
+	await _test_echo_combat()
 	if _failures == 0:
 		print("Combat test passed.")
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -321,12 +323,12 @@ func _test_weak_points() -> void:
 	await _frames(5)
 	_place(player, Vector2(655, 864))
 	await _swing()
-	_check(boss.current_health == 22 and not boss.is_weak_point_open(),
+	_check(boss.current_health == 21 and not boss.is_weak_point_open(),
 		"the selected root takes a boosted hit and seals")
 	await _frames(5)
 	_place(player, Vector2(655, 864))
 	await _swing()
-	_check(boss.current_health == 22, "a second slash cannot damage a spent weak point")
+	_check(boss.current_health == 21, "a second slash cannot damage a spent weak point")
 	var tested: Array[Eclipse.WeakPoint] = [
 		Eclipse.WeakPoint.LEFT_FLANK, Eclipse.WeakPoint.RIGHT_FLANK, Eclipse.WeakPoint.RIGHT_ROOT,
 		Eclipse.WeakPoint.LEFT_TIP, Eclipse.WeakPoint.RIGHT_TIP,
@@ -345,8 +347,73 @@ func _test_weak_points() -> void:
 		boss._enter(Eclipse.Phase.RECOVER, 2.0)
 		await _frames(5)
 		await _swing()
-		var damage: int = 1 + Eclipse.WEAK_POINT_BONUS[point]
+		var damage: int = player.get(&"_swing_damage") + Eclipse.WEAK_POINT_BONUS[point]
 		_check(boss.current_health == before - damage, "%s is physically hittable" % boss.weak_point_name())
+	arena.queue_free()
+
+
+func _test_echo_combat() -> void:
+	var arena: Node2D = ARENA.instantiate() as Node2D
+	add_child(arena)
+	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
+	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
+	await _frames(5)
+	boss.stop_attacks()
+	var click: InputEventMouseButton = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	var old_key: InputEventKey = InputEventKey.new()
+	old_key.physical_keycode = KEY_J
+	_check(InputMap.action_has_event(&"attack", click)
+		and not InputMap.action_has_event(&"attack", old_key), "left mouse replaces J for attack")
+
+	Input.action_press(&"dash")
+	await _frames(2)
+	Input.action_release(&"dash")
+	player.call(&"take_contact_damage", 1)
+	_check(not player.get(&"_echo_charged"), "body contact cannot charge Echo")
+	player.call(&"take_damage", 3)
+	_check(player.get(&"_echo_charged") and player.get(&"_health") == 6,
+		"dashing through an attack charges Echo and avoids damage")
+	await _frames(12)
+	boss._weak_point = Eclipse.WeakPoint.LEFT_ROOT
+	boss._weak_point_spent = false
+	boss._enter(Eclipse.Phase.RECOVER, 2.0)
+	_place(player, Vector2(655, 864))
+	await _swing()
+	_check(boss.current_health == 20 and not player.get(&"_echo_charged"),
+		"Echo is spent on a strike for two bonus damage")
+	var forbidden: bool = false
+	for index: int in range(20):
+		forbidden = forbidden or boss._choose_attack() in [
+			Eclipse.Attack.JAB, Eclipse.Attack.DOUBLE_JAB, Eclipse.Attack.FAULT, Eclipse.Attack.SWEEP,
+		]
+	_check(not forbidden, "straining the jab tentacle forces a magic response")
+	boss._strained_limb = 1
+	forbidden = false
+	for index: int in range(20):
+		forbidden = forbidden or boss._choose_attack() in [
+			Eclipse.Attack.ORB, Eclipse.Attack.DELAYED_ORB, Eclipse.Attack.RIFT, Eclipse.Attack.SWEEP,
+		]
+	_check(not forbidden, "straining the magic tentacle forces a physical response")
+	_place(player, Vector2(200, 901))
+	await _frames(7)
+	await _swing()
+	await _frames(7)
+	await _swing()
+	_check(player.get(&"_combo_step") == 2 and player.get(&"_swing_damage") == 2,
+		"the third consecutive strike is a heavier finisher")
+	await _frames(50)
+	await _swing()
+	_check(player.get(&"_combo_step") == 0, "pausing resets the sword sequence")
+	await _frames(46)
+	click.position = Vector2(100, 850)
+	click.global_position = click.position
+	click.pressed = true
+	get_viewport().push_input(click)
+	await _frames(2)
+	_check(player.get(&"_swing") > 0.0, "a mouse click through the viewport starts a strike")
+	click.pressed = false
+	get_viewport().push_input(click)
 	arena.queue_free()
 
 
