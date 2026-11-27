@@ -1,0 +1,211 @@
+extends Node2D
+
+const PRACTICE_PLAYER: Script = preload("res://combat/arena/practice_player.gd")
+const PRACTICE_ENEMY: PackedScene = preload("res://combat/enemy/ash_crawler.tscn")
+const SOLIDS: Array[Rect2] = [
+	Rect2(0, 620, 1280, 100),
+	Rect2(-32, 0, 32, 720),
+	Rect2(1280, 0, 32, 720),
+]
+const ISLANDS: Array[Rect2] = [
+	Rect2(272, 498, 148, 16), Rect2(445, 387, 112, 16),
+	Rect2(590, 258, 100, 16),
+	Rect2(723, 387, 112, 16), Rect2(860, 498, 148, 16),
+]
+
+@export var boss_scene: PackedScene
+@export var player_scene: PackedScene
+@export var boss_health: int = 12
+@export var has_spear: bool = false
+@export var practice_enemy: bool = false
+
+var _boss: Eclipse
+var _player: Node2D
+var _enemy: Node2D
+var _practice_hud: Label
+var _boss_hp: ProgressBar
+var _player_hp: ProgressBar
+var _status: Label
+var _finished: bool = false
+
+
+func _ready() -> void:
+	for solid: Rect2 in SOLIDS:
+		_add_surface(solid, false)
+	for island: Rect2 in ISLANDS:
+		_add_surface(island, true)
+
+	_add_foreground()
+	_setup_hud()
+	_player = player_scene.instantiate() as Node2D if player_scene != null else PRACTICE_PLAYER.new()
+	_player.position = Vector2(186, 580)
+	_player.connect(&"health_changed", _on_player_health)
+	_player.connect(&"died", _on_player_died)
+	add_child(_player)
+
+	_boss = boss_scene.instantiate() as Eclipse
+	_boss.position = Vector2(640, 620)
+	_boss.start_automatically = false
+	_boss.health_changed.connect(_on_boss_health)
+	_boss.died.connect(_on_boss_died)
+	_boss.phase_changed.connect(_on_phase_changed)
+	_apply_consequences()
+	add_child(_boss)
+	_boss.start_intro()
+
+	if practice_enemy:
+		_enemy = PRACTICE_ENEMY.instantiate() as Node2D
+		_enemy.position = Vector2(1020, 600)
+		add_child(_enemy)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if player_scene == null and _finished and event.is_action_pressed(&"interact"):
+		get_tree().reload_current_scene()
+
+
+func _apply_consequences() -> void:
+	_boss.configure(has_spear, boss_health)
+
+
+func _add_surface(rect: Rect2, one_way: bool) -> void:
+	var surface: StaticBody2D = StaticBody2D.new()
+	surface.position = rect.get_center()
+	surface.collision_mask = 0
+	var collider: CollisionShape2D = CollisionShape2D.new()
+	var shape: RectangleShape2D = RectangleShape2D.new()
+	shape.size = rect.size
+	collider.shape = shape
+	collider.one_way_collision = one_way
+	surface.add_child(collider)
+	add_child(surface)
+
+
+func _add_foreground() -> void:
+	var ground: Polygon2D = Polygon2D.new()
+	var bounds: Rect2 = SOLIDS[0]
+	var right_edge: Vector2 = Vector2(bounds.end.x, bounds.position.y)
+	ground.polygon = PackedVector2Array([
+		bounds.position, right_edge, bounds.end, Vector2(bounds.position.x, bounds.end.y),
+	])
+	ground.color = Color("#251b30")
+	ground.z_index = 4
+	var edge: Line2D = Line2D.new()
+	edge.points = PackedVector2Array([bounds.position, right_edge])
+	edge.width = 3.0
+	edge.default_color = Color("#735470")
+	ground.add_child(edge)
+	add_child(ground)
+
+
+func _setup_hud() -> void:
+	var overlay: CanvasLayer = CanvasLayer.new()
+	add_child(overlay)
+	_player_hp = _add_meter(overlay, Vector2(44, 51), 160.0, Color("#7eb5a6"))
+	_boss_hp = _add_meter(overlay, Vector2(420, 51), 440.0, Color("#bc5975"))
+	_add_label(overlay, Vector2(44, 24), Vector2(160, 26), "VITALITY", 14)
+	_add_label(overlay, Vector2(420, 17), Vector2(440, 30), "ECLIPSE", 23)
+	_status = _add_label(overlay, Vector2(400, 66), Vector2(480, 28), "", 16)
+	if player_scene == null:
+		_practice_hud = _add_label(overlay, Vector2(220, 658), Vector2(840, 36),
+			"← / →  Move     Space  Jump     J  Strike     Shift  Dash", 18)
+
+
+func _add_meter(parent: Node, point: Vector2, width: float, color: Color) -> ProgressBar:
+	var meter: ProgressBar = ProgressBar.new()
+	var fill: StyleBoxFlat = StyleBoxFlat.new()
+	var background: StyleBoxFlat = StyleBoxFlat.new()
+	fill.bg_color = color
+	background.bg_color = Color("#392d47")
+	meter.add_theme_stylebox_override(&"fill", fill)
+	meter.add_theme_stylebox_override(&"background", background)
+	meter.show_percentage = false
+	meter.position = point
+	meter.size = Vector2(width, 10)
+	parent.add_child(meter)
+	return meter
+
+
+func _add_label(parent: Node, point: Vector2, dimensions: Vector2, caption: String,
+		font_size: int) -> Label:
+	var label: Label = Label.new()
+	label.position = point
+	label.size = dimensions
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override(&"font_size", font_size)
+	label.add_theme_color_override(&"font_color", Color("#f2d9c7"))
+	label.text = caption
+	parent.add_child(label)
+	return label
+
+
+func _on_boss_health(current: int, maximum: int) -> void:
+	_boss_hp.max_value = maximum
+	_boss_hp.value = current
+
+
+func _on_player_health(current: int, maximum: int) -> void:
+	_player_hp.max_value = maximum
+	_player_hp.value = current
+
+
+func _on_phase_changed(phase: int) -> void:
+	if _finished:
+		return
+	match phase:
+		Eclipse.Phase.JAB_WINDUP:
+			_status.text = "Step out of the amber line"
+		Eclipse.Phase.RECOVER:
+			_status.text = "Crown exposed"
+		Eclipse.Phase.CAST, Eclipse.Phase.ORB:
+			_status.text = "Strike the orb to send it back"
+		Eclipse.Phase.STAGGERED:
+			_status.text = "Crown staggered"
+		_:
+			_status.text = ""
+
+
+func _on_player_died() -> void:
+	if _finished:
+		return
+	_finished = true
+	_boss.stop_attacks()
+	_status.text = "You fell"
+	if _practice_hud != null:
+		_practice_hud.text = "Press R to retry"
+
+
+func _on_boss_died() -> void:
+	_finished = true
+	if is_instance_valid(_enemy):
+		_enemy.queue_free()
+	_player.call(&"set_controls_enabled", false)
+	_status.text = "Eclipse defeated"
+	if _practice_hud != null:
+		_practice_hud.text = "Press R to fight again"
+		return
+	var flow: Node = get_node_or_null("/root/GameFlow")
+	if flow != null and flow.get("current_step") != null:
+		flow.call_deferred(&"advance")
+
+
+func _draw() -> void:
+	draw_rect(Rect2(0, 0, 1280, 720), Color("#181426"))
+	draw_circle(Vector2(640, 309), 212.0, Color("#21182f"), true, -1.0, true)
+	draw_circle(Vector2(640, 309), 164.0, Color("#2c1d39"), true, -1.0, true)
+	for index: int in range(15):
+		var x: float = float(index) * 97.0
+		var height: float = 72.0 + 33.0 * float(index % 5)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(x - 62, 620), Vector2(x - 12, 620 - height),
+			Vector2(x + 34, 643 - height), Vector2(x + 67, 620),
+		]), Color("#221a31"))
+	for island: Rect2 in ISLANDS:
+		draw_colored_polygon(PackedVector2Array([
+			island.position, Vector2(island.end.x, island.position.y),
+			island.end - Vector2(14, 0), island.get_center() + Vector2(11, 33),
+			Vector2(island.position.x + 20, island.end.y + 13),
+		]), Color("#46334d"))
+		draw_line(island.position, Vector2(island.end.x, island.position.y),
+			Color("#a28295"), 3.0, true)

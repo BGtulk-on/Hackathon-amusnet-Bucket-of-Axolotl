@@ -1,0 +1,162 @@
+extends Node
+
+const ARENA: PackedScene = preload("res://combat/arena/arena.tscn")
+const ENEMY: PackedScene = preload("res://combat/enemy/ash_crawler.tscn")
+
+var _phase: int = -1
+var _player_health: int = 6
+var _failures: int = 0
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var arena: Node2D = ARENA.instantiate() as Node2D
+	add_child(arena)
+	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
+	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
+	boss.phase_changed.connect(func(phase: int) -> void: _phase = phase)
+	player.connect(&"health_changed",
+		func(current: int, _maximum: int) -> void: _player_health = current)
+	boss.stop_attacks()
+	await _frames(25)
+	await _jump_right(34)
+	_check(absf(player.position.y - 479.0) < 3.0, "first island is reachable")
+	await _jump_right(34)
+	_check(absf(player.position.y - 368.0) < 3.0, "second island is reachable")
+	await _jump_right(28)
+	_check(absf(player.position.y - 239.0) < 3.0, "center island clears the worm")
+	await _move_right(39)
+	await _frames(35)
+	_check(player.position.x > 760.0, "a player can cross to the right flank")
+
+	_place(player, Vector2(240, 601))
+	boss.start_intro()
+	boss.take_damage(1)
+	_check(boss.current_health == 12, "closed crown resists damage")
+	await _wait_phase(Eclipse.Phase.JAB_WINDUP)
+	await _frames(33)
+	Input.action_press(&"jump")
+	await _frames(1)
+	Input.action_release(&"jump")
+	await _wait_phase(Eclipse.Phase.RECOVER)
+	_check(_player_health == 6, "jumping after the jab locks avoids the hit")
+	_check(boss.is_crown_open(), "jab recovery exposes the crown")
+
+	_place(player, Vector2(565, 333))
+	await _swing()
+	_check(boss.current_health == 11, "one slash damages the exposed crown once")
+
+	_place(player, Vector2(977, 601))
+	Input.action_press(&"move_left")
+	await _frames(2)
+	Input.action_release(&"move_left")
+	await _wait_phase(Eclipse.Phase.ORB)
+	var orb: CinderOrb = boss.get_node_or_null("CinderOrb") as CinderOrb
+	_check(orb != null, "magic tentacle launches an orb")
+	for frame: int in range(140):
+		if not is_instance_valid(orb):
+			break
+		var offset: Vector2 = orb.global_position - player.global_position
+		if offset.x >= -77.0 and offset.x <= -18.0 and absf(offset.y) < 36.0:
+			await _swing()
+			break
+		await _frames(1)
+	await _wait_phase(Eclipse.Phase.STAGGERED)
+	_check(boss.current_health == 8, "sword reflection returns damage to the crown")
+	_check(_player_health == 6, "the reflected orb does not hurt the player")
+	_check(boss.is_crown_open(), "return leaves the crown vulnerable")
+
+	_place(player, Vector2(240, 601))
+	await _wait_phase(Eclipse.Phase.JAB)
+	await _wait_phase(Eclipse.Phase.RECOVER)
+	_check(_player_health == 4, "remaining in the jab takes one hit")
+	_place(player, Vector2(1050, 601))
+	var crawler: AshCrawler = ENEMY.instantiate() as AshCrawler
+	crawler.position = Vector2(1170, 604)
+	arena.add_child(crawler)
+	await _frames(60)
+	_check(_player_health == 3, "crawler windup leads to one lunge hit")
+	boss.stop_attacks()
+	_place(player, crawler.position - Vector2(54, 6))
+	Input.action_press(&"move_right")
+	await _frames(1)
+	Input.action_release(&"move_right")
+	var kills: Array[int] = [0]
+	crawler.died.connect(func() -> void: kills[0] += 1)
+	await _swing()
+	await _frames(12)
+	await _swing()
+	_check(kills[0] == 1, "two sword hits defeat the crawler")
+	crawler.queue_free()
+
+	arena.queue_free()
+	await _frames(2)
+	arena = ARENA.instantiate() as Node2D
+	arena.set(&"boss_health", 1)
+	add_child(arena)
+	boss = get_tree().get_first_node_in_group(&"boss") as Eclipse
+	boss.phase_changed.connect(func(phase: int) -> void: _phase = phase)
+	var deaths: Array[int] = [0]
+	boss.died.connect(func() -> void: deaths[0] += 1)
+	await _wait_phase(Eclipse.Phase.RECOVER)
+	boss.take_damage(1)
+	boss.take_damage(1)
+	await _frames(2)
+	_check(boss.current_health == 0 and _phase == Eclipse.Phase.DEFEATED,
+		"zero health ends the encounter")
+	_check(deaths[0] == 1, "boss death emits once")
+	_check((boss.get_node("RootedBody/CollisionShape2D") as CollisionShape2D).disabled,
+		"boss defeat clears the path")
+	if _failures == 0:
+		print("Combat test passed.")
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _place(player: CharacterBody2D, point: Vector2) -> void:
+	player.position = point
+	player.velocity = Vector2.ZERO
+
+
+func _jump_right(travel_frames: int) -> void:
+	Input.action_press(&"jump")
+	await _move_right(1)
+	Input.action_release(&"jump")
+	await _move_right(travel_frames - 1)
+	await _frames(38)
+
+
+func _move_right(frame_count: int) -> void:
+	Input.action_press(&"move_right")
+	await _frames(frame_count)
+	Input.action_release(&"move_right")
+
+
+func _swing() -> void:
+	Input.action_press(&"attack")
+	await _frames(1)
+	Input.action_release(&"attack")
+	await _frames(16)
+
+
+func _wait_phase(phase: int) -> void:
+	for frame: int in range(500):
+		if _phase == phase:
+			return
+		await _frames(1)
+	_check(false, "phase %s arrived in time (current %s)" % [phase, _phase])
+
+
+func _frames(count: int) -> void:
+	for frame: int in range(count):
+		await get_tree().physics_frame
+
+
+func _check(condition: bool, description: String) -> void:
+	if condition:
+		print("PASS  ", description)
+	else:
+		_failures += 1
+		push_error("FAIL  " + description)
