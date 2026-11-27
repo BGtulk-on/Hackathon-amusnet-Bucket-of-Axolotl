@@ -114,6 +114,8 @@ func _run() -> void:
 	await _test_echo_combat()
 	await _frames(2)
 	await _test_precise_tentacles()
+	await _frames(2)
+	await _test_attack_direction()
 	if _failures == 0:
 		print("Combat test passed.")
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -411,11 +413,11 @@ func _test_echo_combat() -> void:
 	click.position = Vector2(100, 850)
 	click.global_position = click.position
 	click.pressed = true
-	get_viewport().push_input(click)
+	get_viewport().push_input(click, true)
 	await _frames(2)
 	_check(player.get(&"_swing") > 0.0, "a mouse click through the viewport starts a strike")
 	click.pressed = false
-	get_viewport().push_input(click)
+	get_viewport().push_input(click, true)
 	arena.queue_free()
 
 
@@ -451,6 +453,57 @@ func _test_precise_tentacles() -> void:
 	boss._check_limb_paths(boss._pattern_paths(strike, 0.0), 24.0)
 	_check(player.get(&"_health") == 3,
 		"the unextended end of a descending rift tentacle is safe")
+	arena.queue_free()
+
+
+func _test_attack_direction() -> void:
+	var arena: Node2D = ARENA.instantiate() as Node2D
+	add_child(arena)
+	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
+	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
+	boss.stop_attacks()
+	await _frames(20)
+	var attack: Area2D = player.get(&"_attack")
+	var collider: CollisionShape2D = player.get(&"_attack_shape")
+	var blade: ConvexPolygonShape2D = collider.shape as ConvexPolygonShape2D
+	for side: float in [-1.0, -1.0, 1.0, -1.0, 1.0]:
+		await _frames(27)
+		var click: InputEventMouseButton = InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = player.get_global_transform_with_canvas() * Vector2(side * 180.0, 0)
+		click.pressed = true
+		get_viewport().push_input(click, true)
+		await _frames(2)
+		click.pressed = false
+		get_viewport().push_input(click, true)
+		var aligned: bool = true
+		for vertex: Vector2 in blade.points:
+			var local_vertex: Vector2 = player.to_local(attack.to_global(vertex))
+			aligned = aligned and local_vertex.x * side > 0.0
+		_check(aligned and player.get(&"_swing_facing") == side,
+			"repeated and alternating clicks keep the hitbox on the clicked side")
+		Input.action_press(&"move_right" if side < 0.0 else &"move_left")
+		await _frames(4)
+		Input.action_release(&"move_right")
+		Input.action_release(&"move_left")
+		_check(player.get(&"_swing_facing") == side,
+			"turning during a swing preserves its attack direction")
+
+	await _frames(30)
+	player.set(&"_swing_cooldown", 0.09)
+	var buffered: InputEventMouseButton = InputEventMouseButton.new()
+	buffered.button_index = MOUSE_BUTTON_LEFT
+	buffered.position = player.get_global_transform_with_canvas() * Vector2(-100, 0)
+	buffered.pressed = true
+	get_viewport().push_input(buffered, true)
+	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
+	motion.position = player.get_global_transform_with_canvas() * Vector2(200, 0)
+	get_viewport().push_input(motion, true)
+	await _frames(8)
+	buffered.pressed = false
+	get_viewport().push_input(buffered, true)
+	_check(player.get(&"_swing") > 0.0 and player.get(&"_swing_facing") == -1.0,
+		"a buffered click preserves its direction when the mouse moves")
 	arena.queue_free()
 
 

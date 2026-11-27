@@ -39,6 +39,9 @@ var _dash_cooldown: float = 0.0
 var _swing_damage: int = 1
 var _clock: float = 0.0
 var _mouse_attack_pending: bool = false
+var _pending_attack_facing: float = 1.0
+var _swing_facing: float = 1.0
+var _dash_facing: float = 1.0
 var _slash_polygon: PackedVector2Array = PackedVector2Array()
 
 
@@ -96,6 +99,8 @@ func _bind_attack() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _controls_enabled and event is InputEventMouseButton:
 		if event.is_action_pressed(&"attack"):
+			var local_click: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
+			_pending_attack_facing = _facing if absf(local_click.x) < 8.0 else signf(local_click.x)
 			_mouse_attack_pending = true
 			_attack_buffer = 0.13
 
@@ -117,6 +122,8 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	_jump_buffer = maxf(0.0, _jump_buffer - delta)
 	_attack_buffer = maxf(0.0, _attack_buffer - delta)
+	if _attack_buffer <= 0.0:
+		_mouse_attack_pending = false
 	_coyote = maxf(0.0, _coyote - delta)
 	_combo_remaining = maxf(0.0, _combo_remaining - delta)
 	_dash_cooldown = maxf(0.0, _dash_cooldown - delta)
@@ -134,13 +141,15 @@ func _physics_process(delta: float) -> void:
 		_coyote = 0.10
 	if _controls_enabled and Input.is_action_just_pressed(&"jump"):
 		_jump_buffer = 0.12
-	if _controls_enabled and Input.is_action_just_pressed(&"attack"):
+	if _controls_enabled and Input.is_action_just_pressed(&"attack") \
+			and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_attack_buffer = 0.13
 	var axis: float = Input.get_axis(&"move_left", &"move_right") if _controls_enabled else 0.0
 	if _dash <= 0.0 and not is_zero_approx(axis):
 		_facing = signf(axis)
 	if _controls_enabled and _dash_ready and _dash_cooldown <= 0.0 and Input.is_action_just_pressed(&"dash"):
 		_dash = DASH_TIME
+		_dash_facing = _facing
 		_dash_ready = false
 		_dash_rewarded = false
 		_dash_cooldown = 0.44
@@ -149,7 +158,7 @@ func _physics_process(delta: float) -> void:
 
 	if _dash > 0.0:
 		_dash = maxf(0.0, _dash - delta)
-		velocity = Vector2(_facing * 610.0, 0.0)
+		velocity = Vector2(_dash_facing * 610.0, 0.0)
 	else:
 		velocity.x = axis * MOVE_SPEED
 		velocity.y = minf(velocity.y + GRAVITY * delta, 760.0)
@@ -161,10 +170,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _start_swing() -> void:
-	if _mouse_attack_pending:
-		var horizontal: float = get_global_mouse_position().x - global_position.x
-		if absf(horizontal) > 8.0:
-			_facing = signf(horizontal)
+	_swing_facing = _pending_attack_facing if _mouse_attack_pending else _facing
+	_facing = _swing_facing
 	_mouse_attack_pending = false
 	_combo_step = (_combo_step + 1) % 3 if _combo_remaining > 0.0 else 0
 	_combo_remaining = 0.70
@@ -176,8 +183,8 @@ func _start_swing() -> void:
 	if _echo_charged:
 		_echo_charged = false
 		echo_changed.emit(false)
-	_attack.position.x = 47.0 * _facing
-	_attack.scale.x = _facing
+	_attack.position = Vector2(47.0 * _swing_facing, 0.0)
+	_attack.rotation = 0.0 if _swing_facing > 0.0 else PI
 	_hit_ids.clear()
 	_attack_shape.disabled = false
 
@@ -269,9 +276,9 @@ func _draw() -> void:
 	draw_line(blade_start, blade_start + Vector2(_facing * 11, -23),
 		Color("#dbe6e0"), 3.0, true)
 	if _swing > 0.0:
-		var sword_angle: float = 0.0 if _attack.position.x > 0.0 else PI
+		var sword_angle: float = 0.0 if _swing_facing > 0.0 else PI
 		var slash: PackedVector2Array = PackedVector2Array()
-		var side: float = signf(_attack.position.x)
+		var side: float = _swing_facing
 		for point: Vector2 in _slash_polygon:
 			slash.append(Vector2(point.x * side, point.y))
 		var slash_color: Color = Color("#9ceeff") if _echo_swing else Color("#ffe0ad")
