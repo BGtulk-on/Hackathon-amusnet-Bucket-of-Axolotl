@@ -10,6 +10,8 @@ const JUMP_SPEED: float = 552.0
 const GRAVITY: float = 1050.0
 const DASH_TIME: float = 0.15
 const ATTACK_TIME: float = 0.18
+const SWORD_REACH: float = 88.0
+const SWORD_HALF_ANGLE: float = 0.50
 
 var movement_scale: float = 1.0
 
@@ -37,6 +39,7 @@ var _dash_cooldown: float = 0.0
 var _swing_damage: int = 1
 var _clock: float = 0.0
 var _mouse_attack_pending: bool = false
+var _slash_polygon: PackedVector2Array = PackedVector2Array()
 
 
 func _ready() -> void:
@@ -61,8 +64,15 @@ func _ready() -> void:
 	_attack.collision_layer = 8
 	_attack.collision_mask = 4
 	_attack_shape = CollisionShape2D.new()
-	var blade: RectangleShape2D = RectangleShape2D.new()
-	blade.size = Vector2(83, 66)
+	var blade: ConvexPolygonShape2D = ConvexPolygonShape2D.new()
+	_slash_polygon.append(Vector2(8, 0))
+	for index: int in range(13):
+		var angle: float = lerpf(-SWORD_HALF_ANGLE, SWORD_HALF_ANGLE, float(index) / 12.0)
+		_slash_polygon.append(Vector2.from_angle(angle) * SWORD_REACH)
+	var local_blade: PackedVector2Array = PackedVector2Array()
+	for point: Vector2 in _slash_polygon:
+		local_blade.append(point - Vector2(47, 0))
+	blade.points = local_blade
 	_attack_shape.shape = blade
 	_attack_shape.disabled = true
 	_attack.add_child(_attack_shape)
@@ -167,6 +177,7 @@ func _start_swing() -> void:
 		_echo_charged = false
 		echo_changed.emit(false)
 	_attack.position.x = 47.0 * _facing
+	_attack.scale.x = _facing
 	_hit_ids.clear()
 	_attack_shape.disabled = false
 
@@ -259,6 +270,12 @@ func _draw() -> void:
 		Color("#dbe6e0"), 3.0, true)
 	if _swing > 0.0:
 		var sword_angle: float = 0.0 if _attack.position.x > 0.0 else PI
-		draw_arc(Vector2.ZERO, 79.0, sword_angle - 0.50, sword_angle + 0.50,
+		var slash: PackedVector2Array = PackedVector2Array()
+		var side: float = signf(_attack.position.x)
+		for point: Vector2 in _slash_polygon:
+			slash.append(Vector2(point.x * side, point.y))
+		var slash_color: Color = Color("#9ceeff") if _echo_swing else Color("#ffe0ad")
+		draw_colored_polygon(slash, Color(slash_color, 0.18 * (_swing / ATTACK_TIME)))
+		draw_arc(Vector2.ZERO, SWORD_REACH, sword_angle - SWORD_HALF_ANGLE, sword_angle + SWORD_HALF_ANGLE,
 			24, Color("#9ceeff") if _echo_swing else Color("#ffe0ad"),
 			(9.0 if _combo_step == 2 else 6.0) * (_swing / ATTACK_TIME), true)

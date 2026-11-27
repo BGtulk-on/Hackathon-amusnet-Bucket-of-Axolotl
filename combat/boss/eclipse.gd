@@ -44,7 +44,15 @@ const SWEEP_COLOR: Color = Color("#ff9f5f")
 const RIFT_BEAT: float = 0.57
 const SWEEP_BEAT: float = 0.85
 const PATTERN_ACTIVE: float = 0.19
-const CONTACT: Rect2 = Rect2(-82, -247, 164, 246)
+const BODY_OUTLINE: Array[Vector2] = [
+	Vector2(-67, 0), Vector2(-76, -42), Vector2(-64, -205), Vector2(-48, -300),
+	Vector2(-30, -331), Vector2(30, -331), Vector2(48, -300), Vector2(64, -205),
+	Vector2(76, -42), Vector2(67, 0),
+]
+const CONTACT_OUTLINE: Array[Vector2] = [
+	Vector2(-72, -1), Vector2(-81, -42), Vector2(-69, -205), Vector2(-63, -247),
+	Vector2(63, -247), Vector2(69, -205), Vector2(81, -42), Vector2(72, -1),
+]
 
 @export_range(1, 100) var max_health: int = 12
 @export var start_automatically: bool = true
@@ -57,6 +65,8 @@ var _duration: float = 1.0
 var _target: Node2D
 var _direction: Vector2 = Vector2.LEFT
 var _attack_shape: RectangleShape2D = RectangleShape2D.new()
+var _limb_shape: CapsuleShape2D = CapsuleShape2D.new()
+var _contact_shape: ConvexPolygonShape2D = ConvexPolygonShape2D.new()
 var _opening_attacks: int = 0
 var _attack: Attack = Attack.JAB
 var _random: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -97,13 +107,13 @@ func _ready() -> void:
 func _fit_rooted_body() -> void:
 	var body: CollisionShape2D = $RootedBody/CollisionShape2D
 	var shape: ConvexPolygonShape2D = ConvexPolygonShape2D.new()
-	shape.points = PackedVector2Array([
-		Vector2(-67, 0), Vector2(-76, -42), Vector2(-64, -205), Vector2(-48, -300),
-		Vector2(-30, -331), Vector2(30, -331), Vector2(48, -300), Vector2(64, -205),
-		Vector2(76, -42), Vector2(67, 0),
-	])
+	shape.points = PackedVector2Array(BODY_OUTLINE)
 	body.position = Vector2.ZERO
 	body.shape = shape
+	var contact_points: PackedVector2Array = PackedVector2Array()
+	for point: Vector2 in CONTACT_OUTLINE:
+		contact_points.append(point * global_scale)
+	_contact_shape.points = contact_points
 
 
 func configure(has_spear: bool, maximum: int) -> void:
@@ -258,10 +268,7 @@ func _physics_process(delta: float) -> void:
 			if _remaining > FAULT_LOCK_TIME:
 				_aim_fault()
 		Phase.FAULT:
-			if not _landed_hit:
-				var center: Vector2 = Vector2(_fault_x, -FAULT_HEIGHT * 0.5)
-				_check_attack_hit(Vector2(FAULT_HALF_WIDTH * 2.0, FAULT_HEIGHT),
-					Transform2D(0.0, center), _attack_damage())
+			_check_limb_paths(_fault_paths(), 9.0)
 		Phase.RIFT, Phase.SWEEP:
 			_check_pattern()
 	if _started and _remaining <= 0.0:
@@ -414,7 +421,28 @@ func _check_pattern() -> void:
 		_emit_event(&"camera_shake_requested", [4.5, 0.12])
 	if not _landed_hit and elapsed - index * beat < PATTERN_ACTIVE:
 		var strike: Rect2 = _strikes[index]
-		_check_attack_hit(strike.size, Transform2D(0.0, strike.get_center()), _attack_damage())
+		_check_limb_paths(_pattern_paths(strike, elapsed - index * beat),
+			24.0 if _phase == Phase.RIFT else minf(42.0, strike.size.y * 0.40))
+
+
+func _check_limb_paths(paths: Array[PackedVector2Array], width: float) -> void:
+	if _landed_hit:
+		return
+	for path: PackedVector2Array in paths:
+		for index: int in range(1, path.size()):
+			var start: Vector2 = to_global(path[index - 1])
+			var end: Vector2 = to_global(path[index])
+			_limb_shape.radius = width * absf(global_scale.x) * 0.5
+			_limb_shape.height = start.distance_to(end) + _limb_shape.radius * 2.0
+			var query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
+			query.shape = _limb_shape
+			query.collision_mask = 2
+			query.transform = Transform2D(start.angle_to_point(end) + PI * 0.5, (start + end) * 0.5)
+			for hit: Dictionary in get_world_2d().direct_space_state.intersect_shape(query):
+				if hit[&"collider"] == _target:
+					_landed_hit = true
+					_target.call(&"take_damage", _attack_damage())
+					return
 
 
 func _attack_damage() -> int:
@@ -425,7 +453,14 @@ func _check_contact(delta: float) -> void:
 	_contact_remaining = maxf(0.0, _contact_remaining - delta)
 	if _contact_remaining > 0.0 or _phase == Phase.INTRO:
 		return
-	if _overlaps_target(CONTACT.size, Transform2D(0.0, CONTACT.get_center())):
+	var query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
+	query.shape = _contact_shape
+	query.collision_mask = 2
+	query.transform = Transform2D(global_rotation, global_position)
+	var touching: bool = false
+	for hit: Dictionary in get_world_2d().direct_space_state.intersect_shape(query):
+		touching = touching or hit[&"collider"] == _target
+	if touching:
 		_contact_remaining = 0.28
 		if _target.has_method(&"take_contact_damage"):
 			_target.call(&"take_contact_damage", 1)
@@ -536,15 +571,24 @@ func _draw() -> void:
 	if not front_limbs:
 		_draw_tentacles(fallen)
 
+	draw_colored_polygon(PackedVector2Array(BODY_OUTLINE), INK)
 	for index: int in range(9):
 		var height: float = float(index) / 8.0
-		var center: Vector2 = Vector2(sin(height * TAU - _clock * 1.5) * height * 6.0,
-			-lerpf(21.0, 283.0, height) + sin(_clock * 2.5) * height * 4.0)
-		var radius: float = lerpf(77.0, 48.0, height) + sin(height * PI) * 5.0
-		draw_circle(center, radius + 5.0, INK, true, -1.0, true)
-		draw_circle(center, radius, palette.lerp(INK, fmod(float(index), 3.0) * 0.12),
-			true, -1.0, true)
-		draw_arc(center, radius * 0.79, 0.22, 2.75, 20, FLESH.darkened(0.35), 4.0, true)
+		var center: Vector2 = Vector2(0, -lerpf(20.0, 281.0, height))
+		var radius: float = lerpf(70.0, 44.0, height)
+		draw_set_transform(center, 0.0, Vector2(1.0, 0.56))
+		draw_circle(Vector2.ZERO, radius, INK, true, -1.0, true)
+		draw_circle(Vector2(0, -4), radius - 3.0, palette.darkened(0.18), true, -1.0, true)
+		draw_arc(Vector2(0, -9), radius - 7.0, 0.15, PI - 0.15, 36, FLESH.darkened(0.23), 4.0, true)
+		draw_arc(Vector2(0, -9), radius - 13.0, 0.25, PI - 0.25, 36, palette.lightened(0.12), 2.0, true)
+		draw_set_transform(Vector2.ZERO)
+		var seam: Color = Color("#dfba9a").darkened(height * 0.15)
+		draw_colored_polygon(PackedVector2Array([
+			center + Vector2(-5, -11), center + Vector2(0, -18),
+			center + Vector2(5, -11), center + Vector2(0, -3),
+		]), seam)
+	draw_circle(CROWN, 43.0, INK, true, -1.0, true)
+	draw_arc(CROWN, 39.0, -PI, PI, 64, FLESH.darkened(0.10), 3.0, true)
 
 	var glow: Color = CRIMSON if is_desperate() else Color("#db80a3")
 	if fallen:
@@ -568,8 +612,11 @@ func _draw() -> void:
 		_draw_pattern()
 	if challenge_mode and not fallen:
 		for side: float in [-1.0, 1.0]:
-			draw_dashed_line(Vector2(side * 81, -22), Vector2(side * 81, -245),
-				Color(CRIMSON, 0.45), 2.0, 8.0, true, true)
+			var edge: PackedVector2Array = PackedVector2Array()
+			for index: int in range(4):
+				var point: Vector2 = CONTACT_OUTLINE[index]
+				edge.append(Vector2(absf(point.x) * side, point.y))
+			draw_polyline(edge, Color(CRIMSON, 0.28), 2.0, true)
 	if challenge_mode and _weak_point != WeakPoint.NONE:
 		_draw_weak_point()
 	if _strained_limb != 0:
@@ -708,12 +755,7 @@ func _draw_fault() -> void:
 		return
 	draw_rect(Rect2(start.x, -FAULT_HEIGHT, FAULT_HALF_WIDTH * 2.0, FAULT_HEIGHT),
 		Color(CRIMSON, 0.22))
-	for index: int in range(5):
-		var point: Vector2 = start.lerp(end, (float(index) + 0.5) / 5.0)
-		var height: float = FAULT_HEIGHT - float(index % 3) * 11.0
-		var bend: float = sin(_clock * 20.0 + index) * 9.0
-		_draw_limb(point, point + Vector2(-bend, -height * 0.46),
-			point + Vector2(bend, -height), CRIMSON, 9.0)
+	_draw_attack_paths(_fault_paths(), CRIMSON, 9.0)
 
 
 func _draw_pattern() -> void:
@@ -730,7 +772,7 @@ func _draw_pattern() -> void:
 			and elapsed - index * beat < PATTERN_ACTIVE
 		if not windup and index == _strike_index and not active:
 			continue
-		var opacity: float = 0.60 if active else (0.16 if index <= _strike_index + 1 else 0.08)
+		var opacity: float = 0.035 if active else (0.065 if index <= _strike_index + 1 else 0.025)
 		draw_rect(strike, Color(color, opacity))
 		draw_rect(strike, Color(color, minf(1.0, opacity * 3.5)), false, 2.0)
 		if rift:
@@ -739,9 +781,10 @@ func _draw_pattern() -> void:
 			if active or index == _strike_index + 1:
 				_draw_rift_tether(gate, color, active)
 			if active:
-				_draw_rift_tentacle(gate, elapsed - index * beat)
+				_draw_attack_paths(_pattern_paths(strike, elapsed - index * beat), RIFT_COLOR, 24.0)
 		elif active:
-			_draw_crosslash(strike, elapsed - index * beat)
+			_draw_attack_paths(_pattern_paths(strike, elapsed - index * beat), SWEEP_COLOR,
+				minf(42.0, strike.size.y * 0.40))
 		elif index == _strike_index + 1:
 			var lane: float = strike.get_center().y
 			draw_dashed_line(Vector2(strike.position.x, lane), Vector2(strike.end.x, lane),
@@ -762,32 +805,62 @@ func _draw_rift_tether(gate: Vector2, color: Color, active: bool) -> void:
 	draw_polyline(points, Color(color, 0.68 if active else 0.37), 3.0, true)
 
 
-func _draw_rift_tentacle(gate: Vector2, elapsed: float) -> void:
-	var reach: float = lerpf(0.87, 1.0, clampf(elapsed / 0.08, 0.0, 1.0))
-	var tip: Vector2 = gate.lerp(Vector2(gate.x, -10.0), reach)
-	var bend: float = sin(_clock * 18.0) * 19.0
-	_draw_limb(gate, gate.lerp(tip, 0.54) + Vector2(bend, 0), tip, RIFT_COLOR, 24.0)
-	draw_circle(tip, 9.0, RIFT_COLOR.lightened(0.42), true, -1.0, true)
+func _pattern_paths(strike: Rect2, elapsed: float) -> Array[PackedVector2Array]:
+	var paths: Array[PackedVector2Array] = []
+	if _phase == Phase.RIFT:
+		var gate: Vector2 = Vector2(strike.get_center().x, strike.position.y + 6.0)
+		var reach: float = lerpf(0.87, 1.0, clampf(elapsed / 0.08, 0.0, 1.0))
+		var tip: Vector2 = gate.lerp(Vector2(gate.x, -10.0), reach)
+		var bend: float = sin(_clock * 18.0) * 19.0
+		paths.append(_limb_points(gate, gate.lerp(tip, 0.54) + Vector2(bend, 0), tip))
+	else:
+		var reach: float = lerpf(0.88, 1.0, clampf(elapsed / 0.08, 0.0, 1.0))
+		for side: float in [-1.0, 1.0]:
+			var root: Vector2 = Vector2(54.0 * side, -59)
+			var lane: float = strike.get_center().y
+			var joint: Vector2 = Vector2(117.0 * side, lane + strike.size.y * 0.36)
+			var tip: Vector2 = Vector2(strike.size.x * 0.5 * reach * side, lane)
+			paths.append(_limb_points(root, joint, tip))
+	return paths
 
 
-func _draw_crosslash(strike: Rect2, elapsed: float) -> void:
-	var reach: float = lerpf(0.88, 1.0, clampf(elapsed / 0.08, 0.0, 1.0))
-	for side: float in [-1.0, 1.0]:
-		var root: Vector2 = Vector2(54.0 * side, -59)
-		var lane: float = strike.get_center().y
-		var joint: Vector2 = Vector2(117.0 * side, lane + strike.size.y * 0.36)
-		var tip: Vector2 = Vector2(strike.size.x * 0.5 * reach * side, lane)
-		var width: float = minf(42.0, strike.size.y * 0.40)
-		_draw_limb(root, joint, tip, SWEEP_COLOR, width)
-		draw_circle(tip, width * 0.5, SWEEP_COLOR, true, -1.0, true)
-		draw_line(Vector2(132.0 * side, lane), tip, Color("#fff0bd"), 3.0, true)
+func _fault_paths() -> Array[PackedVector2Array]:
+	var paths: Array[PackedVector2Array] = []
+	for index: int in range(5):
+		var x: float = _fault_x - FAULT_HALF_WIDTH + (float(index) + 0.5) * FAULT_HALF_WIDTH * 0.4
+		var root: Vector2 = Vector2(x, -2.0)
+		var height: float = FAULT_HEIGHT - float(index % 3) * 11.0
+		var bend: float = sin(_clock * 20.0 + index) * 9.0
+		paths.append(_limb_points(root, root + Vector2(-bend, -height * 0.46),
+			root + Vector2(bend, -height)))
+	return paths
 
 
-func _draw_limb(root: Vector2, joint: Vector2, tip: Vector2, color: Color,
-		width: float) -> void:
+func _limb_points(root: Vector2, joint: Vector2, tip: Vector2) -> PackedVector2Array:
 	var points: PackedVector2Array = PackedVector2Array()
 	for index: int in range(19):
 		var weight: float = float(index) / 18.0
 		points.append(root.bezier_interpolate(joint, joint.lerp(tip, 0.60), tip, weight))
-	draw_polyline(points, INK, width + 7.0, true)
-	draw_polyline(points, color, width, true)
+	return points
+
+
+func _draw_attack_paths(paths: Array[PackedVector2Array], color: Color, width: float) -> void:
+	for points: PackedVector2Array in paths:
+		_draw_limb_points(points, color, width)
+
+
+func _draw_limb(root: Vector2, joint: Vector2, tip: Vector2, color: Color,
+		width: float) -> void:
+	_draw_limb_points(_limb_points(root, joint, tip), color, width)
+
+
+func _draw_limb_points(points: PackedVector2Array, color: Color, width: float) -> void:
+	draw_polyline(points, INK, width + 4.0, true)
+	draw_polyline(points, color.darkened(0.24), width, true)
+	draw_polyline(points, color, width * 0.64, true)
+	draw_polyline(points, color.lightened(0.28), maxf(width * 0.13, 1.0), true)
+	for index: int in range(3, points.size() - 1, 3):
+		var normal: Vector2 = (points[index + 1] - points[index - 1]).normalized().orthogonal()
+		var point: Vector2 = points[index] + normal * width * 0.20
+		draw_circle(point, maxf(width * 0.11, 1.2), color.darkened(0.45), true, -1.0, true)
+	draw_circle(points[-1], width * 0.5, color, true, -1.0, true)

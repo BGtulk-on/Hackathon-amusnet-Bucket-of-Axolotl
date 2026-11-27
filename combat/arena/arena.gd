@@ -252,9 +252,27 @@ func _on_boss_died() -> void:
 
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _layout_scale)
-	draw_rect(Rect2(0, 0, 1280, 720), Color("#181426"))
+	for band: int in range(36):
+		var tint: Color = Color("#0d1421").lerp(Color("#342338"), float(band) / 35.0)
+		draw_rect(Rect2(0, band * 20, 1280, 20), tint)
+	for index: int in range(80):
+		var point: Vector2 = Vector2(fposmod(index * 193.7, 1280.0), fposmod(index * 83.3, 495.0))
+		draw_circle(point, 0.7 + float(index % 3) * 0.4, Color("#ae8eaa", 0.22), true, -1.0, true)
+	for side: float in [-1.0, 1.0]:
+		for tier: int in range(3):
+			var x: float = 640.0 + side * (320.0 + tier * 142.0)
+			var top: float = 98.0 + tier * 57.0
+			draw_rect(Rect2(x - 22, top, 44, 620 - top), Color("#151725"))
+			draw_rect(Rect2(x - 24, top, 5, 620 - top), Color("#343044"))
+			draw_line(Vector2(x - 29, top), Vector2(x + 29, top), Color("#6f5267", 0.45), 5.0)
+			draw_arc(Vector2(x, top + 96), 91.0, PI, TAU, 48, Color("#393044"), 8.0, true)
 	draw_circle(Vector2(640, 309), 212.0, Color("#21182f"), true, -1.0, true)
 	draw_circle(Vector2(640, 309), 164.0, Color("#2c1d39"), true, -1.0, true)
+	draw_arc(Vector2(640, 309), 214.0, 0.0, TAU, 100, Color("#a07b84", 0.32), 1.5, true)
+	for ray: int in range(40):
+		var direction: Vector2 = Vector2.from_angle(float(ray) * TAU / 40.0)
+		draw_line(Vector2(640, 309) + direction * 220, Vector2(640, 309) + direction * 228,
+			Color("#b48a85", 0.30), 1.5, true)
 	for index: int in range(15):
 		var x: float = float(index) * 97.0
 		var height: float = 72.0 + 33.0 * float(index % 5)
@@ -269,4 +287,15 @@ func _draw() -> void:
 			Vector2(island.position.x + 20, island.end.y + 13),
 		]), Color("#46334d"))
 		draw_line(island.position, Vector2(island.end.x, island.position.y),
-			Color("#a28295"), 3.0, true)
+			Color("#d4b7a5"), 3.0, true)
+		var center: Vector2 = island.get_center()
+		draw_colored_polygon(PackedVector2Array([
+			island.position + Vector2(9, 5), center + Vector2(-6, 20),
+			Vector2(island.position.x + 20, island.end.y + 13),
+		]), Color("#6d4b64"))
+		draw_line(island.position + Vector2(6, 5), Vector2(island.end.x - 6, island.position.y + 5),
+			Color("#87727e"), 2.0, true)
+		for mark: int in range(3):
+			var x: float = center.x - 15 + mark * 15
+			draw_line(Vector2(x, center.y + 2), Vector2(x + 3, center.y + 9),
+				Color("#c1a98f", 0.50), 1.5, true)

@@ -28,6 +28,12 @@ In Challenge Mode, a broken ring previews the next weak point during windup. Cho
 
 A point seals after one clean hit. With the first practice sword strike, a tip hit deals 1 HP, a root or flank hit deals 2 HP, and a crown hit deals 3 HP. The outer ring shows the time left, and farther openings give you extra time to reach them. A reflected orb still deals direct damage and opens the marked point for a follow-up.
 
+## Collision and visuals
+
+Crosslash, Rift Rain, and Fault use collision capsules along the same sampled curves as their tentacle drawings. A warning band shows the upcoming attack region. Damage requires touching the active tentacle. The sword uses a convex shape matching its visible fan, and the body contact zone follows the tapered lower silhouette.
+
+The arena uses procedural layered armor, tentacle highlights, carved island surfaces, and distant arches. These combat-owned visuals remain placeholders for the team's painted assets.
+
 ## Handoff
 
 The arena uses combat-owned placeholder terrain, HUD, and a practice avatar. The `player_scene` export accepts a Player-contract scene. A player attack needs a monitorable Area2D on physics layer 4 for orb reflection. The arena owns `has_spear` and `boss_health` until the lead connects flow and choice data. The shared StateMachine and Health/Hitbox/Hurtbox components are pending.

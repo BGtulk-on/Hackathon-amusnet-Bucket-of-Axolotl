@@ -112,6 +112,8 @@ func _run() -> void:
 	await _test_weak_points()
 	await _frames(2)
 	await _test_echo_combat()
+	await _frames(2)
+	await _test_precise_tentacles()
 	if _failures == 0:
 		print("Combat test passed.")
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -414,6 +416,41 @@ func _test_echo_combat() -> void:
 	_check(player.get(&"_swing") > 0.0, "a mouse click through the viewport starts a strike")
 	click.pressed = false
 	get_viewport().push_input(click)
+	arena.queue_free()
+
+
+func _test_precise_tentacles() -> void:
+	var arena: Node2D = ARENA.instantiate() as Node2D
+	add_child(arena)
+	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
+	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
+	await _frames(5)
+	boss.stop_attacks()
+	player.set_physics_process(false)
+	boss._target = player
+	boss._phase = Eclipse.Phase.SWEEP
+	var strike: Rect2 = Rect2(-640, -250, 1280, 180)
+	_place(player, boss.to_global(Vector2(-350, -225)))
+	await _frames(2)
+	boss._check_limb_paths(boss._pattern_paths(strike, 0.12), 42.0)
+	_check(player.get(&"_health") == 6,
+		"empty space inside the old sweep rectangle is safe")
+	_place(player, boss.to_global(Vector2(-350, -150)))
+	await _frames(2)
+	boss._check_limb_paths(boss._pattern_paths(strike, 0.12), 42.0)
+	_check(player.get(&"_health") == 3,
+		"touching the visible sweep tentacle deals damage")
+	player.set_physics_process(true)
+	await _frames(65)
+	player.set_physics_process(false)
+	boss._phase = Eclipse.Phase.RIFT
+	boss._landed_hit = false
+	strike = Rect2(-350, -490, 64, 490)
+	_place(player, boss.to_global(Vector2(-318, -3)))
+	await _frames(2)
+	boss._check_limb_paths(boss._pattern_paths(strike, 0.0), 24.0)
+	_check(player.get(&"_health") == 3,
+		"the unextended end of a descending rift tentacle is safe")
 	arena.queue_free()
 
 
