@@ -15,7 +15,8 @@ const ISLANDS: Array[Rect2] = [
 
 @export var boss_scene: PackedScene
 @export var player_scene: PackedScene
-@export var boss_health: int = 12
+@export var boss_health: int = 24
+@export var challenge_mode: bool = true
 @export var has_spear: bool = false
 @export var practice_enemy: bool = false
 
@@ -27,24 +28,39 @@ var _boss_hp: ProgressBar
 var _player_hp: ProgressBar
 var _status: Label
 var _finished: bool = false
+var _layout_scale: float = 1.0
+var _previous_canvas: Vector2i
+var _islands: Array[Rect2] = []
 
 
 func _ready() -> void:
+	_layout_scale = 1.5 if challenge_mode else 1.0
+	if challenge_mode:
+		_previous_canvas = get_window().content_scale_size
+		get_window().content_scale_size = Vector2i(1920, 1080)
 	for solid: Rect2 in SOLIDS:
-		_add_surface(solid, false)
-	for island: Rect2 in ISLANDS:
-		_add_surface(island, true)
+		_add_surface(_scale_rect(solid), false)
+	_islands.assign(ISLANDS)
+	if challenge_mode:
+		_islands.append_array([Rect2(95, 561, 92, 14), Rect2(1093, 561, 92, 14)])
+	for island: Rect2 in _islands:
+		_add_surface(_scale_rect(island), true)
 
 	_add_foreground()
 	_setup_hud()
 	_player = player_scene.instantiate() as Node2D if player_scene != null else PRACTICE_PLAYER.new()
-	_player.position = Vector2(186, 580)
+	_player.position = Vector2(186, 580) * _layout_scale
+	if player_scene == null:
+		_player.set(&"movement_scale", _layout_scale)
+		_player.scale = Vector2.ONE * _layout_scale
 	_player.connect(&"health_changed", _on_player_health)
 	_player.connect(&"died", _on_player_died)
 	add_child(_player)
 
 	_boss = boss_scene.instantiate() as Eclipse
-	_boss.position = Vector2(640, 620)
+	_boss.position = Vector2(640, 620) * _layout_scale
+	_boss.scale = Vector2.ONE * _layout_scale
+	_boss.challenge_mode = challenge_mode
 	_boss.start_automatically = false
 	_boss.health_changed.connect(_on_boss_health)
 	_boss.died.connect(_on_boss_died)
@@ -55,8 +71,17 @@ func _ready() -> void:
 
 	if practice_enemy:
 		_enemy = PRACTICE_ENEMY.instantiate() as Node2D
-		_enemy.position = Vector2(1020, 600)
+		_enemy.position = Vector2(1020, 600) * _layout_scale
 		add_child(_enemy)
+
+
+func _exit_tree() -> void:
+	if challenge_mode:
+		get_window().content_scale_size = _previous_canvas
+
+
+func _scale_rect(rect: Rect2) -> Rect2:
+	return Rect2(rect.position * _layout_scale, rect.size * _layout_scale)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -83,7 +108,7 @@ func _add_surface(rect: Rect2, one_way: bool) -> void:
 
 func _add_foreground() -> void:
 	var ground: Polygon2D = Polygon2D.new()
-	var bounds: Rect2 = SOLIDS[0]
+	var bounds: Rect2 = _scale_rect(SOLIDS[0])
 	var right_edge: Vector2 = Vector2(bounds.end.x, bounds.position.y)
 	ground.polygon = PackedVector2Array([
 		bounds.position, right_edge, bounds.end, Vector2(bounds.position.x, bounds.end.y),
@@ -92,7 +117,7 @@ func _add_foreground() -> void:
 	ground.z_index = 4
 	var edge: Line2D = Line2D.new()
 	edge.points = PackedVector2Array([bounds.position, right_edge])
-	edge.width = 3.0
+	edge.width = 3.0 * _layout_scale
 	edge.default_color = Color("#735470")
 	ground.add_child(edge)
 	add_child(ground)
@@ -120,8 +145,8 @@ func _add_meter(parent: Node, point: Vector2, width: float, color: Color) -> Pro
 	meter.add_theme_stylebox_override(&"fill", fill)
 	meter.add_theme_stylebox_override(&"background", background)
 	meter.show_percentage = false
-	meter.position = point
-	meter.size = Vector2(width, 10)
+	meter.position = point * _layout_scale
+	meter.size = Vector2(width, 10) * _layout_scale
 	parent.add_child(meter)
 	return meter
 
@@ -129,11 +154,11 @@ func _add_meter(parent: Node, point: Vector2, width: float, color: Color) -> Pro
 func _add_label(parent: Node, point: Vector2, dimensions: Vector2, caption: String,
 		font_size: int) -> Label:
 	var label: Label = Label.new()
-	label.position = point
-	label.size = dimensions
+	label.position = point * _layout_scale
+	label.size = dimensions * _layout_scale
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override(&"font_size", font_size)
+	label.add_theme_font_size_override(&"font_size", roundi(font_size * _layout_scale))
 	label.add_theme_color_override(&"font_color", Color("#f2d9c7"))
 	label.text = caption
 	parent.add_child(label)
@@ -160,6 +185,10 @@ func _on_phase_changed(phase: int) -> void:
 			_status.text = "Dodge the second thrust"
 		Eclipse.Phase.FAULT_WINDUP:
 			_status.text = "Jump clear of the marked ground"
+		Eclipse.Phase.RIFT_WINDUP, Eclipse.Phase.RIFT:
+			_status.text = "Rift rain · move between the marked columns"
+		Eclipse.Phase.SWEEP_WINDUP, Eclipse.Phase.SWEEP:
+			_status.text = "Crosslash · change height between the sweeps"
 		Eclipse.Phase.RECOVER:
 			_status.text = "Crown exposed"
 		Eclipse.Phase.CAST, Eclipse.Phase.ORB:
@@ -198,6 +227,7 @@ func _on_boss_died() -> void:
 
 
 func _draw() -> void:
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _layout_scale)
 	draw_rect(Rect2(0, 0, 1280, 720), Color("#181426"))
 	draw_circle(Vector2(640, 309), 212.0, Color("#21182f"), true, -1.0, true)
 	draw_circle(Vector2(640, 309), 164.0, Color("#2c1d39"), true, -1.0, true)
@@ -208,7 +238,7 @@ func _draw() -> void:
 			Vector2(x - 62, 620), Vector2(x - 12, 620 - height),
 			Vector2(x + 34, 643 - height), Vector2(x + 67, 620),
 		]), Color("#221a31"))
-	for island: Rect2 in ISLANDS:
+	for island: Rect2 in _islands:
 		draw_colored_polygon(PackedVector2Array([
 			island.position, Vector2(island.end.x, island.position.y),
 			island.end - Vector2(14, 0), island.get_center() + Vector2(11, 33),

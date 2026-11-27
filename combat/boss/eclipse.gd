@@ -7,9 +7,9 @@ signal phase_changed(phase: int)
 
 enum Phase {
 	INTRO, REST, JAB_WINDUP, JAB, CAST, ORB, RECOVER, STAGGERED, DEFEATED,
-	ECHO_WINDUP, FAULT_WINDUP, FAULT,
+	ECHO_WINDUP, FAULT_WINDUP, FAULT, RIFT_WINDUP, RIFT, SWEEP_WINDUP, SWEEP,
 }
-enum Attack { JAB, ORB, FAULT, DOUBLE_JAB, DELAYED_ORB }
+enum Attack { JAB, ORB, FAULT, DOUBLE_JAB, DELAYED_ORB, RIFT, SWEEP }
 
 const ORB_SCENE: PackedScene = preload("res://combat/attacks/cinder_orb.tscn")
 const CROWN: Vector2 = Vector2(0, -287)
@@ -27,9 +27,16 @@ const AMBER: Color = Color("#ffb76b")
 const CYAN: Color = Color("#82e4ff")
 const VIOLET: Color = Color("#d9a0ff")
 const CRIMSON: Color = Color("#ff7e84")
+const RIFT_COLOR: Color = Color("#eea7fb")
+const SWEEP_COLOR: Color = Color("#ff9f5f")
+const RIFT_BEAT: float = 0.57
+const SWEEP_BEAT: float = 0.85
+const PATTERN_ACTIVE: float = 0.19
+const CONTACT: Rect2 = Rect2(-82, -247, 164, 246)
 
 @export_range(1, 100) var max_health: int = 12
 @export var start_automatically: bool = true
+@export var challenge_mode: bool = false
 
 var current_health: int
 var _phase: Phase = Phase.INTRO
@@ -45,6 +52,9 @@ var _echo_pending: bool = false
 var _late_pattern_shown: bool = false
 var _fault_x: float
 var _landed_hit: bool = false
+var _contact_remaining: float = 0.0
+var _strikes: Array[Rect2] = []
+var _strike_index: int = 0
 var _has_spear: bool = false
 var _orb: CinderOrb
 var _clock: float = 0.0
@@ -56,10 +66,24 @@ var _started: bool = false
 
 func _ready() -> void:
 	_random.randomize()
+	if challenge_mode:
+		_fit_rooted_body()
 	current_health = max_health
 	_report_health()
 	if start_automatically:
 		start_intro()
+
+
+func _fit_rooted_body() -> void:
+	var body: CollisionShape2D = $RootedBody/CollisionShape2D
+	var shape: ConvexPolygonShape2D = ConvexPolygonShape2D.new()
+	shape.points = PackedVector2Array([
+		Vector2(-67, 0), Vector2(-76, -42), Vector2(-64, -205), Vector2(-48, -300),
+		Vector2(-30, -331), Vector2(30, -331), Vector2(48, -300), Vector2(64, -205),
+		Vector2(76, -42), Vector2(67, 0),
+	])
+	body.position = Vector2.ZERO
+	body.shape = shape
 
 
 func configure(has_spear: bool, maximum: int) -> void:
@@ -117,7 +141,7 @@ func receive_return(orb: CinderOrb) -> void:
 	if orb != _orb or _phase == Phase.DEFEATED:
 		return
 	_orb = null
-	_enter(Phase.STAGGERED, 2.25)
+	_enter(Phase.STAGGERED, 1.45 if challenge_mode else 2.25)
 	_apply_damage(4 if _has_spear else 3)
 	_emit_event(&"camera_shake_requested", [7.0, 0.2])
 
@@ -133,6 +157,10 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(_target):
 		return
 
+	if challenge_mode:
+		_check_contact(delta)
+		if not _started:
+			return
 	_remaining = maxf(_remaining - delta, 0.0)
 	match _phase:
 		Phase.JAB_WINDUP, Phase.ECHO_WINDUP:
@@ -148,15 +176,17 @@ func _physics_process(delta: float) -> void:
 			if not _landed_hit:
 				var center: Vector2 = Vector2(_fault_x, -FAULT_HEIGHT * 0.5)
 				_check_attack_hit(Vector2(FAULT_HALF_WIDTH * 2.0, FAULT_HEIGHT),
-					Transform2D(0.0, center), 2)
-	if _remaining <= 0.0:
+					Transform2D(0.0, center), _attack_damage())
+		Phase.RIFT, Phase.SWEEP:
+			_check_pattern()
+	if _started and _remaining <= 0.0:
 		_advance_phase()
 
 
 func _advance_phase() -> void:
 	match _phase:
 		Phase.INTRO, Phase.STAGGERED:
-			_enter(Phase.REST, 1.3)
+			_enter(Phase.REST, 0.52 if challenge_mode else 1.3)
 		Phase.REST:
 			_begin_attack(_choose_attack())
 		Phase.JAB_WINDUP, Phase.ECHO_WINDUP:
@@ -167,23 +197,29 @@ func _advance_phase() -> void:
 			if _echo_pending:
 				_echo_pending = false
 				_aim_jab()
-				_enter(Phase.ECHO_WINDUP, 0.83)
+				_enter(Phase.ECHO_WINDUP, 0.72 if challenge_mode else 0.83)
 			else:
-				_enter(Phase.RECOVER, 1.95)
+				_enter(Phase.RECOVER, 1.20 if challenge_mode else 1.95)
 		Phase.FAULT_WINDUP:
 			_landed_hit = false
 			_enter(Phase.FAULT, 0.26)
 			_emit_event(&"camera_shake_requested", [5.0, 0.18])
 		Phase.FAULT:
-			_enter(Phase.RECOVER, 2.05)
+			_enter(Phase.RECOVER, 1.25 if challenge_mode else 2.05)
+		Phase.RIFT_WINDUP:
+			_enter(Phase.RIFT, _strikes.size() * RIFT_BEAT)
+		Phase.SWEEP_WINDUP:
+			_enter(Phase.SWEEP, _strikes.size() * SWEEP_BEAT)
+		Phase.RIFT, Phase.SWEEP:
+			_enter(Phase.RECOVER, 1.20)
 		Phase.CAST:
 			_launch_orb()
 			_enter(Phase.ORB, 0.0)
 		Phase.ORB:
 			if not is_instance_valid(_orb):
-				_enter(Phase.REST, 1.3)
+				_enter(Phase.REST, 0.52 if challenge_mode else 1.3)
 		Phase.RECOVER:
-			_enter(Phase.REST, 1.05)
+			_enter(Phase.REST, 0.40 if challenge_mode else 1.05)
 
 
 func _choose_attack() -> Attack:
@@ -192,6 +228,9 @@ func _choose_attack() -> Attack:
 		return Attack.JAB if _opening_attacks == 1 else Attack.ORB
 
 	var target_position: Vector2 = to_local(_target.global_position)
+	if challenge_mode and _opening_attacks == 2:
+		_opening_attacks += 1
+		return Attack.RIFT if target_position.y < -130.0 else Attack.SWEEP
 	var can_jab: bool = _attack != Attack.JAB and _attack != Attack.DOUBLE_JAB
 	var can_cast: bool = _attack != Attack.ORB and _attack != Attack.DELAYED_ORB
 	if is_desperate() and not _late_pattern_shown:
@@ -216,6 +255,13 @@ func _choose_attack() -> Attack:
 			candidates.append(Attack.DELAYED_ORB)
 	if _attack != Attack.FAULT and target_position.y >= -80.0:
 		candidates.append_array([Attack.FAULT, Attack.FAULT])
+	if challenge_mode:
+		if _attack != Attack.RIFT:
+			candidates.append(Attack.RIFT)
+			if target_position.y < -130.0:
+				candidates.append(Attack.RIFT)
+		if _attack != Attack.SWEEP:
+			candidates.append(Attack.SWEEP)
 	return candidates[_random.randi_range(0, candidates.size() - 1)]
 
 
@@ -225,12 +271,61 @@ func _begin_attack(attack: Attack) -> void:
 	match attack:
 		Attack.JAB, Attack.DOUBLE_JAB:
 			_aim_jab()
-			_enter(Phase.JAB_WINDUP, 0.94)
+			_enter(Phase.JAB_WINDUP, 0.82 if challenge_mode else 0.94)
 		Attack.ORB, Attack.DELAYED_ORB:
-			_enter(Phase.CAST, 1.02)
+			_enter(Phase.CAST, 0.82 if challenge_mode else 1.02)
 		Attack.FAULT:
 			_aim_fault()
-			_enter(Phase.FAULT_WINDUP, 1.05)
+			_enter(Phase.FAULT_WINDUP, 0.96 if challenge_mode else 1.05)
+		Attack.RIFT, Attack.SWEEP:
+			_begin_pattern(attack)
+
+
+func _begin_pattern(attack: Attack) -> void:
+	var target: Vector2 = to_local(_target.global_position)
+	_strikes.clear()
+	_strike_index = -1
+	_landed_hit = false
+	if attack == Attack.RIFT:
+		var center: float = clampf(target.x, -606.0, 606.0)
+		var flank: float = -1.0 if center > 0.0 else 1.0
+		for offset: float in [0.0, flank * 142.0, flank * 276.0]:
+			_strikes.append(Rect2(center + offset - 32.0, -490.0, 64.0, 490.0))
+		_enter(Phase.RIFT_WINDUP, 0.72)
+	else:
+		var lower: Rect2 = Rect2(-640.0, -70.0, 1280.0, 70.0)
+		var upper: Rect2 = Rect2(-640.0, -250.0, 1280.0, 180.0)
+		if target.y >= -70.0:
+			_strikes.assign([lower, upper])
+		else:
+			_strikes.assign([upper, lower])
+		_enter(Phase.SWEEP_WINDUP, 0.77)
+
+
+func _check_pattern() -> void:
+	var elapsed: float = _duration - _remaining
+	var beat: float = RIFT_BEAT if _phase == Phase.RIFT else SWEEP_BEAT
+	var index: int = mini(int(elapsed / beat), _strikes.size() - 1)
+	if index != _strike_index:
+		_strike_index = index
+		_landed_hit = false
+		_emit_event(&"camera_shake_requested", [4.5, 0.12])
+	if not _landed_hit and elapsed - index * beat < PATTERN_ACTIVE:
+		var strike: Rect2 = _strikes[index]
+		_check_attack_hit(strike.size, Transform2D(0.0, strike.get_center()), _attack_damage())
+
+
+func _attack_damage() -> int:
+	return 3 if challenge_mode else 2
+
+
+func _check_contact(delta: float) -> void:
+	_contact_remaining = maxf(0.0, _contact_remaining - delta)
+	if _contact_remaining > 0.0 or _phase == Phase.INTRO:
+		return
+	if _overlaps_target(CONTACT.size, Transform2D(0.0, CONTACT.get_center())):
+		_contact_remaining = 0.28
+		_target.call(&"take_damage", 1)
 
 
 func _enter(phase: Phase, seconds: float) -> void:
@@ -257,7 +352,7 @@ func _check_jab_hit() -> void:
 	if length <= 0.0:
 		return
 	var center: Vector2 = JAB_ROOT + _direction * length * 0.5
-	_check_attack_hit(Vector2(length, JAB_WIDTH), Transform2D(_direction.angle(), center), 2)
+	_check_attack_hit(Vector2(length, JAB_WIDTH), Transform2D(_direction.angle(), center), _attack_damage())
 
 
 func _aim_fault() -> void:
@@ -265,16 +360,22 @@ func _aim_fault() -> void:
 
 
 func _check_attack_hit(size: Vector2, local_transform: Transform2D, damage: int) -> void:
-	_attack_shape.size = size
+	if _overlaps_target(size, local_transform):
+		_landed_hit = true
+		_target.call(&"take_damage", damage)
+
+
+func _overlaps_target(size: Vector2, local_transform: Transform2D) -> bool:
+	_attack_shape.size = size * global_scale.abs()
 	var query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
 	query.shape = _attack_shape
 	query.collision_mask = 2
-	query.transform = global_transform * local_transform
+	query.transform = Transform2D(global_rotation + local_transform.get_rotation(),
+		to_global(local_transform.origin))
 	for hit: Dictionary in get_world_2d().direct_space_state.intersect_shape(query):
 		if hit[&"collider"] == _target:
-			_landed_hit = true
-			_target.call(&"take_damage", damage)
-			return
+			return true
+	return false
 
 
 func _cast_tip() -> Vector2:
@@ -284,7 +385,7 @@ func _cast_tip() -> Vector2:
 func _launch_orb() -> void:
 	_orb = ORB_SCENE.instantiate() as CinderOrb
 	add_child(_orb)
-	_orb.launch(to_global(_cast_tip()), self, _target, is_delayed_cast())
+	_orb.launch(to_global(_cast_tip()), self, _target, is_delayed_cast(), absf(global_scale.x))
 
 
 func _apply_damage(amount: int) -> void:
@@ -347,6 +448,12 @@ func _draw() -> void:
 		_draw_jab_tell()
 	elif _phase in [Phase.FAULT_WINDUP, Phase.FAULT]:
 		_draw_fault()
+	elif _phase in [Phase.RIFT_WINDUP, Phase.RIFT, Phase.SWEEP_WINDUP, Phase.SWEEP]:
+		_draw_pattern()
+	if challenge_mode and not fallen:
+		for side: float in [-1.0, 1.0]:
+			draw_dashed_line(Vector2(side * 81, -22), Vector2(side * 81, -245),
+				Color(CRIMSON, 0.45), 2.0, 8.0, true, true)
 
 
 func _draw_tentacles(fallen: bool) -> void:
@@ -437,6 +544,28 @@ func _draw_fault() -> void:
 		draw_colored_polygon(PackedVector2Array([
 			point - Vector2(8, 0), point + Vector2(3, -height), point + Vector2(8, 0),
 		]), Color(CRIMSON, 0.87))
+
+
+func _draw_pattern() -> void:
+	var rift: bool = _phase in [Phase.RIFT_WINDUP, Phase.RIFT]
+	var windup: bool = _phase in [Phase.RIFT_WINDUP, Phase.SWEEP_WINDUP]
+	var color: Color = RIFT_COLOR if rift else SWEEP_COLOR
+	var beat: float = RIFT_BEAT if rift else SWEEP_BEAT
+	var elapsed: float = _duration - _remaining
+	for index: int in range(_strikes.size()):
+		if not windup and index < _strike_index:
+			continue
+		var strike: Rect2 = _strikes[index]
+		var active: bool = not windup and index == _strike_index \
+			and elapsed - index * beat < PATTERN_ACTIVE
+		if not windup and index == _strike_index and not active:
+			continue
+		var opacity: float = 0.60 if active else (0.16 if index <= _strike_index + 1 else 0.08)
+		draw_rect(strike, Color(color, opacity))
+		draw_rect(strike, Color(color, minf(1.0, opacity * 3.5)), false, 2.0)
+		if rift:
+			draw_line(Vector2(strike.position.x, -4), Vector2(strike.end.x, -4),
+				color, 5.0, true)
 
 
 func _draw_limb(root: Vector2, joint: Vector2, tip: Vector2, color: Color,

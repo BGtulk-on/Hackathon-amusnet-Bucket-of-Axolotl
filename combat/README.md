@@ -2,7 +2,11 @@
 
 Open `combat/arena/arena.tscn` in Godot 4.7.2 and press F6. Move with the arrows or A/D, jump with Space, strike with J, and dash with Shift. Press R after a win or loss to restart.
 
-Eclipse has 12 HP by default. Its amber tentacle tracks briefly, then commits to a straight line before the thrust. Jump or dash out of the line. During the 1.95-second recovery, strike the glowing crown from the upper islands. The cyan tentacle launches a cinder orb. Face the orb and strike it to return it to Eclipse for 3 damage (4 with the spear override) and a 2.25-second stagger. The orb can hit terrain on the way out, so the low right flank gives you a clear angle to try the return.
+The arena defaults to the 1920×1080 challenge layout. Eclipse has 24 HP, most major attacks deal 3 HP, and punish windows are shorter. The rooted body’s marked lower sides deal 1 HP on contact. Approach the exposed crown from the upper islands to keep clear of those sides.
+
+Rift Rain drops three marked columns in sequence. Crosslash strikes two height bands, starting with the one you occupy. When it starts low, jump early enough to land below the second sweep. To use the original practice tuning, disable **Challenge Mode** and set **Boss Health** to 12.
+
+Its amber tentacle tracks briefly, then commits to a straight line before the thrust. Jump or dash out of the line. During the 1.2-second challenge recovery, strike the glowing crown from the upper islands. The cyan tentacle launches a cinder orb. Face the orb and strike it to return it to Eclipse for 3 damage (4 with the spear override) and a 1.45-second challenge stagger. The orb can hit terrain on the way out, so the low right flank gives you a clear angle to try the return.
 
 After the opening jab and cast, Eclipse varies its attacks with your position and avoids repeating the same attack family. On the ground, watch for a red fault line that tracks briefly, locks, and erupts. Clear the marked area or jump over it before it fires. At half health, a violet double arrow warns that a second thrust will re-aim after the first. A violet orb with a shrinking ring hangs in place before firing at your current position. You can strike it during the countdown or on approach.
 

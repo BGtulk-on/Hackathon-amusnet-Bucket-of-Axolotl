@@ -14,17 +14,20 @@ var _last_position: Vector2
 var _age: float = 0.0
 var _return_age: float = 0.0
 var _delay: float = 0.0
+var _speed_scale: float = 1.0
 var _delayed: bool = false
 var _reflected: bool = false
 var _spent: bool = false
 
 
-func launch(origin: Vector2, boss: Node2D, target: Node2D, delayed: bool = false) -> void:
+func launch(origin: Vector2, boss: Node2D, target: Node2D, delayed: bool = false,
+		speed_scale: float = 1.0) -> void:
 	global_position = origin
 	_last_position = origin
 	_boss = boss
 	_target = target
 	_delayed = delayed
+	_speed_scale = speed_scale
 	_delay = DELAY if delayed else 0.0
 	_aim()
 
@@ -65,7 +68,7 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 			return
 		var crown: Vector2 = _boss.call(&"crown_position")
-		global_position = global_position.move_toward(crown, RETURN_SPEED * delta)
+		global_position = global_position.move_toward(crown, RETURN_SPEED * _speed_scale * delta)
 		if global_position.distance_squared_to(crown) <= 10.0 * 10.0:
 			_spent = true
 			_boss.call(&"receive_return", self)
@@ -82,7 +85,7 @@ func _physics_process(delta: float) -> void:
 			var desired_angle: float = global_position.angle_to_point(_target.global_position)
 			_heading = Vector2.from_angle(rotate_toward(_heading.angle(), desired_angle, delta * 2.15))
 		var speed: float = DELAYED_SPEED if _delayed else ORB_SPEED
-		global_position += _heading * speed * delta
+		global_position += _heading * speed * _speed_scale * delta
 	queue_redraw()
 
 
@@ -96,7 +99,7 @@ func _on_body_entered(body: Node2D) -> void:
 				return
 		if is_charging():
 			return
-		body.call(&"take_damage", 1)
+		body.call(&"take_damage", 2 if _speed_scale > 1.0 else 1)
 	_spent = true
 	queue_free()
 

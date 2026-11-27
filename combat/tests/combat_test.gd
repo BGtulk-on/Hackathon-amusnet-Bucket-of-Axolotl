@@ -13,7 +13,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	var arena: Node2D = ARENA.instantiate() as Node2D
+	var arena: Node2D = _standard_arena()
 	add_child(arena)
 	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
 	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
@@ -86,7 +86,7 @@ func _run() -> void:
 
 	arena.queue_free()
 	await _frames(2)
-	arena = ARENA.instantiate() as Node2D
+	arena = _standard_arena()
 	arena.set(&"boss_health", 1)
 	add_child(arena)
 	boss = get_tree().get_first_node_in_group(&"boss") as Eclipse
@@ -105,13 +105,15 @@ func _run() -> void:
 	arena.queue_free()
 	await _frames(2)
 	await _test_advanced()
+	await _frames(2)
+	await _test_challenge()
 	if _failures == 0:
 		print("Combat test passed.")
 	get_tree().quit(1 if _failures > 0 else 0)
 
 
 func _test_advanced() -> void:
-	var arena: Node2D = ARENA.instantiate() as Node2D
+	var arena: Node2D = _standard_arena()
 	add_child(arena)
 	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
 	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
@@ -192,6 +194,56 @@ func _test_advanced() -> void:
 	arena.queue_free()
 
 
+func _test_challenge() -> void:
+	var previous_canvas: Vector2i = get_window().content_scale_size
+	var arena: Node2D = ARENA.instantiate() as Node2D
+	add_child(arena)
+	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
+	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
+	_player_health = 6
+	player.connect(&"health_changed",
+		func(current: int, _maximum: int) -> void: _player_health = current)
+	boss.phase_changed.connect(func(phase: int) -> void: _phase = phase)
+	_check(get_window().content_scale_size == Vector2i(1920, 1080),
+		"challenge arena runs on a 1920 by 1080 canvas")
+	_check(boss.current_health == 24 and boss.position == Vector2(960, 930),
+		"challenge arena positions the larger 24 HP boss at center")
+	await _frames(25)
+	await _jump_right(34)
+	_check(absf(player.position.y - 718.5) < 3.0, "the enlarged islands remain reachable")
+
+	await _wait_phase(Eclipse.Phase.REST)
+	_place(player, Vector2(827, 901))
+	await _frames(12)
+	_check(_player_health == 5, "pressing against the fitted body deals one chip hit")
+	await _frames(12)
+	_check(_player_health == 5, "body contact respects player invulnerability")
+	boss._enter(Eclipse.Phase.RECOVER, 1.20)
+	_place(player, Vector2(848, 500))
+	await _swing()
+	_check(boss.current_health == 23, "the larger crown is still reachable without body contact")
+
+	_place(player, Vector2(332, 900))
+	await _frames(55)
+	boss._begin_attack(Eclipse.Attack.SWEEP)
+	await _jump_after(35)
+	await _wait_phase(Eclipse.Phase.RECOVER)
+	_check(_player_health == 5, "a timed jump clears both bands of the crosslash")
+
+	boss._begin_attack(Eclipse.Attack.RIFT)
+	await _wait_phase(Eclipse.Phase.RIFT)
+	_check(boss._strikes.size() == 3, "rift rain marks three sequential strikes")
+	await _frames(22)
+	_check(_player_health == 2, "standing in a rift column costs three HP")
+	await _wait_phase(Eclipse.Phase.RECOVER)
+	_check(_player_health == 2 and boss.is_crown_open(),
+		"rift rain ends in an exposed crown window")
+	arena.queue_free()
+	await _frames(2)
+	_check(get_window().content_scale_size == previous_canvas,
+		"leaving the arena restores the project's viewport")
+
+
 func _reflect_orb(orb: CinderOrb, player: CharacterBody2D) -> void:
 	for frame: int in range(140):
 		if not is_instance_valid(orb):
@@ -201,6 +253,13 @@ func _reflect_orb(orb: CinderOrb, player: CharacterBody2D) -> void:
 			await _swing()
 			return
 		await _frames(1)
+
+
+func _standard_arena() -> Node2D:
+	var arena: Node2D = ARENA.instantiate() as Node2D
+	arena.set(&"challenge_mode", false)
+	arena.set(&"boss_health", 12)
+	return arena
 
 
 func _place(player: CharacterBody2D, point: Vector2) -> void:

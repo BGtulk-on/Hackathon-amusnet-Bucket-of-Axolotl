@@ -10,6 +10,8 @@ const GRAVITY: float = 1050.0
 const DASH_TIME: float = 0.15
 const ATTACK_TIME: float = 0.18
 
+var movement_scale: float = 1.0
+
 var _health: int = MAX_HEALTH
 var _facing: float = 1.0
 var _invulnerable: float = 0.0
@@ -100,7 +102,9 @@ func _physics_process(delta: float) -> void:
 		velocity.y = minf(velocity.y + GRAVITY * delta, 760.0)
 		if _controls_enabled and is_on_floor() and Input.is_action_just_pressed(&"jump"):
 			velocity.y = -JUMP_SPEED
+	velocity *= movement_scale
 	move_and_slide()
+	velocity /= movement_scale
 	queue_redraw()
 
 
