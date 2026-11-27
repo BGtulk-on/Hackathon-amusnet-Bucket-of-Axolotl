@@ -37,10 +37,7 @@ func _run() -> void:
 	boss.take_damage(1)
 	_check(boss.current_health == 12, "closed crown resists damage")
 	await _wait_phase(Eclipse.Phase.JAB_WINDUP)
-	await _frames(33)
-	Input.action_press(&"jump")
-	await _frames(1)
-	Input.action_release(&"jump")
+	await _jump_after(33)
 	await _wait_phase(Eclipse.Phase.RECOVER)
 	_check(_player_health == 6, "jumping after the jab locks avoids the hit")
 	_check(boss.is_crown_open(), "jab recovery exposes the crown")
@@ -56,20 +53,15 @@ func _run() -> void:
 	await _wait_phase(Eclipse.Phase.ORB)
 	var orb: CinderOrb = boss.get_node_or_null("CinderOrb") as CinderOrb
 	_check(orb != null, "magic tentacle launches an orb")
-	for frame: int in range(140):
-		if not is_instance_valid(orb):
-			break
-		var offset: Vector2 = orb.global_position - player.global_position
-		if offset.x >= -77.0 and offset.x <= -18.0 and absf(offset.y) < 36.0:
-			await _swing()
-			break
-		await _frames(1)
+	await _reflect_orb(orb, player)
 	await _wait_phase(Eclipse.Phase.STAGGERED)
 	_check(boss.current_health == 8, "sword reflection returns damage to the crown")
 	_check(_player_health == 6, "the reflected orb does not hurt the player")
 	_check(boss.is_crown_open(), "return leaves the crown vulnerable")
 
 	_place(player, Vector2(240, 601))
+	boss.stop_attacks()
+	boss.start_intro()
 	await _wait_phase(Eclipse.Phase.JAB)
 	await _wait_phase(Eclipse.Phase.RECOVER)
 	_check(_player_health == 4, "remaining in the jab takes one hit")
@@ -110,14 +102,117 @@ func _run() -> void:
 	_check(deaths[0] == 1, "boss death emits once")
 	_check((boss.get_node("RootedBody/CollisionShape2D") as CollisionShape2D).disabled,
 		"boss defeat clears the path")
+	arena.queue_free()
+	await _frames(2)
+	await _test_advanced()
 	if _failures == 0:
 		print("Combat test passed.")
 	get_tree().quit(1 if _failures > 0 else 0)
 
 
+func _test_advanced() -> void:
+	var arena: Node2D = ARENA.instantiate() as Node2D
+	add_child(arena)
+	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
+	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
+	_player_health = 6
+	player.connect(&"health_changed",
+		func(current: int, _maximum: int) -> void: _player_health = current)
+	boss.phase_changed.connect(func(phase: int) -> void: _phase = phase)
+	await _wait_phase(Eclipse.Phase.JAB_WINDUP)
+	await _jump_after(33)
+	await _wait_phase(Eclipse.Phase.RECOVER)
+	boss.take_damage(6)
+	_check(boss.is_desperate(), "half health unlocks advanced attacks")
+	await _wait_phase(Eclipse.Phase.ORB)
+	await _wait_phase(Eclipse.Phase.JAB_WINDUP)
+	_check(boss.has_follow_up(), "the first eligible low-health exchange uses an advanced attack")
+	await _jump_after(33)
+	await _wait_phase(Eclipse.Phase.JAB)
+	var first_direction: Vector2 = boss._direction
+	await _wait_phase(Eclipse.Phase.ECHO_WINDUP)
+	_check(not boss.is_crown_open(), "the first thrust in a combo does not expose the crown")
+	_place(player, Vector2(915, 601))
+	await _frames(24)
+	_check(first_direction.dot(boss._direction) < 0.0, "second thrust aims at the new flank")
+	_place(player, Vector2(240, 601))
+	await _wait_phase(Eclipse.Phase.RECOVER)
+	_check(boss.is_crown_open(), "the combo ends with a punish window")
+
+	boss._random.seed = 924
+	var picked_fault: bool = false
+	var repeated_jab: bool = false
+	for index: int in range(20):
+		var attack: Eclipse.Attack = boss._choose_attack()
+		picked_fault = picked_fault or attack == Eclipse.Attack.FAULT
+		repeated_jab = repeated_jab or attack in [Eclipse.Attack.JAB, Eclipse.Attack.DOUBLE_JAB]
+	_check(picked_fault and not repeated_jab, "grounded selection varies and excludes the last family")
+	_place(player, Vector2(515, 358))
+	var picked_fault_on_island: bool = false
+	for index: int in range(20):
+		picked_fault_on_island = picked_fault_on_island or boss._choose_attack() == Eclipse.Attack.FAULT
+	_check(not picked_fault_on_island, "elevated players do not trigger a ground fault")
+	_place(player, Vector2(240, 601))
+	await _frames(2)
+	var health_before: int = _player_health
+	boss._begin_attack(Eclipse.Attack.FAULT)
+	await _jump_after(36)
+	await _wait_phase(Eclipse.Phase.RECOVER)
+	_check(_player_health == health_before, "jumping over the locked ground fault avoids it")
+	await _frames(47)
+	boss._begin_attack(Eclipse.Attack.FAULT)
+	await _wait_phase(Eclipse.Phase.RECOVER)
+	_check(_player_health == health_before - 2, "standing in the fault takes one hit")
+
+	_place(player, Vector2(977, 601))
+	Input.action_press(&"move_left")
+	await _frames(2)
+	Input.action_release(&"move_left")
+	boss._begin_attack(Eclipse.Attack.DELAYED_ORB)
+	await _wait_phase(Eclipse.Phase.ORB)
+	var orb: CinderOrb = boss.get_node_or_null("CinderOrb") as CinderOrb
+	_check(orb != null and orb.is_charging(), "violet orb hangs in place on release")
+	if orb != null:
+		var origin: Vector2 = orb.position
+		await _frames(31)
+		_check(orb.is_charging() and orb.position.is_equal_approx(origin),
+			"the delayed orb holds through its visible countdown")
+		await _reflect_orb(orb, player)
+	await _wait_phase(Eclipse.Phase.STAGGERED)
+	_check(boss.current_health == 3, "the delayed orb can be reflected after launch")
+
+	_place(player, Vector2(809, 473))
+	boss._begin_attack(Eclipse.Attack.DELAYED_ORB)
+	await _wait_phase(Eclipse.Phase.CAST)
+	await _frames(61)
+	_place(player, Vector2(811, 473))
+	await _swing()
+	await _wait_phase(Eclipse.Phase.DEFEATED)
+	_check(boss.current_health == 0, "the waiting orb can be reflected before launch")
+	arena.queue_free()
+
+
+func _reflect_orb(orb: CinderOrb, player: CharacterBody2D) -> void:
+	for frame: int in range(140):
+		if not is_instance_valid(orb):
+			return
+		var offset: Vector2 = orb.global_position - player.global_position
+		if offset.x >= -77.0 and offset.x <= -18.0 and absf(offset.y) < 36.0:
+			await _swing()
+			return
+		await _frames(1)
+
+
 func _place(player: CharacterBody2D, point: Vector2) -> void:
 	player.position = point
 	player.velocity = Vector2.ZERO
+
+
+func _jump_after(frame_count: int) -> void:
+	await _frames(frame_count)
+	Input.action_press(&"jump")
+	await _frames(1)
+	Input.action_release(&"jump")
 
 
 func _jump_right(travel_frames: int) -> void:

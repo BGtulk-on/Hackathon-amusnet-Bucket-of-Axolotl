@@ -155,11 +155,18 @@ func _on_phase_changed(phase: int) -> void:
 		return
 	match phase:
 		Eclipse.Phase.JAB_WINDUP:
-			_status.text = "Step out of the amber line"
+			_status.text = "Two thrusts incoming" if _boss.has_follow_up() else "Dodge the marked line"
+		Eclipse.Phase.ECHO_WINDUP:
+			_status.text = "Dodge the second thrust"
+		Eclipse.Phase.FAULT_WINDUP:
+			_status.text = "Jump clear of the marked ground"
 		Eclipse.Phase.RECOVER:
 			_status.text = "Crown exposed"
 		Eclipse.Phase.CAST, Eclipse.Phase.ORB:
-			_status.text = "Strike the orb to send it back"
+			if _boss.is_delayed_cast():
+				_status.text = "Delayed orb · strike while it charges or on approach"
+			else:
+				_status.text = "Strike the orb to send it back"
 		Eclipse.Phase.STAGGERED:
 			_status.text = "Crown staggered"
 		_:
