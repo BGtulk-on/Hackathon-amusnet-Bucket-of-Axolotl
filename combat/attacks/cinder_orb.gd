@@ -1,0 +1,90 @@
+class_name CinderOrb
+extends Area2D
+
+const ORB_SPEED: float = 305.0
+const RETURN_SPEED: float = 810.0
+
+var _boss: Node2D
+var _target: Node2D
+var _heading: Vector2
+var _last_position: Vector2
+var _age: float = 0.0
+var _return_age: float = 0.0
+var _reflected: bool = false
+var _spent: bool = false
+
+
+func launch(origin: Vector2, boss: Node2D, target: Node2D) -> void:
+	global_position = origin
+	_last_position = origin
+	_boss = boss
+	_target = target
+	_heading = origin.direction_to(target.global_position)
+	if _heading.is_zero_approx():
+		_heading = Vector2.RIGHT
+
+
+func _ready() -> void:
+	body_entered.connect(_on_body_entered)
+	area_entered.connect(_on_area_entered)
+
+
+func try_reflect() -> void:
+	if not _spent and not _reflected:
+		_reflected = true
+		set_deferred(&"collision_layer", 0)
+		set_deferred(&"monitoring", false)
+
+
+func _physics_process(delta: float) -> void:
+	_age += delta
+	if _spent or not is_instance_valid(_boss) or (not _reflected and _age > 3.5):
+		queue_free()
+		return
+	_last_position = global_position
+
+	if _reflected:
+		_return_age += delta
+		if _return_age > 2.0:
+			queue_free()
+			return
+		var crown: Vector2 = _boss.call(&"crown_position")
+		global_position = global_position.move_toward(crown, RETURN_SPEED * delta)
+		if global_position.distance_squared_to(crown) <= 10.0 * 10.0:
+			_spent = true
+			_boss.call(&"receive_return", self)
+			queue_free()
+	else:
+		if _age < 0.78 and is_instance_valid(_target):
+			var desired_angle: float = global_position.angle_to_point(_target.global_position)
+			_heading = Vector2.from_angle(rotate_toward(_heading.angle(), desired_angle, delta * 2.15))
+		global_position += _heading * ORB_SPEED * delta
+	queue_redraw()
+
+
+func _on_body_entered(body: Node2D) -> void:
+	if _spent or _reflected:
+		return
+	if body.is_in_group(&"player"):
+		for area: Area2D in get_overlapping_areas():
+			if (area.collision_layer & 8) != 0:
+				try_reflect()
+				return
+		body.call(&"take_damage", 1)
+	_spent = true
+	queue_free()
+
+
+func _on_area_entered(area: Area2D) -> void:
+	if (area.collision_layer & 8) != 0:
+		try_reflect()
+
+
+func _draw() -> void:
+	var color: Color = Color("#ffcf70") if _reflected else Color("#82e4ff")
+	var motion: Vector2 = to_local(_last_position).normalized()
+	draw_line(motion * 37.0, Vector2.ZERO, Color(color, 0.35), 10.0, true)
+	draw_circle(Vector2.ZERO, 19.0, Color(color, 0.20), true, -1.0, true)
+	draw_circle(Vector2.ZERO, 12.0, color, true, -1.0, true)
+	draw_circle(Vector2.ZERO, 6.0, Color("#f5ffff"), true, -1.0, true)
+	draw_arc(Vector2.ZERO, 16.0, _age * 8.0, _age * 8.0 + 4.5, 24, color, 2.0, true)
