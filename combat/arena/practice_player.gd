@@ -40,7 +40,9 @@ var _swing_damage: int = 1
 var _clock: float = 0.0
 var _mouse_attack_pending: bool = false
 var _pending_attack_facing: float = 1.0
+var _pending_attack_angle: float = 0.0
 var _swing_facing: float = 1.0
+var _swing_angle: float = 0.0
 var _dash_facing: float = 1.0
 var _slash_polygon: PackedVector2Array = PackedVector2Array()
 
@@ -72,10 +74,7 @@ func _ready() -> void:
 	for index: int in range(13):
 		var angle: float = lerpf(-SWORD_HALF_ANGLE, SWORD_HALF_ANGLE, float(index) / 12.0)
 		_slash_polygon.append(Vector2.from_angle(angle) * SWORD_REACH)
-	var local_blade: PackedVector2Array = PackedVector2Array()
-	for point: Vector2 in _slash_polygon:
-		local_blade.append(point - Vector2(47, 0))
-	blade.points = local_blade
+	blade.points = _slash_polygon
 	_attack_shape.shape = blade
 	_attack_shape.disabled = true
 	_attack.add_child(_attack_shape)
@@ -101,6 +100,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed(&"attack"):
 			var local_click: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
 			_pending_attack_facing = _facing if absf(local_click.x) < 8.0 else signf(local_click.x)
+			_pending_attack_angle = _facing_angle(_pending_attack_facing) \
+				if local_click.length() < 8.0 else local_click.angle()
 			_mouse_attack_pending = true
 			_attack_buffer = 0.13
 
@@ -171,6 +172,7 @@ func _physics_process(delta: float) -> void:
 
 func _start_swing() -> void:
 	_swing_facing = _pending_attack_facing if _mouse_attack_pending else _facing
+	_swing_angle = _pending_attack_angle if _mouse_attack_pending else _facing_angle(_facing)
 	_facing = _swing_facing
 	_mouse_attack_pending = false
 	_combo_step = (_combo_step + 1) % 3 if _combo_remaining > 0.0 else 0
@@ -183,10 +185,14 @@ func _start_swing() -> void:
 	if _echo_charged:
 		_echo_charged = false
 		echo_changed.emit(false)
-	_attack.position = Vector2(47.0 * _swing_facing, 0.0)
-	_attack.rotation = 0.0 if _swing_facing > 0.0 else PI
+	_attack.position = Vector2.ZERO
+	_attack.rotation = _swing_angle
 	_hit_ids.clear()
 	_attack_shape.disabled = false
+
+
+func _facing_angle(facing: float) -> float:
+	return 0.0 if facing > 0.0 else PI
 
 
 func _move_scaled() -> void:
@@ -272,15 +278,19 @@ func _draw() -> void:
 	if _echo_charged:
 		draw_arc(Vector2(0, -7), 25.0, _clock * 2.0, _clock * 2.0 + PI * 1.6,
 			28, Color("#9ceeff"), 2.0, true)
-	var blade_start: Vector2 = Vector2(_facing * 14, 3)
-	draw_line(blade_start, blade_start + Vector2(_facing * 11, -23),
-		Color("#dbe6e0"), 3.0, true)
-	if _swing > 0.0:
-		var sword_angle: float = 0.0 if _swing_facing > 0.0 else PI
+	if _swing <= 0.0:
+		var blade_start: Vector2 = Vector2(_facing * 14, 3)
+		draw_line(blade_start, blade_start + Vector2(_facing * 11, -23),
+			Color("#dbe6e0"), 3.0, true)
+	else:
+		var sword_angle: float = _swing_angle
+		var progress: float = 1.0 - _swing / ATTACK_TIME
+		var blade_dir: Vector2 = Vector2.from_angle(sword_angle
+			+ lerpf(-SWORD_HALF_ANGLE, SWORD_HALF_ANGLE, progress) * _swing_facing)
+		draw_line(blade_dir * 12.0, blade_dir * 44.0, Color("#dbe6e0"), 3.0, true)
 		var slash: PackedVector2Array = PackedVector2Array()
-		var side: float = _swing_facing
 		for point: Vector2 in _slash_polygon:
-			slash.append(Vector2(point.x * side, point.y))
+			slash.append(point.rotated(sword_angle))
 		var slash_color: Color = Color("#9ceeff") if _echo_swing else Color("#ffe0ad")
 		draw_colored_polygon(slash, Color(slash_color, 0.18 * (_swing / ATTACK_TIME)))
 		draw_arc(Vector2.ZERO, SWORD_REACH, sword_angle - SWORD_HALF_ANGLE, sword_angle + SWORD_HALF_ANGLE,

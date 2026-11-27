@@ -504,6 +504,20 @@ func _test_attack_direction() -> void:
 	get_viewport().push_input(buffered, true)
 	_check(player.get(&"_swing") > 0.0 and player.get(&"_swing_facing") == -1.0,
 		"a buffered click preserves its direction when the mouse moves")
+
+	for aim: Vector2 in [Vector2(0, -180), Vector2(130, -130), Vector2(-130, 120)]:
+		await _frames(30)
+		var aimed: InputEventMouseButton = InputEventMouseButton.new()
+		aimed.button_index = MOUSE_BUTTON_LEFT
+		aimed.position = player.get_global_transform_with_canvas() * aim
+		aimed.pressed = true
+		get_viewport().push_input(aimed, true)
+		await _frames(2)
+		aimed.pressed = false
+		get_viewport().push_input(aimed, true)
+		var tip: Vector2 = player.to_local(attack.to_global(Vector2(80, 0)))
+		_check(player.get(&"_swing") > 0.0 and tip.normalized().dot(aim.normalized()) > 0.99,
+			"the strike rotates to point at the clicked cursor position")
 	arena.queue_free()
 
 
