@@ -108,6 +108,8 @@ func _run() -> void:
 	await _frames(2)
 	await _test_challenge()
 	await _test_ledge_clearance()
+	await _frames(2)
+	await _test_weak_points()
 	if _failures == 0:
 		print("Combat test passed.")
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -219,10 +221,11 @@ func _test_challenge() -> void:
 	_check(_player_health == 5, "pressing against the fitted body deals one chip hit")
 	await _frames(12)
 	_check(_player_health == 5, "body contact respects player invulnerability")
+	boss._weak_point = Eclipse.WeakPoint.CROWN
 	boss._enter(Eclipse.Phase.RECOVER, 1.20)
 	_place(player, Vector2(848, 500))
 	await _swing()
-	_check(boss.current_health == 23, "the larger crown is still reachable without body contact")
+	_check(boss.current_health == 21, "the exposed crown rewards a more difficult route")
 
 	_place(player, Vector2(332, 900))
 	await _frames(55)
@@ -237,8 +240,8 @@ func _test_challenge() -> void:
 	await _frames(22)
 	_check(_player_health == 2, "standing in a rift column costs three HP")
 	await _wait_phase(Eclipse.Phase.RECOVER)
-	_check(_player_health == 2 and boss.is_crown_open(),
-		"rift rain ends in an exposed crown window")
+	_check(_player_health == 2 and boss.is_weak_point_open(),
+		"rift rain ends in an exposed weak-point window")
 	arena.queue_free()
 	await _frames(2)
 	_check(get_window().content_scale_size == previous_canvas,
@@ -279,6 +282,71 @@ func _test_ledge_clearance() -> void:
 	await _frames(75)
 	_check(player.is_on_floor() and player.position.y > 897.0,
 		"a player defeated in midair falls through the gap to the floor")
+	arena.queue_free()
+
+
+func _test_weak_points() -> void:
+	var arena: Node2D = ARENA.instantiate() as Node2D
+	add_child(arena)
+	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
+	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
+	await _frames(5)
+	boss.stop_attacks()
+	boss._random.seed = 413
+	var seen: Array[Eclipse.WeakPoint] = []
+	var repeated: bool = false
+	for target: Vector2 in [Vector2(-250, -4), Vector2(250, -4), Vector2(-74, -245)]:
+		for index: int in range(12):
+			var last: Eclipse.WeakPoint = boss._weak_point
+			boss._pick_weak_point(target)
+			repeated = repeated or boss._weak_point == last
+			if not seen.has(boss._weak_point):
+				seen.append(boss._weak_point)
+	_check(seen.size() == 7 and not repeated,
+		"position-aware selection reaches all seven spots without immediate repeats")
+
+	boss._weak_point = Eclipse.WeakPoint.LEFT_ROOT
+	boss._weak_point_spent = false
+	boss._enter(Eclipse.Phase.JAB_WINDUP, 1.0)
+	_place(player, Vector2(655, 864))
+	await _swing()
+	_check(boss.current_health == 24 and not boss.is_weak_point_open(),
+		"the preview marker is armored during windup")
+	await _frames(5)
+	boss._enter(Eclipse.Phase.RECOVER, 2.4)
+	_place(player, Vector2(848, 500))
+	await _swing()
+	_check(boss.current_health == 24 and not boss.is_crown_open(),
+		"striking the crown does no damage while the root is exposed")
+	await _frames(5)
+	_place(player, Vector2(655, 864))
+	await _swing()
+	_check(boss.current_health == 22 and not boss.is_weak_point_open(),
+		"the selected root takes a boosted hit and seals")
+	await _frames(5)
+	_place(player, Vector2(655, 864))
+	await _swing()
+	_check(boss.current_health == 22, "a second slash cannot damage a spent weak point")
+	var tested: Array[Eclipse.WeakPoint] = [
+		Eclipse.WeakPoint.LEFT_FLANK, Eclipse.WeakPoint.RIGHT_FLANK, Eclipse.WeakPoint.RIGHT_ROOT,
+		Eclipse.WeakPoint.LEFT_TIP, Eclipse.WeakPoint.RIGHT_TIP,
+	]
+	for point: Eclipse.WeakPoint in tested:
+		var before: int = boss.current_health
+		var spot: Vector2 = boss.to_global(Eclipse.WEAK_POINT_POSITIONS[point])
+		var side: float = signf(spot.x - boss.position.x)
+		_place(player, spot + Vector2(side * 71.0, -9.0))
+		var inward: StringName = &"move_left" if side > 0.0 else &"move_right"
+		Input.action_press(inward)
+		await _frames(1)
+		Input.action_release(inward)
+		boss._weak_point = point
+		boss._weak_point_spent = false
+		boss._enter(Eclipse.Phase.RECOVER, 2.0)
+		await _frames(5)
+		await _swing()
+		var damage: int = 1 + Eclipse.WEAK_POINT_BONUS[point]
+		_check(boss.current_health == before - damage, "%s is physically hittable" % boss.weak_point_name())
 	arena.queue_free()
 
 

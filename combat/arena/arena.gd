@@ -70,6 +70,7 @@ func _ready() -> void:
 	_boss.health_changed.connect(_on_boss_health)
 	_boss.died.connect(_on_boss_died)
 	_boss.phase_changed.connect(_on_phase_changed)
+	_boss.weak_point_sealed.connect(_on_weak_point_sealed)
 	_apply_consequences()
 	add_child(_boss)
 	_boss.start_intro()
@@ -195,16 +196,21 @@ func _on_phase_changed(phase: int) -> void:
 		Eclipse.Phase.SWEEP_WINDUP, Eclipse.Phase.SWEEP:
 			_status.text = "Crosslash · change height between tentacle sweeps"
 		Eclipse.Phase.RECOVER:
-			_status.text = "Crown exposed"
+			_status.text = "%s exposed" % _boss.weak_point_name()
 		Eclipse.Phase.CAST, Eclipse.Phase.ORB:
 			if _boss.is_delayed_cast():
 				_status.text = "Delayed orb · strike while it charges or on approach"
 			else:
 				_status.text = "Strike the orb to send it back"
 		Eclipse.Phase.STAGGERED:
-			_status.text = "Crown staggered"
+			_status.text = "Staggered · %s exposed" % _boss.weak_point_name().to_lower()
 		_:
 			_status.text = ""
+
+
+func _on_weak_point_sealed() -> void:
+	if not _finished:
+		_status.text = "%s sealed" % _boss.weak_point_name()
 
 
 func _on_player_died() -> void:

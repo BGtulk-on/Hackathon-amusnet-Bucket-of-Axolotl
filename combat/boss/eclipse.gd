@@ -4,15 +4,27 @@ extends Node2D
 signal health_changed(current: int, maximum: int)
 signal died
 signal phase_changed(phase: int)
+signal weak_point_sealed
 
 enum Phase {
 	INTRO, REST, JAB_WINDUP, JAB, CAST, ORB, RECOVER, STAGGERED, DEFEATED,
 	ECHO_WINDUP, FAULT_WINDUP, FAULT, RIFT_WINDUP, RIFT, SWEEP_WINDUP, SWEEP,
 }
 enum Attack { JAB, ORB, FAULT, DOUBLE_JAB, DELAYED_ORB, RIFT, SWEEP }
+enum WeakPoint { NONE, CROWN, LEFT_FLANK, RIGHT_FLANK, LEFT_ROOT, RIGHT_ROOT, LEFT_TIP, RIGHT_TIP }
 
 const ORB_SCENE: PackedScene = preload("res://combat/attacks/cinder_orb.tscn")
 const CROWN: Vector2 = Vector2(0, -287)
+const WEAK_POINT_POSITIONS: Array[Vector2] = [
+	Vector2.ZERO, CROWN, Vector2(-105, -166), Vector2(105, -166),
+	Vector2(-152, -39), Vector2(152, -39), Vector2(-207, -79), Vector2(207, -79),
+]
+const WEAK_POINT_NAMES: Array[String] = [
+	"", "Crown", "Left flank", "Right flank", "Left tentacle root", "Right tentacle root",
+	"Left tentacle tip", "Right tentacle tip",
+]
+const WEAK_POINT_RADIUS: Array[float] = [0.0, 32.0, 24.0, 24.0, 22.0, 22.0, 24.0, 24.0]
+const WEAK_POINT_BONUS: Array[int] = [0, 2, 1, 1, 1, 1, 0, 0]
 const REACH: float = 618.0
 const LOCK_TIME: float = 0.48
 const JAB_ROOT: Vector2 = Vector2(-57, -92)
@@ -53,6 +65,10 @@ var _late_pattern_shown: bool = false
 var _fault_x: float
 var _landed_hit: bool = false
 var _contact_remaining: float = 0.0
+var _weak_point: WeakPoint = WeakPoint.NONE
+var _previous_weak_point: WeakPoint = WeakPoint.NONE
+var _weak_point_spent: bool = false
+var _weak_point_shape: CircleShape2D
 var _strikes: Array[Rect2] = []
 var _strike_index: int = 0
 var _has_spear: bool = false
@@ -61,13 +77,16 @@ var _clock: float = 0.0
 var _hurt_flash: float = 0.0
 var _started: bool = false
 
-@onready var _crown_hurtbox: Area2D = $CrownHurtbox
+@onready var _weak_point_hurtbox: Area2D = $CrownHurtbox
 
 
 func _ready() -> void:
 	_random.randomize()
 	if challenge_mode:
 		_fit_rooted_body()
+		var collider: CollisionShape2D = _weak_point_hurtbox.get_node("CollisionShape2D")
+		_weak_point_shape = collider.shape.duplicate() as CircleShape2D
+		collider.shape = _weak_point_shape
 	current_health = max_health
 	_report_health()
 	if start_automatically:
@@ -100,6 +119,7 @@ func start_intro() -> void:
 	_started = true
 	_opening_attacks = 0
 	_late_pattern_shown = false
+	_previous_weak_point = WeakPoint.NONE
 	_enter(Phase.INTRO, 1.15)
 
 
@@ -113,12 +133,62 @@ func stop_attacks() -> void:
 
 
 func take_damage(amount: int) -> void:
-	if is_crown_open():
-		_apply_damage(amount)
+	if amount <= 0 or not is_weak_point_open():
+		return
+	if challenge_mode:
+		_weak_point_spent = true
+		_weak_point_hurtbox.set_deferred(&"monitorable", false)
+		amount += WEAK_POINT_BONUS[_weak_point]
+		weak_point_sealed.emit()
+	_apply_damage(amount)
+
+
+func is_weak_point_open() -> bool:
+	if _phase != Phase.RECOVER and _phase != Phase.STAGGERED:
+		return false
+	return not challenge_mode or (_weak_point != WeakPoint.NONE and not _weak_point_spent)
 
 
 func is_crown_open() -> bool:
-	return _phase == Phase.RECOVER or _phase == Phase.STAGGERED
+	return is_weak_point_open() and (not challenge_mode or _weak_point == WeakPoint.CROWN)
+
+
+func weak_point_name() -> String:
+	if not challenge_mode:
+		return WEAK_POINT_NAMES[WeakPoint.CROWN]
+	return WEAK_POINT_NAMES[_weak_point]
+
+
+func _pick_weak_point(target_position: Vector2) -> void:
+	var on_left: bool = target_position.x < 0.0
+	var near_root: WeakPoint = WeakPoint.LEFT_ROOT if on_left else WeakPoint.RIGHT_ROOT
+	var near_flank: WeakPoint = WeakPoint.LEFT_FLANK if on_left else WeakPoint.RIGHT_FLANK
+	var near_tip: WeakPoint = WeakPoint.LEFT_TIP if on_left else WeakPoint.RIGHT_TIP
+	var options: Array[WeakPoint] = [near_root, near_flank, near_tip]
+	if absf(target_position.x) < 315.0 and target_position.y <= -115.0:
+		options.append(WeakPoint.CROWN)
+	if absf(target_position.x) < 110.0 and target_position.y <= -230.0:
+		options.append(WeakPoint.RIGHT_FLANK if on_left else WeakPoint.LEFT_FLANK)
+	options.erase(_previous_weak_point)
+	for point: WeakPoint in options.duplicate():
+		if absf(WEAK_POINT_POSITIONS[point].y - target_position.y) < 115.0:
+			options.append(point)
+	_weak_point = options[_random.randi_range(0, options.size() - 1)]
+	_previous_weak_point = _weak_point
+	_weak_point_spent = false
+
+
+func _expose_weak_point(phase: Phase, normal_seconds: float) -> void:
+	if not challenge_mode:
+		_enter(phase, normal_seconds)
+		return
+	if _weak_point == WeakPoint.NONE:
+		_pick_weak_point(to_local(_target.global_position))
+	var distance: float = to_local(_target.global_position).distance_to(
+		WEAK_POINT_POSITIONS[_weak_point])
+	var minimum: float = 1.22 if phase == Phase.RECOVER else 1.52
+	var seconds: float = clampf(minimum + maxf(distance - 105.0, 0.0) / 335.0, minimum, 2.55)
+	_enter(phase, seconds)
 
 
 func is_desperate() -> bool:
@@ -141,7 +211,7 @@ func receive_return(orb: CinderOrb) -> void:
 	if orb != _orb or _phase == Phase.DEFEATED:
 		return
 	_orb = null
-	_enter(Phase.STAGGERED, 1.45 if challenge_mode else 2.25)
+	_expose_weak_point(Phase.STAGGERED, 2.25)
 	_apply_damage(4 if _has_spear else 3)
 	_emit_event(&"camera_shake_requested", [7.0, 0.2])
 
@@ -199,25 +269,28 @@ func _advance_phase() -> void:
 				_aim_jab()
 				_enter(Phase.ECHO_WINDUP, 0.72 if challenge_mode else 0.83)
 			else:
-				_enter(Phase.RECOVER, 1.20 if challenge_mode else 1.95)
+				_expose_weak_point(Phase.RECOVER, 1.95)
 		Phase.FAULT_WINDUP:
 			_landed_hit = false
 			_enter(Phase.FAULT, 0.26)
 			_emit_event(&"camera_shake_requested", [5.0, 0.18])
 		Phase.FAULT:
-			_enter(Phase.RECOVER, 1.25 if challenge_mode else 2.05)
+			_expose_weak_point(Phase.RECOVER, 2.05)
 		Phase.RIFT_WINDUP:
 			_enter(Phase.RIFT, _strikes.size() * RIFT_BEAT)
 		Phase.SWEEP_WINDUP:
 			_enter(Phase.SWEEP, _strikes.size() * SWEEP_BEAT)
 		Phase.RIFT, Phase.SWEEP:
-			_enter(Phase.RECOVER, 1.20)
+			_expose_weak_point(Phase.RECOVER, 1.20)
 		Phase.CAST:
 			_launch_orb()
 			_enter(Phase.ORB, 0.0)
 		Phase.ORB:
 			if not is_instance_valid(_orb):
-				_enter(Phase.REST, 0.52 if challenge_mode else 1.3)
+				if challenge_mode:
+					_expose_weak_point(Phase.RECOVER, 1.20)
+				else:
+					_enter(Phase.REST, 1.3)
 		Phase.RECOVER:
 			_enter(Phase.REST, 0.40 if challenge_mode else 1.05)
 
@@ -266,6 +339,8 @@ func _choose_attack() -> Attack:
 
 
 func _begin_attack(attack: Attack) -> void:
+	if challenge_mode:
+		_pick_weak_point(to_local(_target.global_position))
 	_attack = attack
 	_echo_pending = attack == Attack.DOUBLE_JAB
 	match attack:
@@ -332,7 +407,13 @@ func _enter(phase: Phase, seconds: float) -> void:
 	_phase = phase
 	_duration = seconds
 	_remaining = seconds
-	_crown_hurtbox.set_deferred(&"monitorable", is_crown_open())
+	if challenge_mode:
+		if phase in [Phase.INTRO, Phase.REST, Phase.DEFEATED]:
+			_weak_point = WeakPoint.NONE
+		if _weak_point != WeakPoint.NONE:
+			_weak_point_hurtbox.set_deferred(&"position", WEAK_POINT_POSITIONS[_weak_point])
+			_weak_point_shape.set_deferred(&"radius", WEAK_POINT_RADIUS[_weak_point])
+	_weak_point_hurtbox.set_deferred(&"monitorable", is_weak_point_open())
 	phase_changed.emit(phase)
 	_emit_event(&"boss_phase_changed", [phase])
 
@@ -459,6 +540,31 @@ func _draw() -> void:
 		for side: float in [-1.0, 1.0]:
 			draw_dashed_line(Vector2(side * 81, -22), Vector2(side * 81, -245),
 				Color(CRIMSON, 0.45), 2.0, 8.0, true, true)
+	if challenge_mode and _weak_point != WeakPoint.NONE:
+		_draw_weak_point()
+
+
+func _draw_weak_point() -> void:
+	var point: Vector2 = WEAK_POINT_POSITIONS[_weak_point]
+	var radius: float = WEAK_POINT_RADIUS[_weak_point]
+	var open: bool = is_weak_point_open()
+	var color: Color = Color("#ffe29d") if open else Color("#d0b5a5")
+	if _weak_point_spent:
+		draw_arc(point, radius * 0.64, 0.15, PI * 0.9, 18, Color(color, 0.45), 2.0, true)
+		return
+	if open:
+		var pulse: float = 2.0 + sin(_clock * 13.0) * 2.0
+		draw_circle(point, radius + pulse, Color(color, 0.18), true, -1.0, true)
+		draw_arc(point, radius, 0.0, TAU, 36, color, 3.0, true)
+		draw_circle(point, radius * 0.36, color, true, -1.0, true)
+		var remaining: float = _remaining / _duration
+		draw_arc(point, radius + 6.0, -PI / 2.0, -PI / 2.0 + TAU * remaining,
+			36, Color(color, 0.70), 2.0, true)
+	else:
+		for quadrant: int in range(4):
+			var angle: float = PI * 0.5 * quadrant + PI * 0.15
+			draw_arc(point, radius, angle, angle + PI * 0.18, 8, color, 2.0, true)
+		draw_circle(point, 4.0, color, true, -1.0, true)
 
 
 func _draw_tentacles(fallen: bool) -> void:
@@ -497,6 +603,15 @@ func _draw_tentacles(fallen: bool) -> void:
 		jab_joint = jab_joint.lerp(JAB_ROOT, recoil)
 	elif _phase == Phase.CAST:
 		magic_tip = _cast_tip()
+
+	if challenge_mode and _phase in [Phase.RECOVER, Phase.STAGGERED]:
+		match _weak_point:
+			WeakPoint.LEFT_ROOT, WeakPoint.LEFT_TIP:
+				jab_tip = WEAK_POINT_POSITIONS[_weak_point]
+				jab_joint = Vector2(-115, -9)
+			WeakPoint.RIGHT_ROOT, WeakPoint.RIGHT_TIP:
+				magic_tip = WEAK_POINT_POSITIONS[_weak_point]
+				magic_joint = Vector2(119, -9)
 
 	_draw_limb(jab_root, jab_joint, jab_tip, SHELL if fallen else FLESH, 23.0)
 	_draw_limb(Vector2(31, -35), magic_joint, magic_tip, SHELL, 17.0)
