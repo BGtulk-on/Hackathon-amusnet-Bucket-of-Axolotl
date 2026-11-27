@@ -420,7 +420,10 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.25))
 	draw_circle(Vector2.ZERO, 119.0, INK)
 	draw_set_transform(Vector2.ZERO)
-	_draw_tentacles(fallen)
+	var front_limbs: bool = _phase in [Phase.JAB, Phase.FAULT_WINDUP, Phase.FAULT,
+		Phase.RIFT_WINDUP, Phase.RIFT, Phase.SWEEP_WINDUP, Phase.SWEEP]
+	if not front_limbs:
+		_draw_tentacles(fallen)
 
 	for index: int in range(9):
 		var height: float = float(index) / 8.0
@@ -444,6 +447,8 @@ func _draw() -> void:
 		CROWN + Vector2(23, 0), CROWN + Vector2(0, 13),
 	]), glow)
 	draw_line(CROWN + Vector2(0, -9), CROWN + Vector2(0, 9), INK, 4.0, true)
+	if front_limbs:
+		_draw_tentacles(fallen)
 	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP]:
 		_draw_jab_tell()
 	elif _phase in [Phase.FAULT_WINDUP, Phase.FAULT]:
@@ -457,10 +462,15 @@ func _draw() -> void:
 
 
 func _draw_tentacles(fallen: bool) -> void:
+	if _phase == Phase.SWEEP and _strike_index >= 0:
+		var elapsed: float = _duration - _remaining - _strike_index * SWEEP_BEAT
+		if elapsed < PATTERN_ACTIVE:
+			return
 	var jab_root: Vector2 = Vector2(-36, -42)
 	var jab_tip: Vector2 = Vector2(-133, -83.0 + sin(_clock * 3.0) * 8.0)
 	var jab_joint: Vector2 = Vector2(-109, -18)
 	var magic_tip: Vector2 = Vector2(119, -110.0 + cos(_clock * 3.0) * 9.0)
+	var magic_joint: Vector2 = Vector2(143, -24)
 	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP]:
 		jab_tip = JAB_ROOT - _direction * 29.0 + Vector2(-83, -25)
 		jab_joint = Vector2(-164, -38)
@@ -470,9 +480,18 @@ func _draw_tentacles(fallen: bool) -> void:
 		draw_line(JAB_ROOT, jab_tip, Color(_jab_color(), 0.55), JAB_WIDTH, true)
 	elif _phase in [Phase.FAULT_WINDUP, Phase.FAULT]:
 		var locked: bool = _phase == Phase.FAULT or _remaining <= FAULT_LOCK_TIME
-		jab_tip = Vector2(-145, -8) if locked else Vector2(-125, -119)
-		jab_joint = Vector2(-156, -55)
-	elif _phase == Phase.RECOVER and _attack != Attack.FAULT:
+		var entry: float = clampf(_fault_x, -156.0, 156.0)
+		jab_tip = Vector2(entry, -5) if locked else Vector2(-125, -119)
+		jab_joint = Vector2(-154, -52)
+	elif _phase in [Phase.RIFT_WINDUP, Phase.RIFT]:
+		magic_tip = _rift_cast_tip()
+		magic_joint = Vector2(186, -86)
+	elif _phase in [Phase.SWEEP_WINDUP, Phase.SWEEP]:
+		jab_joint = Vector2(-152, -95)
+		jab_tip = Vector2(-127, -154)
+		magic_tip = Vector2(127, -154)
+		magic_joint = Vector2(152, -95)
+	elif _phase == Phase.RECOVER and _attack in [Attack.JAB, Attack.DOUBLE_JAB]:
 		var recoil: float = maxf(1.0 - (_duration - _remaining) / 0.22, 0.0)
 		jab_tip = jab_tip.lerp(JAB_ROOT + _direction * REACH, recoil)
 		jab_joint = jab_joint.lerp(JAB_ROOT, recoil)
@@ -480,8 +499,7 @@ func _draw_tentacles(fallen: bool) -> void:
 		magic_tip = _cast_tip()
 
 	_draw_limb(jab_root, jab_joint, jab_tip, SHELL if fallen else FLESH, 23.0)
-	_draw_limb(Vector2(31, -35), Vector2(143, -24),
-		magic_tip, SHELL, 17.0)
+	_draw_limb(Vector2(31, -35), magic_joint, magic_tip, SHELL, 17.0)
 	var claw_color: Color = FLESH
 	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP, Phase.JAB]:
 		claw_color = _jab_color()
@@ -499,6 +517,9 @@ func _draw_tentacles(fallen: bool) -> void:
 		draw_circle(magic_tip, 5.0 + 12.0 * progress, charge, true, -1.0, true)
 		if is_delayed_cast():
 			draw_arc(magic_tip, 48.0, 0.0, TAU, 42, charge, 2.0, true)
+	elif _phase in [Phase.RIFT_WINDUP, Phase.RIFT]:
+		draw_circle(magic_tip, 11.0, RIFT_COLOR, true, -1.0, true)
+		draw_arc(magic_tip, 19.0 + sin(_clock * 15.0) * 3.0, 0.0, TAU, 24, RIFT_COLOR, 2.0, true)
 	elif not fallen:
 		draw_circle(magic_tip, 5.0, CYAN.darkened(0.30), true, -1.0, true)
 
@@ -538,12 +559,12 @@ func _draw_fault() -> void:
 		return
 	draw_rect(Rect2(start.x, -FAULT_HEIGHT, FAULT_HALF_WIDTH * 2.0, FAULT_HEIGHT),
 		Color(CRIMSON, 0.22))
-	for index: int in range(9):
-		var point: Vector2 = start.lerp(end, float(index) / 8.0)
+	for index: int in range(5):
+		var point: Vector2 = start.lerp(end, (float(index) + 0.5) / 5.0)
 		var height: float = FAULT_HEIGHT - float(index % 3) * 11.0
-		draw_colored_polygon(PackedVector2Array([
-			point - Vector2(8, 0), point + Vector2(3, -height), point + Vector2(8, 0),
-		]), Color(CRIMSON, 0.87))
+		var bend: float = sin(_clock * 20.0 + index) * 9.0
+		_draw_limb(point, point + Vector2(-bend, -height * 0.46),
+			point + Vector2(bend, -height), CRIMSON, 9.0)
 
 
 func _draw_pattern() -> void:
@@ -564,8 +585,53 @@ func _draw_pattern() -> void:
 		draw_rect(strike, Color(color, opacity))
 		draw_rect(strike, Color(color, minf(1.0, opacity * 3.5)), false, 2.0)
 		if rift:
-			draw_line(Vector2(strike.position.x, -4), Vector2(strike.end.x, -4),
-				color, 5.0, true)
+			var gate: Vector2 = Vector2(strike.get_center().x, strike.position.y + 6.0)
+			draw_arc(gate, strike.size.x * 0.43, 0.0, TAU, 30, color, 3.0, true)
+			if active or index == _strike_index + 1:
+				_draw_rift_tether(gate, color, active)
+			if active:
+				_draw_rift_tentacle(gate, elapsed - index * beat)
+		elif active:
+			_draw_crosslash(strike, elapsed - index * beat)
+		elif index == _strike_index + 1:
+			var lane: float = strike.get_center().y
+			draw_dashed_line(Vector2(strike.position.x, lane), Vector2(strike.end.x, lane),
+				Color(SWEEP_COLOR, 0.70), 3.0, 17.0, true, true)
+
+
+func _rift_cast_tip() -> Vector2:
+	return Vector2(126.0, -213.0 + sin(_clock * 8.0) * 8.0)
+
+
+func _draw_rift_tether(gate: Vector2, color: Color, active: bool) -> void:
+	var tip: Vector2 = _rift_cast_tip()
+	var arch: Vector2 = Vector2(lerpf(tip.x, gate.x, 0.52), gate.y - 34.0)
+	var points: PackedVector2Array = PackedVector2Array()
+	for index: int in range(17):
+		var weight: float = float(index) / 16.0
+		points.append(tip.bezier_interpolate(arch, arch, gate, weight))
+	draw_polyline(points, Color(color, 0.68 if active else 0.37), 3.0, true)
+
+
+func _draw_rift_tentacle(gate: Vector2, elapsed: float) -> void:
+	var reach: float = lerpf(0.87, 1.0, clampf(elapsed / 0.08, 0.0, 1.0))
+	var tip: Vector2 = gate.lerp(Vector2(gate.x, -10.0), reach)
+	var bend: float = sin(_clock * 18.0) * 19.0
+	_draw_limb(gate, gate.lerp(tip, 0.54) + Vector2(bend, 0), tip, RIFT_COLOR, 24.0)
+	draw_circle(tip, 9.0, RIFT_COLOR.lightened(0.42), true, -1.0, true)
+
+
+func _draw_crosslash(strike: Rect2, elapsed: float) -> void:
+	var reach: float = lerpf(0.88, 1.0, clampf(elapsed / 0.08, 0.0, 1.0))
+	for side: float in [-1.0, 1.0]:
+		var root: Vector2 = Vector2(54.0 * side, -59)
+		var lane: float = strike.get_center().y
+		var joint: Vector2 = Vector2(117.0 * side, lane + strike.size.y * 0.36)
+		var tip: Vector2 = Vector2(strike.size.x * 0.5 * reach * side, lane)
+		var width: float = minf(42.0, strike.size.y * 0.40)
+		_draw_limb(root, joint, tip, SWEEP_COLOR, width)
+		draw_circle(tip, width * 0.5, SWEEP_COLOR, true, -1.0, true)
+		draw_line(Vector2(132.0 * side, lane), tip, Color("#fff0bd"), 3.0, true)
 
 
 func _draw_limb(root: Vector2, joint: Vector2, tip: Vector2, color: Color,

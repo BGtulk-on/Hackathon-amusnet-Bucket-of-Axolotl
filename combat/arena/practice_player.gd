@@ -77,7 +77,9 @@ func _physics_process(delta: float) -> void:
 	_swing_cooldown = maxf(0.0, _swing_cooldown - delta)
 	_attack_shape.disabled = _swing <= 0.0
 	if _health <= 0:
-		queue_redraw()
+		velocity.x = 0.0
+		velocity.y = minf(velocity.y + GRAVITY * delta, 760.0)
+		_move_scaled()
 		return
 	if is_on_floor():
 		_dash_ready = true
@@ -102,6 +104,10 @@ func _physics_process(delta: float) -> void:
 		velocity.y = minf(velocity.y + GRAVITY * delta, 760.0)
 		if _controls_enabled and is_on_floor() and Input.is_action_just_pressed(&"jump"):
 			velocity.y = -JUMP_SPEED
+	_move_scaled()
+
+
+func _move_scaled() -> void:
 	velocity *= movement_scale
 	move_and_slide()
 	velocity /= movement_scale
@@ -116,6 +122,7 @@ func take_damage(amount: int) -> void:
 	health_changed.emit(_health, MAX_HEALTH)
 	if _health == 0:
 		_swing = 0.0
+		velocity = Vector2.ZERO
 		died.emit()
 
 

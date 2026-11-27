@@ -7,6 +7,7 @@ const SOLIDS: Array[Rect2] = [
 	Rect2(-32, 0, 32, 720),
 	Rect2(1280, 0, 32, 720),
 ]
+const UPPER_ISLAND_TRIM: float = 37.0
 const ISLANDS: Array[Rect2] = [
 	Rect2(272, 498, 148, 16), Rect2(445, 387, 112, 16),
 	Rect2(590, 258, 100, 16),
@@ -42,6 +43,10 @@ func _ready() -> void:
 		_add_surface(_scale_rect(solid), false)
 	_islands.assign(ISLANDS)
 	if challenge_mode:
+		# Keep the inward edges clear of the widest part of the body and the player capsule.
+		_islands[1].size.x -= UPPER_ISLAND_TRIM
+		_islands[3].position.x += UPPER_ISLAND_TRIM
+		_islands[3].size.x -= UPPER_ISLAND_TRIM
 		_islands.append_array([Rect2(95, 561, 92, 14), Rect2(1093, 561, 92, 14)])
 	for island: Rect2 in _islands:
 		_add_surface(_scale_rect(island), true)
@@ -184,11 +189,11 @@ func _on_phase_changed(phase: int) -> void:
 		Eclipse.Phase.ECHO_WINDUP:
 			_status.text = "Dodge the second thrust"
 		Eclipse.Phase.FAULT_WINDUP:
-			_status.text = "Jump clear of the marked ground"
+			_status.text = "Jump over the burrowing tentacle"
 		Eclipse.Phase.RIFT_WINDUP, Eclipse.Phase.RIFT:
-			_status.text = "Rift rain · move between the marked columns"
+			_status.text = "Rift Rain · dodge the summoned tentacles"
 		Eclipse.Phase.SWEEP_WINDUP, Eclipse.Phase.SWEEP:
-			_status.text = "Crosslash · change height between the sweeps"
+			_status.text = "Crosslash · change height between tentacle sweeps"
 		Eclipse.Phase.RECOVER:
 			_status.text = "Crown exposed"
 		Eclipse.Phase.CAST, Eclipse.Phase.ORB:

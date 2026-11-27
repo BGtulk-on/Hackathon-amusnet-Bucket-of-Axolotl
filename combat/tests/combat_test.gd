@@ -107,6 +107,7 @@ func _run() -> void:
 	await _test_advanced()
 	await _frames(2)
 	await _test_challenge()
+	await _test_ledge_clearance()
 	if _failures == 0:
 		print("Combat test passed.")
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -242,6 +243,43 @@ func _test_challenge() -> void:
 	await _frames(2)
 	_check(get_window().content_scale_size == previous_canvas,
 		"leaving the arena restores the project's viewport")
+
+
+func _test_ledge_clearance() -> void:
+	var arena: Node2D = ARENA.instantiate() as Node2D
+	add_child(arena)
+	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
+	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
+	boss.stop_attacks()
+	for side: float in [-1.0, 1.0]:
+		_place(player, Vector2(960.0 + side * 198.0, 545.0))
+		await _frames(12)
+		_check(player.is_on_floor(), "the trimmed upper island still supports the player")
+		var inward: StringName = &"move_right" if side < 0.0 else &"move_left"
+		var outward: StringName = &"move_left" if side < 0.0 else &"move_right"
+		Input.action_press(inward)
+		await _frames(18)
+		Input.action_release(inward)
+		await _frames(47)
+		_check(player.is_on_floor() and player.position.y > 897.0,
+			"walking off the inner edge clears the boss and reaches the floor")
+		var flank: float = player.position.x
+		Input.action_press(outward)
+		await _frames(19)
+		Input.action_release(outward)
+		_check((player.position.x - flank) * side > 105.0,
+			"the player can walk away from the boss after the drop")
+	_place(player, Vector2(762.0, 545.0))
+	await _frames(12)
+	await _jump_right(28)
+	_check(absf(player.position.y - 358.5) < 3.0,
+		"the trimmed island still allows the jump above Eclipse")
+	_place(player, Vector2(809.0, 491.0))
+	player.call(&"take_damage", 6)
+	await _frames(75)
+	_check(player.is_on_floor() and player.position.y > 897.0,
+		"a player defeated in midair falls through the gap to the floor")
+	arena.queue_free()
 
 
 func _reflect_orb(orb: CinderOrb, player: CharacterBody2D) -> void:
