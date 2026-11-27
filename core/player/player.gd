@@ -1,0 +1,469 @@
+class_name Player
+extends CharacterBody2D
+## Ori. Movement and combat live here and in the states under StateMachine.
+##
+## Art swap: everything visual is under Visual. Gameplay code only flips Visual with
+## facing, tints it (set_light_warm, hurt blink) and, if Visual contains an
+## AnimatedSprite2D, plays animations named after the states (idle, run, jump, fall,
+## attack_side, attack_down). Replace the Polygon2D stand-in without touching this file.
+## Attack effects spawn from EarsAnchor, which sits outside Visual on purpose.
+
+signal died
+signal health_changed(current: int, maximum: int)
+## A swing started. kind is &"side" or &"down".
+signal attacked(kind: StringName)
+## A swing connected with something (damage or pogo).
+signal attack_connected(kind: StringName)
+## The down slash bounced Ori upwards.
+signal pogoed
+
+const WIND_SLASH_SCENE: PackedScene = preload("res://core/player/effects/wind_slash.tscn")
+const KIND_SIDE: StringName = &"side"
+const KIND_DOWN: StringName = &"down"
+const ANIM_ATTACK_SIDE: StringName = &"attack_side"
+const ANIM_ATTACK_DOWN: StringName = &"attack_down"
+
+@export_group("Movement")
+@export var speed: float = 260.0
+@export var jump_velocity: float = -480.0
+## Gravity while rising.
+@export var gravity: float = 1200.0
+## Gravity multiplier while falling (heavier fall, snappier arc).
+@export var fall_gravity_multiplier: float = 1.6
+@export var max_fall_speed: float = 900.0
+## Releasing jump early multiplies upward speed by this (variable jump height).
+@export_range(0.0, 1.0) var jump_cut_multiplier: float = 0.45
+@export var coyote_time: float = 0.12
+@export var jump_buffer_time: float = 0.12
+
+@export_group("Combat")
+@export var attack_damage: int = 1
+@export var attack_startup: float = 0.05
+@export var attack_active: float = 0.10
+@export var attack_recovery: float = 0.15
+## Minimum time between the starts of two swings.
+@export var attack_cooldown: float = 0.35
+## An attack pressed this long before the cooldown ends still comes out.
+@export var attack_buffer_time: float = 0.10
+## Horizontal speed multiplier while swinging on the ground.
+@export_range(0.0, 1.0) var ground_attack_speed_multiplier: float = 0.3
+## Push back when the side slash hits something.
+@export var recoil_speed: float = 120.0
+@export var recoil_time: float = 0.08
+## Upward velocity of a pogo bounce (negative = up).
+@export var pogo_velocity: float = -420.0
+## Real seconds of freeze on hit (Events.hit_stop_requested).
+@export var hit_stop_duration: float = 0.06
+@export_range(0.0, 1.0) var hit_shake_strength: float = 0.25
+@export var hit_shake_duration: float = 0.12
+## Fade-out of the wind crescent after its sweep.
+@export var slash_fade_time: float = 0.12
+## Side crescent, relative to EarsAnchor, facing right. Angles: 0 forward, 90 down, -90 up.
+@export var side_slash_offset: Vector2 = Vector2(12, 34)
+@export var side_slash_radius: float = 78.0
+@export var side_slash_thickness: float = 34.0
+@export var side_slash_arc_start_deg: float = -110.0
+@export var side_slash_arc_end_deg: float = 22.0
+## Down crescent (a U under Ori), relative to EarsAnchor. Arc runs from behind to in front.
+@export var down_slash_offset: Vector2 = Vector2(0, 80)
+## Full width of the U. About 1.6x Ori's 40 px body.
+@export var down_slash_width: float = 64.0
+@export var down_slash_thickness: float = 20.0
+@export var down_slash_arc_start_deg: float = 200.0
+@export var down_slash_arc_end_deg: float = -20.0
+## Hurtboxes/areas whose node or owner is in one of these groups are pogo targets.
+## Any Hitbox with pogo_able = true is one too.
+@export var pogo_groups: Array[StringName] = [&"boss", &"projectile"]
+
+@export_group("Hurt")
+## Knockback when hurt: x away from facing, y up.
+@export var hurt_knockback: Vector2 = Vector2(220, -260)
+## Seconds the horizontal knockback overrides movement input.
+@export var hurt_stun_time: float = 0.2
+@export var hurt_blink_interval: float = 0.06
+
+@export_group("Art")
+## Set false if the painted art is drawn facing left.
+@export var art_faces_right: bool = true
+@export var cool_tint: Color = Color(1, 1, 1, 1)
+@export var warm_tint: Color = Color(1.0, 0.86, 0.68, 1)
+
+## 1 = right, -1 = left.
+var facing: float = 1.0
+## Releasing jump cuts the rise only while this is true (set by jumps, cleared after the cut).
+var jump_cut_enabled: bool = false
+
+var _controls_enabled: bool = true
+var _dead: bool = false
+var _coyote_left: float = 0.0
+var _jump_buffer_left: float = 0.0
+var _attack_buffer_left: float = 0.0
+var _attack_cooldown_left: float = 0.0
+## Horizontal push that overrides input for a moment (hit recoil, hurt knockback).
+var _push_left: float = 0.0
+var _push_velocity_x: float = 0.0
+var _current_kind: StringName = &""
+var _pogo_done: bool = false
+var _tint: Color = Color.WHITE
+var _sprite: AnimatedSprite2D
+
+@onready var _visual: Node2D = $Visual
+@onready var _ears_anchor: Marker2D = $EarsAnchor
+@onready var _side_hitbox: Hitbox = $EarsAnchor/SideHitbox
+@onready var _down_hitbox: Hitbox = $EarsAnchor/DownHitbox
+@onready var _side_shape: CollisionPolygon2D = $EarsAnchor/SideHitbox/CollisionPolygon2D
+@onready var _down_shape: CollisionPolygon2D = $EarsAnchor/DownHitbox/CollisionPolygon2D
+@onready var _hurtbox: Hurtbox = $Hurtbox
+@onready var _health: Health = $Health
+@onready var _state_machine: StateMachine = $StateMachine
+@onready var _attack_animator: AnimationPlayer = $AttackAnimator
+@onready var _swing_sfx: AudioStreamPlayer2D = $SwingSfx
+@onready var _hit_sfx: AudioStreamPlayer2D = $HitSfx
+
+
+func _ready() -> void:
+	add_to_group(&"player")
+	_tint = cool_tint
+	_sprite = _find_sprite()
+	_side_hitbox.hit_landed.connect(_on_hit_landed.bind(KIND_SIDE))
+	_down_hitbox.hit_landed.connect(_on_hit_landed.bind(KIND_DOWN))
+	_down_hitbox.area_touched.connect(_on_down_area_touched)
+	_hurtbox.hurt.connect(_on_hurt)
+	_health.changed.connect(_on_health_changed)
+	_health.died.connect(_on_health_died)
+	set_attack_damage(attack_damage)
+	_side_shape.disabled = true
+	_down_shape.disabled = true
+	_apply_facing()
+
+
+func _physics_process(delta: float) -> void:
+	# Runs before the StateMachine (parent before child), so states see fresh timers.
+	if _dead:
+		apply_gravity(delta)
+		velocity.x = move_toward(velocity.x, 0.0, speed * 4.0 * delta)
+		move_and_slide()
+		return
+	_coyote_left = coyote_time if is_on_floor() else _coyote_left - delta
+	_jump_buffer_left -= delta
+	_attack_buffer_left -= delta
+	_attack_cooldown_left -= delta
+	_push_left -= delta
+	if _controls_enabled:
+		if Input.is_action_just_pressed(&"jump"):
+			_jump_buffer_left = jump_buffer_time
+		if Input.is_action_just_pressed(&"attack"):
+			_attack_buffer_left = attack_buffer_time
+
+
+func _process(_delta: float) -> void:
+	var alpha := 1.0
+	if _hurtbox.is_invulnerable() and not _dead:
+		var blink := int(Time.get_ticks_msec() / (hurt_blink_interval * 1000.0)) % 2 == 0
+		alpha = 0.35 if blink else 1.0
+	_visual.modulate = Color(_tint.r, _tint.g, _tint.b, alpha)
+
+
+# --- Public API (docs/integration_contract.md) ---------------------------------
+
+func take_damage(amount: int) -> void:
+	if _dead:
+		return
+	_hurtbox.take_hit(amount)
+
+
+func set_attack_damage(amount: int) -> void:
+	attack_damage = maxi(amount, 0)
+	if _side_hitbox != null:
+		_side_hitbox.damage = attack_damage
+		_down_hitbox.damage = attack_damage
+
+
+func set_controls_enabled(enabled: bool) -> void:
+	_controls_enabled = enabled
+	if not enabled:
+		_jump_buffer_left = 0.0
+		_attack_buffer_left = 0.0
+
+
+func respawn_at(spawn_position: Vector2) -> void:
+	global_position = spawn_position
+	velocity = Vector2.ZERO
+	_dead = false
+	_health.reset()
+	_hurtbox.clear_invulnerability()
+	_push_left = 0.0
+	_state_machine.set_physics_process(true)
+	_state_machine.transition_to(&"Idle")
+	reset_physics_interpolation()
+	Events.player_respawned.emit()
+
+
+func force_death() -> void:
+	if _dead:
+		return
+	_health.kill()
+
+
+func set_light_warm(on: bool) -> void:
+	_tint = warm_tint if on else cool_tint
+
+
+# --- Helpers for states --------------------------------------------------------
+
+func is_dead() -> bool:
+	return _dead
+
+
+func get_move_axis() -> float:
+	if not _controls_enabled:
+		return 0.0
+	return Input.get_axis(&"move_left", &"move_right")
+
+
+func is_down_held() -> bool:
+	return _controls_enabled and Input.is_action_pressed(&"down")
+
+
+func is_jump_held() -> bool:
+	return _controls_enabled and Input.is_action_pressed(&"jump")
+
+
+func apply_gravity(delta: float) -> void:
+	var g := gravity * (fall_gravity_multiplier if velocity.y > 0.0 else 1.0)
+	velocity.y = minf(velocity.y + g * delta, max_fall_speed)
+
+
+## Variable jump height: cut the rise once when jump is no longer held.
+func apply_jump_cut() -> void:
+	if jump_cut_enabled and velocity.y < 0.0 and not is_jump_held():
+		velocity.y *= jump_cut_multiplier
+		jump_cut_enabled = false
+
+
+func apply_horizontal(multiplier: float = 1.0) -> void:
+	if _push_left > 0.0:
+		velocity.x = _push_velocity_x
+		return
+	velocity.x = get_move_axis() * speed * multiplier
+
+
+func update_facing() -> void:
+	var axis := get_move_axis()
+	if absf(axis) > 0.1:
+		facing = signf(axis)
+		_apply_facing()
+
+
+## Starts a buffered jump if allowed (on the ground or within coyote time).
+func try_jump() -> bool:
+	if _jump_buffer_left <= 0.0 or _coyote_left <= 0.0:
+		return false
+	_jump_buffer_left = 0.0
+	_coyote_left = 0.0
+	velocity.y = jump_velocity
+	jump_cut_enabled = true
+	play_visual(&"jump")
+	return true
+
+
+func wants_attack() -> bool:
+	return _attack_buffer_left > 0.0 and _attack_cooldown_left <= 0.0
+
+
+## Down slash only in the air with down held; otherwise a side slash.
+func pick_attack_state() -> StringName:
+	if not is_on_floor() and is_down_held():
+		return &"AttackDown"
+	return &"AttackSide"
+
+
+## Where to go when a state ends on its own.
+func free_state() -> StringName:
+	if is_on_floor():
+		return &"Run" if absf(get_move_axis()) > 0.1 else &"Idle"
+	return &"Jump" if velocity.y < 0.0 else &"Fall"
+
+
+func attack_duration() -> float:
+	return attack_startup + attack_active + attack_recovery
+
+
+func is_attack_kind(kind: StringName) -> bool:
+	return _current_kind == kind
+
+
+## Called by the attack states on enter.
+func begin_attack(kind: StringName) -> void:
+	_attack_buffer_left = 0.0
+	_attack_cooldown_left = attack_cooldown
+	_current_kind = kind
+	_pogo_done = false
+	var is_down := kind == KIND_DOWN
+	var hitbox := _down_hitbox if is_down else _side_hitbox
+	var shape := _down_shape if is_down else _side_shape
+	hitbox.reset_hits()
+	shape.polygon = WindSlash.build_crescent_polygon(
+			_slash_offset(kind), _slash_radius(kind), _slash_thickness(kind),
+			_slash_arc_start(kind), _slash_arc_end(kind), facing)
+	var animation_name := ANIM_ATTACK_DOWN if is_down else ANIM_ATTACK_SIDE
+	_retime_attack_animation(animation_name)
+	_attack_animator.stop()
+	_attack_animator.play(animation_name)
+	_spawn_slash(kind)
+	if _swing_sfx.stream != null:
+		_swing_sfx.play()
+	play_visual(animation_name)
+	attacked.emit(kind)
+
+
+## Called by the attack states on exit.
+func end_attack() -> void:
+	_attack_animator.stop()
+	_side_shape.set_deferred(&"disabled", true)
+	_down_shape.set_deferred(&"disabled", true)
+	_current_kind = &""
+
+
+func play_visual(animation: StringName) -> void:
+	if _sprite != null and _sprite.sprite_frames != null \
+			and _sprite.sprite_frames.has_animation(animation):
+		_sprite.play(animation)
+
+
+# --- Internals -----------------------------------------------------------------
+
+func _spawn_slash(kind: StringName) -> void:
+	var slash := WIND_SLASH_SCENE.instantiate() as WindSlash
+	_ears_anchor.add_child(slash)
+	slash.scale.x = facing
+	slash.play(_slash_offset(kind), _slash_radius(kind), _slash_thickness(kind),
+			_slash_arc_start(kind), _slash_arc_end(kind),
+			attack_startup + attack_active, slash_fade_time, kind == KIND_DOWN)
+
+
+## Keeps the AnimationPlayer keys in sync with the exported timings, so tuning at
+## runtime moves the active window too. Keys: off at 0, on at start-up, off after active.
+func _retime_attack_animation(animation_name: StringName) -> void:
+	var animation := _attack_animator.get_animation(animation_name)
+	if animation == null:
+		push_error("Player: missing attack animation %s" % animation_name)
+		return
+	animation.length = attack_duration()
+	for track in range(animation.get_track_count()):
+		for key in range(animation.track_get_key_count(track) - 1, -1, -1):
+			animation.track_remove_key(track, key)
+		animation.track_insert_key(track, 0.0, true)
+		animation.track_insert_key(track, attack_startup, false)
+		animation.track_insert_key(track, attack_startup + attack_active, true)
+
+
+func _on_hit_landed(_hurtbox_hit: Hurtbox, kind: StringName) -> void:
+	_feel_hit()
+	attack_connected.emit(kind)
+	if kind == KIND_SIDE:
+		_push(-facing * recoil_speed, recoil_time)
+	elif _is_pogo_target(_hurtbox_hit):
+		_pogo()
+
+
+func _on_down_area_touched(area: Area2D) -> void:
+	if not _is_pogo_target(area):
+		return
+	_feel_hit()
+	attack_connected.emit(KIND_DOWN)
+	_pogo()
+
+
+func _is_pogo_target(area: Area2D) -> bool:
+	var hitbox := area as Hitbox
+	if hitbox != null and hitbox.pogo_able:
+		return true
+	for group in pogo_groups:
+		if area.is_in_group(group) or (area.owner != null and area.owner.is_in_group(group)):
+			return true
+	return false
+
+
+func _pogo() -> void:
+	if _pogo_done:
+		return
+	_pogo_done = true
+	velocity.y = pogo_velocity
+	# The bounce is a fresh jump: holding jump keeps it full, releasing cuts it,
+	# and the next swing is available right away so bounces chain.
+	jump_cut_enabled = is_jump_held()
+	_attack_cooldown_left = 0.0
+	_coyote_left = 0.0
+	_push_left = 0.0
+	pogoed.emit()
+
+
+func _push(velocity_x: float, seconds: float) -> void:
+	_push_velocity_x = velocity_x
+	_push_left = seconds
+
+
+func _feel_hit() -> void:
+	Events.hit_stop_requested.emit(hit_stop_duration)
+	Events.camera_shake_requested.emit(hit_shake_strength, hit_shake_duration)
+	if _hit_sfx.stream != null:
+		_hit_sfx.play()
+
+
+func _on_hurt(_amount: int, _source: Hitbox) -> void:
+	if _dead:
+		return
+	velocity.y = hurt_knockback.y
+	_push(-facing * hurt_knockback.x, hurt_stun_time)
+	Events.camera_shake_requested.emit(0.5, 0.2)
+
+
+func _on_health_changed(current: int, maximum: int) -> void:
+	health_changed.emit(current, maximum)
+	Events.player_health_changed.emit(current, maximum)
+
+
+func _on_health_died() -> void:
+	if _dead:
+		return
+	_dead = true
+	# Death usually arrives inside a physics callback (a Hitbox overlap), where
+	# collision shapes can't be toggled, so clean up after the physics step.
+	end_attack.call_deferred()
+	_state_machine.set_physics_process(false)
+	died.emit()
+	Events.player_died.emit()
+
+
+func _apply_facing() -> void:
+	var art_sign := facing if art_faces_right else -facing
+	_visual.scale.x = absf(_visual.scale.x) * art_sign
+
+
+func _find_sprite() -> AnimatedSprite2D:
+	if _visual is AnimatedSprite2D:
+		return _visual as AnimatedSprite2D
+	for node: Node in _visual.find_children("*", "AnimatedSprite2D", true, false):
+		return node as AnimatedSprite2D
+	return null
+
+
+func _slash_offset(kind: StringName) -> Vector2:
+	return down_slash_offset if kind == KIND_DOWN else side_slash_offset
+
+
+func _slash_radius(kind: StringName) -> float:
+	return down_slash_width * 0.5 if kind == KIND_DOWN else side_slash_radius
+
+
+func _slash_thickness(kind: StringName) -> float:
+	return down_slash_thickness if kind == KIND_DOWN else side_slash_thickness
+
+
+func _slash_arc_start(kind: StringName) -> float:
+	return down_slash_arc_start_deg if kind == KIND_DOWN else side_slash_arc_start_deg
+
+
+func _slash_arc_end(kind: StringName) -> float:
+	return down_slash_arc_end_deg if kind == KIND_DOWN else side_slash_arc_end_deg

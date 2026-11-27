@@ -1,0 +1,190 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://core/player/player.gd" id="1_player"]
+[ext_resource type="Script" path="res://core/components/hitbox.gd" id="2_hitbox"]
+[ext_resource type="Script" path="res://core/components/hurtbox.gd" id="3_hurtbox"]
+[ext_resource type="Script" path="res://core/components/health.gd" id="4_health"]
+[ext_resource type="Script" path="res://core/state_machine/state_machine.gd" id="5_machine"]
+[ext_resource type="Script" path="res://core/player/states/idle.gd" id="6_idle"]
+[ext_resource type="Script" path="res://core/player/states/run.gd" id="7_run"]
+[ext_resource type="Script" path="res://core/player/states/jump.gd" id="8_jump"]
+[ext_resource type="Script" path="res://core/player/states/fall.gd" id="9_fall"]
+[ext_resource type="Script" path="res://core/player/states/attack_side.gd" id="10_attack_side"]
+[ext_resource type="Script" path="res://core/player/states/attack_down.gd" id="11_attack_down"]
+[ext_resource type="Script" path="res://core/feel/hit_stop.gd" id="12_hit_stop"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_body"]
+radius = 13.0
+height = 40.0
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_hurt"]
+radius = 12.0
+height = 36.0
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
+light_mode = 1
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_glow"]
+blend_mode = 1
+light_mode = 1
+
+[sub_resource type="Animation" id="Animation_attack_side"]
+resource_name = "attack_side"
+length = 0.3
+step = 0.01
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("EarsAnchor/SideHitbox/CollisionPolygon2D:disabled")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.15),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [true, false, true]
+}
+
+[sub_resource type="Animation" id="Animation_attack_down"]
+resource_name = "attack_down"
+length = 0.3
+step = 0.01
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("EarsAnchor/DownHitbox/CollisionPolygon2D:disabled")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.15),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [true, false, true]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_attacks"]
+_data = {
+&"attack_down": SubResource("Animation_attack_down"),
+&"attack_side": SubResource("Animation_attack_side")
+}
+
+[node name="Player" type="CharacterBody2D" groups=["player"]]
+collision_layer = 2
+collision_mask = 1
+floor_snap_length = 4.0
+script = ExtResource("1_player")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -20)
+shape = SubResource("CapsuleShape2D_body")
+
+[node name="Visual" type="Node2D" parent="."]
+material = SubResource("CanvasItemMaterial_unshaded")
+
+[node name="Glow" type="Polygon2D" parent="Visual"]
+material = SubResource("CanvasItemMaterial_glow")
+polygon = PackedVector2Array(0.0, -34.0, 40.0, -34.0, 38.0, -18.5, 32.4, -4.6, 23.5, 6.5, 12.4, 13.6, 0.0, 16.0, -12.4, 13.6, -23.5, 6.5, -32.4, -4.6, -38.0, -18.5, -40.0, -34.0, -38.0, -49.5, -32.4, -63.4, -23.5, -74.5, -12.4, -81.6, -0.0, -84.0, 12.4, -81.6, 23.5, -74.5, 32.4, -63.4, 38.0, -49.5)
+polygons = [PackedInt32Array(0, 1, 2), PackedInt32Array(0, 2, 3), PackedInt32Array(0, 3, 4), PackedInt32Array(0, 4, 5), PackedInt32Array(0, 5, 6), PackedInt32Array(0, 6, 7), PackedInt32Array(0, 7, 8), PackedInt32Array(0, 8, 9), PackedInt32Array(0, 9, 10), PackedInt32Array(0, 10, 11), PackedInt32Array(0, 11, 12), PackedInt32Array(0, 12, 13), PackedInt32Array(0, 13, 14), PackedInt32Array(0, 14, 15), PackedInt32Array(0, 15, 16), PackedInt32Array(0, 16, 17), PackedInt32Array(0, 17, 18), PackedInt32Array(0, 18, 19), PackedInt32Array(0, 19, 20), PackedInt32Array(0, 20, 1)]
+vertex_colors = PackedColorArray(0.890196, 0.956863, 1, 0.35, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0, 0.890196, 0.956863, 1, 0)
+
+[node name="EarLeft" type="Polygon2D" parent="Visual"]
+use_parent_material = true
+color = Color(0.890196, 0.956863, 1, 1)
+polygon = PackedVector2Array(-16.0, -30.0, -19.0, -48.0, -16.0, -64.0, -11.0, -74.0, -8.0, -64.0, -6.0, -47.0, -5.0, -32.0)
+
+[node name="EarRight" type="Polygon2D" parent="Visual"]
+use_parent_material = true
+color = Color(0.890196, 0.956863, 1, 1)
+polygon = PackedVector2Array(5.0, -32.0, 6.0, -47.0, 8.0, -64.0, 11.0, -74.0, 16.0, -64.0, 19.0, -48.0, 16.0, -30.0)
+
+[node name="Body" type="Polygon2D" parent="Visual"]
+use_parent_material = true
+color = Color(0.890196, 0.956863, 1, 1)
+polygon = PackedVector2Array(17.5, -19.0, 18.4, -13.8, 16.5, -9.0, 13.4, -4.9, 9.5, -1.7, 4.9, 0.3, 0.0, 1.0, -4.9, 0.3, -9.5, -1.7, -13.4, -4.9, -16.5, -9.0, -18.4, -13.8, -19.0, -19.0, -16.9, -24.4, -15.1, -29.5, -12.4, -33.8, -8.7, -37.2, -4.5, -39.3, -0.0, -40.0, 4.5, -39.3, 8.7, -37.2, 12.4, -33.8, 15.1, -29.5, 16.9, -24.4)
+
+[node name="EyeFront" type="Polygon2D" parent="Visual"]
+use_parent_material = true
+color = Color(0.113725, 0.168627, 0.290196, 1)
+polygon = PackedVector2Array(10.6, -22.0, 10.1, -19.5, 8.8, -18.0, 7.2, -18.0, 5.9, -19.5, 5.4, -22.0, 5.9, -24.5, 7.2, -26.0, 8.8, -26.0, 10.1, -24.5)
+
+[node name="EyeBack" type="Polygon2D" parent="Visual"]
+use_parent_material = true
+color = Color(0.113725, 0.168627, 0.290196, 1)
+polygon = PackedVector2Array(1.2, -22.0, 0.8, -19.8, -0.3, -18.4, -1.7, -18.4, -2.8, -19.8, -3.2, -22.0, -2.8, -24.2, -1.7, -25.6, -0.3, -25.6, 0.8, -24.2)
+
+[node name="EarsAnchor" type="Marker2D" parent="."]
+position = Vector2(0, -74)
+
+[node name="SideHitbox" type="Area2D" parent="EarsAnchor"]
+collision_layer = 8
+collision_mask = 20
+monitorable = false
+script = ExtResource("2_hitbox")
+once_per_activation = true
+
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="EarsAnchor/SideHitbox"]
+polygon = PackedVector2Array(-14.7, -39.3, -3.9, -42.4, 7.2, -43.9, 18.5, -43.7, 29.5, -42.0, 40.3, -38.7, 50.4, -33.9, 59.8, -27.7, 68.1, -20.2, 75.3, -11.6, 81.2, -2.0, 85.6, 8.3, 88.6, 19.1, 89.9, 30.3, 89.6, 41.5, 87.8, 52.5, 84.3, 63.2, 76.3, 49.7, 71.5, 39.7, 66.7, 31.4, 61.9, 24.3, 57.2, 18.2, 52.5, 12.9, 48.1, 8.0, 43.7, 3.4, 39.2, -1.1, 34.5, -5.8, 29.3, -10.6, 23.4, -15.6, 16.5, -20.6, 8.3, -25.7, -1.5, -30.9)
+disabled = true
+
+[node name="DownHitbox" type="Area2D" parent="EarsAnchor"]
+collision_layer = 8
+collision_mask = 20
+monitorable = false
+script = ExtResource("2_hitbox")
+once_per_activation = true
+
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="EarsAnchor/DownHitbox"]
+polygon = PackedVector2Array(-30.1, 69.1, -31.8, 76.5, -31.7, 84.2, -29.8, 91.6, -26.2, 98.4, -21.1, 104.1, -14.8, 108.4, -7.6, 111.1, 0.0, 112.0, 7.6, 111.1, 14.8, 108.4, 21.1, 104.1, 26.2, 98.4, 29.8, 91.6, 31.7, 84.2, 31.8, 76.5, 30.1, 69.1, 24.9, 77.3, 21.1, 82.8, 17.1, 86.7, 13.1, 89.2, 9.4, 90.7, 6.0, 91.5, 2.9, 91.9, 0.0, 92.0, -2.9, 91.9, -6.0, 91.5, -9.4, 90.7, -13.1, 89.2, -17.1, 86.7, -21.1, 82.8, -24.9, 77.3)
+disabled = true
+
+[node name="Hurtbox" type="Area2D" parent="." node_paths=PackedStringArray("health")]
+collision_layer = 2
+collision_mask = 0
+monitoring = false
+script = ExtResource("3_hurtbox")
+health = NodePath("../Health")
+invulnerable_time = 0.9
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+position = Vector2(0, -20)
+shape = SubResource("CapsuleShape2D_hurt")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("4_health")
+
+[node name="StateMachine" type="Node" parent="." node_paths=PackedStringArray("initial_state")]
+script = ExtResource("5_machine")
+initial_state = NodePath("Idle")
+
+[node name="Idle" type="Node" parent="StateMachine"]
+script = ExtResource("6_idle")
+
+[node name="Run" type="Node" parent="StateMachine"]
+script = ExtResource("7_run")
+
+[node name="Jump" type="Node" parent="StateMachine"]
+script = ExtResource("8_jump")
+
+[node name="Fall" type="Node" parent="StateMachine"]
+script = ExtResource("9_fall")
+
+[node name="AttackSide" type="Node" parent="StateMachine"]
+script = ExtResource("10_attack_side")
+
+[node name="AttackDown" type="Node" parent="StateMachine"]
+script = ExtResource("11_attack_down")
+
+[node name="AttackAnimator" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_attacks")
+}
+callback_mode_process = 0
+
+[node name="SwingSfx" type="AudioStreamPlayer2D" parent="."]
+bus = &"Master"
+
+[node name="HitSfx" type="AudioStreamPlayer2D" parent="."]
+bus = &"Master"
+
+[node name="HitStop" type="Node" parent="."]
+script = ExtResource("12_hit_stop")
