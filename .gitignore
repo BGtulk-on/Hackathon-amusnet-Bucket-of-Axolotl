@@ -1,0 +1,15 @@
+# Godot 4 cache and imports (regenerated on open)
+.godot/
+.import/
+
+# Exports and builds
+/builds/
+*.exe
+*.pck
+*.zip
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.tmp
+.vscode/
