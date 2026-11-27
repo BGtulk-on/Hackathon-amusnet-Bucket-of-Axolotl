@@ -1,0 +1,226 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://presentation/menu/main_menu.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/ui/title_stone_dash.png" id="3_stone_dash"]
+[ext_resource type="PackedScene" path="res://presentation/settings_panel/settings_panel.tscn" id="4_settings_panel"]
+
+[sub_resource type="SystemFont" id="SystemFont_serif"]
+font_names = PackedStringArray("Palatino Linotype", "Georgia", "Times New Roman", "serif")
+subpixel_positioning = 0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_neon_line"]
+bg_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+shadow_color = Color(1, 1, 1, 0.8)
+shadow_size = 14
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_normal"]
+content_margin_left = 48.0
+content_margin_top = 10.0
+content_margin_right = 48.0
+content_margin_bottom = 10.0
+
+[sub_resource type="Gradient" id="Gradient_hover"]
+offsets = PackedFloat32Array(0, 0.45, 0.8, 1)
+colors = PackedColorArray(1, 1, 1, 0.24, 0.85, 0.85, 0.88, 0.14, 0.6, 0.6, 0.65, 0.04, 0, 0, 0, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_hover"]
+gradient = SubResource("Gradient_hover")
+width = 512
+height = 64
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_hover"]
+content_margin_left = 48.0
+content_margin_top = 10.0
+content_margin_right = 48.0
+content_margin_bottom = 10.0
+texture = SubResource("GradientTexture2D_hover")
+
+[sub_resource type="Gradient" id="Gradient_pressed"]
+offsets = PackedFloat32Array(0, 0.5, 0.85, 1)
+colors = PackedColorArray(1, 1, 1, 0.36, 0.9, 0.9, 0.92, 0.2, 0.6, 0.6, 0.65, 0.06, 0, 0, 0, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_pressed"]
+gradient = SubResource("Gradient_pressed")
+width = 512
+height = 64
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_pressed"]
+content_margin_left = 48.0
+content_margin_top = 10.0
+content_margin_right = 48.0
+content_margin_bottom = 10.0
+texture = SubResource("GradientTexture2D_pressed")
+
+[sub_resource type="Theme" id="Theme_dark_fantasy"]
+default_font = SubResource("SystemFont_serif")
+Button/colors/font_color = Color(0.72, 0.72, 0.75, 1)
+Button/colors/font_focus_color = Color(1, 1, 1, 1)
+Button/colors/font_hover_color = Color(1, 1, 1, 1)
+Button/colors/font_hover_pressed_color = Color(1, 1, 1, 1)
+Button/colors/font_pressed_color = Color(1, 1, 1, 1)
+Button/font_sizes/font_size = 28
+Button/styles/focus = SubResource("StyleBoxTexture_hover")
+Button/styles/hover = SubResource("StyleBoxTexture_hover")
+Button/styles/normal = SubResource("StyleBoxEmpty_normal")
+Button/styles/pressed = SubResource("StyleBoxTexture_pressed")
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = SubResource("Theme_dark_fantasy")
+script = ExtResource("1_script")
+settings_panel_scene = ExtResource("4_settings_panel")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Layout" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+alignment = 1
+theme_override_constants/separation = 110
+
+[node name="TitleRow" type="HBoxContainer" parent="Layout"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 24
+
+[node name="LeftLine" type="TextureRect" parent="Layout/TitleRow"]
+custom_minimum_size = Vector2(210, 56)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("3_stone_dash")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="FlashLabel" type="Label" parent="Layout/TitleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 0
+theme_override_colors/font_color = Color(0.04, 0.04, 0.05, 1)
+theme_override_colors/font_outline_color = Color(1, 1, 1, 0.72)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 72
+text = "Flash"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="FlashGlow" type="TextureRect" parent="Layout/TitleRow/FlashLabel"]
+unique_name_in_owner = true
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -40.0
+offset_top = -12.0
+offset_right = 40.0
+offset_bottom = 12.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_hover")
+expand_mode = 1
+
+[node name="MiddleLine" type="TextureRect" parent="Layout/TitleRow"]
+custom_minimum_size = Vector2(110, 38)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("3_stone_dash")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BackLabel" type="Label" parent="Layout/TitleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 0
+theme_override_colors/font_color = Color(0.04, 0.04, 0.05, 1)
+theme_override_colors/font_outline_color = Color(1, 1, 1, 0.72)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 72
+text = "Back"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BackGlow" type="TextureRect" parent="Layout/TitleRow/BackLabel"]
+unique_name_in_owner = true
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -40.0
+offset_top = -12.0
+offset_right = 40.0
+offset_bottom = 12.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_hover")
+expand_mode = 1
+
+[node name="RightLine" type="TextureRect" parent="Layout/TitleRow"]
+custom_minimum_size = Vector2(210, 56)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("3_stone_dash")
+expand_mode = 1
+stretch_mode = 5
+flip_h = true
+
+[node name="ButtonList" type="VBoxContainer" parent="Layout"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 18
+
+[node name="NewGameButton" type="Button" parent="Layout/ButtonList"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(480, 56)
+layout_mode = 2
+text = "NEW GAME"
+
+[node name="SettingsButton" type="Button" parent="Layout/ButtonList"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(480, 56)
+layout_mode = 2
+text = "SETTINGS"
+
+[node name="ExitButton" type="Button" parent="Layout/ButtonList"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(480, 56)
+layout_mode = 2
+text = "EXIT"
+
+[node name="SettingsContainer" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
