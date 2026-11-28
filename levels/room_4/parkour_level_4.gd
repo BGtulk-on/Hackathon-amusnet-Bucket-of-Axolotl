@@ -62,6 +62,8 @@ var _spikes: Array[FallingSpike] = []
 
 
 func _ready() -> void:
+	# The spawn ledge has a wall on its left: start facing right, into the level.
+	start_facing = 1
 	super()
 	# Hearts carried over from the earlier levels (full hearts when run alone).
 	HeartHud.attach(self, _player)
