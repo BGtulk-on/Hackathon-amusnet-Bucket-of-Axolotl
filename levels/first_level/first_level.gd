@@ -7,8 +7,10 @@ const VINES: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/detai
 const LANTERN_MUSHROOM: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/mushrooms/glowing_mushroom_43.png")
 const CELL: float = 50.0
 const ORIGIN: Vector2 = Vector2(40.0, 10.0)
-const SPAWN: Vector2 = Vector2(152.0, 182.0)
-const EXIT: Vector2 = Vector2(161.0, 660.0)
+const SPAWN: Vector2 = Vector2(152.0, 634.0)
+const EXIT: Vector2 = Vector2(161.0, 210.0)
+const CLIMB_LEDGE: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/isolated_stone_block.png")
+const CLIMB_STONES: Array[Rect2] = [Rect2(1080, 428, 70, 16), Rect2(982, 367, 88, 16)]
 # Grid coordinates match the reference's descending shelf and lower stair run.
 const STONE: Array[Rect2i] = [
 	Rect2i(0, 0, 24, 1), Rect2i(0, 1, 1, 13), Rect2i(23, 1, 1, 13),
@@ -30,6 +32,8 @@ var _finished: bool = false
 
 func _ready() -> void:
 	_build_stone()
+	for ledge: Rect2 in CLIMB_STONES:
+		_add_surface(ledge, true)
 	_build_hud()
 	for index: int in range(CANNONS.size()):
 		var mount: Vector3 = CANNONS[index]
@@ -53,16 +57,7 @@ func _ready() -> void:
 func _build_stone() -> void:
 	var occupied: Dictionary[Vector2i, bool] = {}
 	for area: Rect2i in STONE:
-		var body: StaticBody2D = StaticBody2D.new()
-		body.collision_layer = 1
-		body.collision_mask = 0
-		body.position = ORIGIN + Rect2(area).get_center() * CELL
-		var collider: CollisionShape2D = CollisionShape2D.new()
-		var rectangle: RectangleShape2D = RectangleShape2D.new()
-		rectangle.size = Vector2(area.size) * CELL
-		collider.shape = rectangle
-		body.add_child(collider)
-		add_child(body)
+		_add_surface(Rect2(ORIGIN + Vector2(area.position) * CELL, Vector2(area.size) * CELL), false)
 		for x: int in range(area.position.x, area.end.x):
 			for y: int in range(area.position.y, area.end.y):
 				occupied[Vector2i(x, y)] = true
@@ -80,6 +75,20 @@ func _build_stone() -> void:
 	masonry.scale = Vector2.ONE * CELL / 256.0
 	add_child(masonry)
 	SELECTOR.paint(masonry, occupied, source)
+
+
+func _add_surface(bounds: Rect2, one_way: bool) -> void:
+	var body: StaticBody2D = StaticBody2D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.position = bounds.get_center()
+	var collider: CollisionShape2D = CollisionShape2D.new()
+	var rectangle: RectangleShape2D = RectangleShape2D.new()
+	rectangle.size = bounds.size
+	collider.shape = rectangle
+	collider.one_way_collision = one_way
+	body.add_child(collider)
+	add_child(body)
 
 
 func _add_exit() -> void:
@@ -138,7 +147,7 @@ func _build_hud() -> void:
 	_hint.position = Vector2(345, 26)
 	_hint.size = Vector2(590, 30)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.text = "Follow the stairs · Space to jump · F to dash"
+	_hint.text = "Climb to the exit · Space to jump · F to dash"
 	_hint.add_theme_color_override(&"font_color", Color("#f3ddd0"))
 	ui.add_child(_hint)
 
@@ -153,7 +162,11 @@ func _draw() -> void:
 		draw_circle(point, 1.0, Color("#ab8199", 0.27), true, -1.0, true)
 	for x: float in [315.0, 765.0, 986.0]:
 		draw_texture_rect(VINES, Rect2(x, 55, 52, 105), false, Color("#8f9485", 0.65))
-	for point: Vector2 in [Vector2(128, 207), Vector2(395, 307), Vector2(1025, 506)]:
+	for ledge: Rect2 in CLIMB_STONES:
+		draw_texture_rect_region(CLIMB_LEDGE, ledge, Rect2(2, 3, 250, 248),
+			Color(1.12, 1.09, 1.20))
+		draw_line(ledge.position, Vector2(ledge.end.x, ledge.position.y), Color("#ab9ba8"), 1.5, true)
+	for point: Vector2 in [Vector2(229, 657), Vector2(395, 307), Vector2(1025, 506)]:
 		draw_circle(point + Vector2(0, -12), 22.0, Color("#d9ad78", 0.13), true, -1.0, true)
 		draw_texture_rect(LANTERN_MUSHROOM, Rect2(point - Vector2(8, 20), Vector2(16, 20)), false)
 	var crown: Vector2 = EXIT - Vector2(0, 45)

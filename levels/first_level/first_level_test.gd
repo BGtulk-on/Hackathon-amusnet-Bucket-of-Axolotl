@@ -39,19 +39,44 @@ func _run() -> void:
 	add_child(room)
 	ori = get_tree().get_first_node_in_group(&"player") as Player
 	await _frames(20)
-	Input.action_press(&"move_right")
-	await _frames(234)
-	Input.action_release(&"move_right")
-	await _frames(24)
-	_check(ori.position.x > 1100.0 and ori.position.y > 470.0,
-		"Ori can descend the upper run and reach the lower right stairs")
-	Input.action_press(&"move_left")
-	await _frames(285)
-	Input.action_release(&"move_left")
-	_check(room.get("_finished") and not ori.is_dead(), "the full stair route reaches the exit alive")
+	_check(ori.position.y > 654.0 and ori.position.x < 200.0,
+		"Ori starts at the lower-left floor")
+	for step: Vector2 in [Vector2(354, 443), Vector2(652, 742), Vector2(952, 1044)]:
+		await _walk_to(ori, step.x)
+		await _jump_to(ori, step.y)
+	_check(absf(ori.position.y - 510.0) < 3.0, "Ori can climb the three lower stairs")
+	await _walk_to(ori, 1074)
+	await _jump_to(ori, 1107)
+	_check(absf(ori.position.y - 428.0) < 3.0, "Ori can reach the first stepping stone")
+	await _jump_to(ori, 1008)
+	await _jump_to(ori, 870)
+	_check(absf(ori.position.y - 310.0) < 3.0, "the stepping stones lead to the upper stair run")
+	for step: Vector2 in [Vector2(628, 541), Vector2(378, 286)]:
+		await _walk_to(ori, step.x)
+		await _jump_to(ori, step.y)
+	await _walk_to(ori, 163)
+	_check(room.get("_finished") and not ori.is_dead(), "the climb ends at the upper-left exit")
 	if _failures == 0:
 		print("First level checks passed.")
 	get_tree().quit(_failures)
+
+
+func _walk_to(ori: Player, x: float) -> void:
+	var direction: StringName = &"move_right" if ori.position.x < x else &"move_left"
+	Input.action_press(direction)
+	for frame: int in range(150):
+		var remaining: float = x - ori.position.x if direction == &"move_right" else ori.position.x - x
+		if remaining < 4.5:
+			break
+		await _frames(1)
+	Input.action_release(direction)
+
+
+func _jump_to(ori: Player, x: float) -> void:
+	Input.action_press(&"jump")
+	await _walk_to(ori, x)
+	await _frames(44)
+	Input.action_release(&"jump")
 
 
 func _frames(count: int) -> void:
