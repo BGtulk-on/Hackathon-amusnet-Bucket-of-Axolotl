@@ -264,10 +264,12 @@ func _on_kill_zone_body_entered(body: Node2D) -> void:
 	get_tree().change_scene_to_file(VOID_RESCUE_SCENE_PATH)
 
 
+## Out of hearts: the white flash, then the main menu (no death screen).
 func _on_player_died() -> void:
-	if not _void_music.playing:
-		_void_music.play()
-	_death_screen.show_countdown()
+	if _completed:
+		return
+	_completed = true
+	LevelDeath.flash_to_menu(self, _player)
 
 
 func _on_goal_body_entered(body: Node2D) -> void:

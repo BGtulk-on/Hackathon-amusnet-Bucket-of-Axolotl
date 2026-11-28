@@ -371,15 +371,12 @@ func _rescue_from_void() -> void:
 	get_tree().change_scene_to_file(VOID_RESCUE_SCENE_PATH)
 
 
+## Out of hearts: the white flash, then the main menu (no death screen).
 func _on_player_died() -> void:
 	_finished = true
 	_hud.hide()
-	if _void_music_fade != null:
-		_void_music_fade.kill()
-	_void_music.volume_db = -9.0
-	if not _void_music.playing:
-		_void_music.play()
-	_death_screen.show_countdown()
+	_update_void_music(false)
+	LevelDeath.flash_to_menu(self, _player)
 
 
 func _restart_level() -> void:

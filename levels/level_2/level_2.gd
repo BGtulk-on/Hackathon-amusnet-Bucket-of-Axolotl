@@ -259,23 +259,16 @@ func _on_exit_entered(body: Node2D) -> void:
 		cleared.emit()
 
 
+## Out of hearts: the white flash, then the main menu.
 func _on_player_died() -> void:
-	_finish("Ori fell · Press Space to retry")
+	_finish("")
+	LevelDeath.flash_to_menu(self, _player)
 
 
 func _finish(message: String) -> void:
 	_finished = true
 	_hint.text = message
 	_player.set_controls_enabled(false)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not _finished or not _player.is_dead() or not event.is_action_pressed(&"jump"):
-		return
-	if _active_flow == null:
-		get_tree().reload_current_scene()
-	else:
-		_active_flow.call_deferred(&"retry_current")
 
 
 func _build_hud() -> void:
