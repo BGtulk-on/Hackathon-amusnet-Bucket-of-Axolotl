@@ -16,32 +16,23 @@ const STONE: Array[Rect2i] = [
 	Rect2i(22, 7, 1, 1),
 	Rect2i(1, 13, 6, 1), Rect2i(7, 12, 6, 2), Rect2i(13, 11, 6, 3), Rect2i(19, 10, 4, 4),
 ]
-const CANNONS: Array[Vector3] = [
-	Vector3(5.72, 4, 1), Vector3(10.72, 5, 1), Vector3(16.72, 6, 1), Vector3(22.28, 7, -1),
-	Vector3(19.28, 10, -1), Vector3(13.28, 11, -1), Vector3(7.28, 12, -1),
-]
+const PERCH_TREAD: int = 6
+const MUSHROOM_TREADS: Array[int] = [3, 4, 5, PERCH_TREAD, 10, 9, 8]
+const MUSHROOM_INSET: float = 24.0
 
 var _player: Player
 var _vitality: Label
 var _hint: Label
-var _cannons: Array[StairSpellCannon] = []
+var _mushrooms: Array[StairSporeMushroom] = []
 var _finished: bool = false
 
 
 func _ready() -> void:
 	_build_stone()
 	_build_hud()
-	for index: int in range(CANNONS.size()):
-		var mount: Vector3 = CANNONS[index]
-		var cannon: StairSpellCannon = StairSpellCannon.new()
-		cannon.position = ORIGIN + Vector2(mount.x, mount.y) * CELL
-		cannon.direction = mount.z
-		cannon.interval = 2.73 + float(index % 4) * 0.24
-		cannon.initial_delay = float(index % 3) * 0.47
-		add_child(cannon)
-		_cannons.append(cannon)
 	_player = ORI.instantiate() as Player
 	_player.set_script(StairPlayer)
+	_plant_mushrooms()
 	_player.position = SPAWN
 	_player.health_changed.connect(_on_health_changed)
 	_player.died.connect(_on_player_died)
@@ -49,6 +40,21 @@ func _ready() -> void:
 	var health: Health = _player.get_node("Health")
 	_on_health_changed(health.current, health.max_health)
 	_add_exit()
+
+
+func _plant_mushrooms() -> void:
+	for tread_index: int in MUSHROOM_TREADS:
+		var tread: Rect2i = STONE[tread_index]
+		var mushroom: StairSporeMushroom = StairSporeMushroom.new()
+		mushroom.player = _player
+		mushroom.facing = 1.0 if tread_index < PERCH_TREAD else -1.0
+		mushroom.perch = tread_index == PERCH_TREAD
+		var back_x: float = float(tread.position.x if mushroom.facing > 0.0 else tread.end.x)
+		mushroom.position = ORIGIN + Vector2(back_x, float(tread.position.y)) * CELL
+		mushroom.position.x += mushroom.facing * MUSHROOM_INSET
+		mushroom.reach = 150.0 if mushroom.perch else float(tread.size.x) * CELL - MUSHROOM_INSET * 2.0
+		add_child(mushroom)
+		_mushrooms.append(mushroom)
 
 
 func _build_stone() -> void:
@@ -118,9 +124,8 @@ func _finish(message: String) -> void:
 	_finished = true
 	_hint.text = message
 	_player.set_controls_enabled(false)
-	for cannon: StairSpellCannon in _cannons:
-		cannon.stop()
-	get_tree().call_group(&"stair_spell", &"queue_free")
+	for mushroom: StairSporeMushroom in _mushrooms:
+		mushroom.stop()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -143,7 +148,7 @@ func _build_hud() -> void:
 	_hint.position = Vector2(345, 26)
 	_hint.size = Vector2(590, 30)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.text = "Space twice to double jump · Blue spells rewind"
+	_hint.text = "Space twice to double jump · Dodge the spore rings"
 	_hint.add_theme_color_override(&"font_color", Color("#f3ddd0"))
 	ui.add_child(_hint)
 

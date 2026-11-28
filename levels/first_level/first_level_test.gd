@@ -13,36 +13,57 @@ func _run() -> void:
 	var room: Node2D = LEVEL.instantiate() as Node2D
 	add_child(room)
 	var ori: Player = get_tree().get_first_node_in_group(&"player") as Player
-	var cannons: Array = room.get("_cannons")
-	_check(cannons.size() == 7, "all seven exposed stairs have a cannon")
-	for index: int in range(1, cannons.size()):
-		cannons[index].stop()
+	var mushrooms: Array[StairSporeMushroom] = room.get("_mushrooms")
+	var back_positions: Array[Vector2] = [
+		Vector2(114, 210), Vector2(364, 260), Vector2(614, 310), Vector2(1166, 360),
+		Vector2(1166, 510), Vector2(966, 560), Vector2(666, 610),
+	]
+	_check(mushrooms.size() == back_positions.size(), "all seven treads have a spore mushroom")
+	for index: int in range(mini(mushrooms.size(), back_positions.size())):
+		_check(mushrooms[index].position.is_equal_approx(back_positions[index]),
+			"mushroom %d is on the back of its tread" % (index + 1))
+		if index != 1:
+			mushrooms[index].stop()
+	var mushroom: StairSporeMushroom = mushrooms[1]
 	var health: Health = ori.get_node("Health")
-	ori.position = Vector2(530, 259)
-	await _frames(12)
-	cannons[0].set("_time_left", 0.20)
+	await _frames(5)
+	_check(mushroom.get("_bloom") == null, "a mushroom stays dormant with Ori on a different stair")
+
+	ori.respawn_at(Vector2(500, 260))
+	await _frames(2)
+	var bloom: StairSporeBloom = mushroom.get("_bloom")
+	_check(is_instance_valid(bloom) and absf(bloom.position.x - 500.0) < 1.0,
+		"approaching the mushroom marks Ori's position before launch")
 	await _frames(57)
-	_check(health.current == health.max_health - 1, "a standing player takes one spell hit")
-	ori.respawn_at(Vector2(530, 259))
+	_check(health.current == health.max_health, "the warning and traveling spore do not damage Ori")
+	await _frames(13)
+	_check(health.current == health.max_health - 1, "standing inside the marked bloom costs one vitality")
+	await _frames(21)
+	_check(health.current == health.max_health - 1, "the fading bloom deals no follow-up damage")
+
+	ori.respawn_at(Vector2(500, 260))
 	await _frames(38)
-	cannons[0].set("_time_left", 0.20)
-	await _frames(23)
+	mushroom.set("_cooldown", 0.0)
+	await _frames(3)
+	bloom = mushroom.get("_bloom")
+	var target: Vector2 = bloom.position if is_instance_valid(bloom) else Vector2.INF
+	await _frames(49)
 	Input.action_press(&"jump")
-	await _frames(20)
+	await _walk_to(ori, 570.0)
+	_check(is_instance_valid(bloom) and bloom.position == target,
+		"the landing ring stays fixed while Ori moves")
+	await _frames(24)
 	Input.action_release(&"jump")
-	await _frames(16)
-	_check(health.current == health.max_health, "a timed jump clears the outward shot")
-	ori.respawn_at(Vector2(150, 650))
-	await _frames(65)
-	cannons[0].set("_time_left", 0.10)
-	await _frames(45)
-	var bolt: Area2D = get_tree().get_first_node_in_group(&"stair_spell") as Area2D
-	_check(bolt != null and bolt.get("_flight") == 1, "the bolt pauses and warns before rewinding")
-	if bolt != null:
-		var turn_point: Vector2 = bolt.position
-		await _frames(29)
-		_check(is_instance_valid(bolt) and bolt.position.x < turn_point.x - 20.0
-			and bolt.get("_flight") == 2, "the returning shot retraces the outward path")
+	_check(health.current == health.max_health, "jumping away from the marked bloom avoids damage")
+
+	mushroom.stop()
+	var perch: StairSporeMushroom = mushrooms[3]
+	perch.set_physics_process(true)
+	ori.respawn_at(Vector2(1100, 385))
+	await _frames(3)
+	bloom = perch.get("_bloom")
+	_check(is_instance_valid(bloom) and bloom.position.is_equal_approx(Vector2(1100, 336)),
+		"the shelf mushroom marks an aerial burst in the gap")
 
 	room.queue_free()
 	await _frames(2)
