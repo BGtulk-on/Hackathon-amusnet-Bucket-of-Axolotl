@@ -20,6 +20,9 @@ const COLLAPSE_WARNING: float = 1.20
 @export var challenge_mode: bool = true
 @export var has_spear: bool = false
 @export var practice_enemy: bool = false
+## The size the Layout node is authored at. It is scaled to fill the canvas: 1920x1080 in Eclipse
+## and Cataclysm, 1280x720 in standard practice.
+@export var layout_size: Vector2 = Vector2(1920, 1080)
 
 var _boss: Eclipse
 var _player: Node2D
@@ -33,6 +36,8 @@ var _finished: bool = false
 var _opening_cinematic: bool = false
 var _hud: CanvasLayer
 var _layout_scale: float = 1.0
+# Layout units to canvas pixels (1.0 for a 1920x1080 layout in the challenge modes).
+var _layout_fit: Vector2 = Vector2.ONE
 var _previous_canvas: Vector2i
 # Ledges, floor sections and lifts of this mode, in tree order; Cataclysm nulls broken ones.
 var _island_bodies: Array[ArenaLedge] = []
@@ -62,10 +67,11 @@ func _ready() -> void:
 	if challenge_mode:
 		_previous_canvas = get_window().content_scale_size
 		get_window().content_scale_size = Vector2i(1920, 1080)
+	var canvas: Vector2 = Vector2(1920, 1080) if challenge_mode else Vector2(1280, 720)
+	_layout_fit = canvas / layout_size
 	_layout = get_node_or_null("Layout") as Node2D
 	if _layout != null:
-		# The Layout is authored in 1280x720 space; challenge modes play it at 1920x1080.
-		_layout.scale = Vector2.ONE * _layout_scale
+		_layout.scale = _layout_fit
 	else:
 		_layout = self
 	_backdrop = find_child("Backdrop", true, false) as TextureRect
@@ -107,7 +113,7 @@ func _ready() -> void:
 
 	if practice_enemy:
 		_enemy = PRACTICE_ENEMY.instantiate() as Node2D
-		_enemy.position = _layout_point(Vector2(1020, 600))
+		_enemy.position = _layout_point(Vector2(1530, 900))
 		add_child(_enemy)
 
 
@@ -188,28 +194,32 @@ func _spawn_position() -> Vector2:
 		var marker: Node2D = find_child(marker_name, true, false) as Node2D
 		if marker != null:
 			return to_local(marker.global_position)
-	return _layout_point(Vector2(186, 580))
+	return _layout_point(Vector2(279, 870))
 
 
 ## Puts the boss at a BossAnchor marker, or where an Eclipse was placed in the editor. A placed
 ## Eclipse only marks position and scale: it is replaced by the boss this arena configures.
 func _place_boss() -> void:
-	_boss.position = _layout_point(Vector2(640, 620))
+	_boss.position = _layout_point(Vector2(960, 930))
 	_boss.scale = Vector2.ONE * _layout_scale
 	var anchor: Node2D = find_child("BossAnchor", true, false) as Node2D
 	if anchor != null:
 		_boss.position = to_local(anchor.global_position)
-	for child: Node in get_children():
-		if child is Eclipse and child != _boss:
-			var placed: Eclipse = child as Eclipse
-			_boss.position = to_local(placed.global_position)
-			_boss.scale = placed.global_scale
-			_discard(placed)
+	var parents: Array[Node] = [self]
+	if _layout != self:
+		parents.append(_layout)
+	for parent: Node in parents:
+		for child: Node in parent.get_children():
+			if child is Eclipse and child != _boss:
+				var placed: Eclipse = child as Eclipse
+				_boss.position = to_local(placed.global_position)
+				_boss.scale = placed.global_scale
+				_discard(placed)
 
 
-## A point in classic 1280x720 layout units, in arena space.
+## A point in layout units (layout_size space), in arena space.
 func _layout_point(point: Vector2) -> Vector2:
-	return to_local(_layout.to_global(point)) if _layout != self else point * _layout_scale
+	return to_local(_layout.to_global(point)) if _layout != self else point * _layout_fit
 
 
 func _setup_ori(ori: Player) -> void:
@@ -290,7 +300,7 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 	if _finished:
 		return
-	if _player.position.y > 674.0 * _layout_scale:
+	if _player.position.y > _layout_point(Vector2(0, 1011)).y:
 		_player.call(&"force_death")
 		return
 	_collapse_timer -= delta
@@ -332,9 +342,9 @@ func _break_marked_terrain() -> void:
 		section.queue_free()
 		_floor_bodies[_marked_floor] = null
 	for debris: Rect2 in _debris:
-		var lip: Vector2 = Vector2(debris.get_center().x, debris.position.y) * _layout_scale
+		var lip: Vector2 = _layout_point(Vector2(debris.get_center().x, debris.position.y))
 		CombatBurst.spawn(self, to_global(lip), Color("#dc9774"),
-			debris.size.x * 0.55 * _layout_scale, 0.88, true)
+			debris.size.x * 0.55 * _layout_fit.x, 0.88, true)
 	# Narrow survivors tucked under the broken ledge are drawn from now on.
 	for survivor: ArenaLedge in _island_bodies:
 		if is_instance_valid(survivor):
@@ -555,11 +565,12 @@ func _on_boss_died() -> void:
 
 
 func _draw() -> void:
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _layout_scale)
+	# Terrain rects are in layout units.
+	draw_set_transform(Vector2.ZERO, 0.0, _layout_fit)
 	if difficulty == Difficulty.CATACLYSM:
-		draw_rect(Rect2(37, 620, 1206, 100), Color("#170d19"))
+		draw_rect(Rect2(60, 930, 1800, 150), Color("#170d19"))
 		for band: int in range(4):
-			draw_rect(Rect2(37, 620 + band * 25, 1206, 25), Color("#b93927", float(band + 1) * 0.07))
+			draw_rect(Rect2(60, 930 + band * 37.5, 1800, 37.5), Color("#b93927", float(band + 1) * 0.07))
 	if _debris_time > 0.0:
 		_draw_debris()
 	if _collapse_warning:

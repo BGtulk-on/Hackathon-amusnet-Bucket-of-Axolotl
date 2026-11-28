@@ -43,14 +43,18 @@ Enable **Practice Enemy** on the arena root to add an Ash Crawler on the right. 
 
 ## Editing the arena
 
-Open `combat/arena/arena.tscn`. `cataclysm.tscn` and `eclipse_prologue.tscn` inherit it. `arena.gd` works with whatever terrain the scene holds:
+Open `combat/arena/arena.tscn`. `cataclysm.tscn` and `eclipse_prologue.tscn` inherit it. Everything sits under `Layout`, which is authored at 1920×1080 (`layout_size` on the arena). Eclipse and Cataclysm play it 1:1 on the 1920×1080 canvas, and standard practice scales it to 1280×720.
 
-- **Layout (optional):** a `Layout` node is authored in 1280×720 space and scaled 1.5× on the challenge canvas. Without it, the scene is played as authored.
-- **Backdrop:** a `Backdrop` `TextureRect` gets the tinted cave shader.
-- **Spawn:** `PlayerSpawn` or `SpawnPoint` sets the start position.
-- **Boss:** `BossAnchor`, or an `Eclipse` placed in the editor, sets the boss position. A placed Eclipse is replaced at runtime by the boss this arena configures, with its health and difficulty.
-- **Breakable terrain:** `Ledges` holds `ArenaLedge` one-way platforms (with `modes`, `breakable`, `mushroom`, `revealed_by`), and `Floor` holds `FloorSection` blocks (with `breakable`). Both are optional. Cataclysm collapses what is marked `breakable`.
-- **Lifts:** `ChamberLift` nodes placed at their lower stop. `floor_section` links a lift to the section it falls with.
+- **Backdrop:** the painted cave, stretched to the full 1920×1080 frame. It gets the tinted cave shader at runtime.
+- **TerrainLayer:** the solid stone (ceiling, side walls, a three-row floor with its top at y 930), using the 47-tile terrain atlas.
+  - The grid is 60 px (256 px art at 0.234375 scale), shifted up 30 px so 32×18 cells cover the screen exactly.
+  - Pick tiles by their solid neighbours (see `assets/Flash_a_Back_Terrain_Expansion/asset_manifest.json`).
+- **PlatformLayer:** the floating jumps. They use the same blocks with one-way collision, so Ori jumps up through them and lands on top.
+  - Each step is 180 px or less up, and 180 px or less across. That keeps them inside Ori's arena jump (about 244 px high, about 400 px far).
+  - The low flank platforms sit inside Crosslash's sweep band.
+- **SpawnPoint:** the player's start. **Eclipse:** the boss's placement and scale. At runtime it is replaced by the boss this arena configures.
+- **PreviewCamera:** a fixed camera framing the 1920×1080 arena.
+- **Optional nodes:** `arena.gd` also supports `Ledges` (`ArenaLedge`), `Floor` (`FloorSection`) and `ChamberLift` nodes. Cataclysm only collapses ledges and floor sections marked `breakable`, so it collapses nothing on a tile-only layout.
 
 ## Visuals
 
