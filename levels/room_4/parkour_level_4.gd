@@ -3,7 +3,6 @@ extends "res://levels/common/platform_level.gd"
 signal cleared
 
 const DEATH_SCREEN: PackedScene = preload("res://levels/common/death_screen.tscn")
-const VOID_MUSIC: AudioStream = preload("res://assets/music/three_note_descent.mp3")
 const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
 const CaveRoof = preload("res://levels/level_3/cave_roof.gd")
 const VOID_MIST_Y: float = 1400.0
@@ -55,7 +54,6 @@ const GLOW_MUSHROOMS: Array[Dictionary] = [
 @onready var _guide_route: Node2D = $World/Guide/Route
 
 var _death_screen: CaveDeathScreen
-var _void_music: AudioStreamPlayer
 var _trail: ButterflyTrail
 var _arms: Array[WallArm] = []
 var _spikes: Array[FallingSpike] = []
@@ -80,10 +78,6 @@ func _ready() -> void:
 	_make_platform(&"EastLift", Vector2i(27, 17), Vector2i(2, 1), Vector2(0, -48), ^"R2Mushroom")
 	_build_ceiling()
 	_build_death_screen()
-	_void_music = AudioStreamPlayer.new()
-	_void_music.stream = VOID_MUSIC
-	_void_music.volume_db = -9.0
-	add_child(_void_music)
 	for spike: Node in find_children("*", "Node2D", true, false):
 		if spike.scene_file_path == "res://levels/obstacles/floor_spike.tscn":
 			# Barely visible in the dark; the purple glow on its tips shows where it is.
@@ -200,11 +194,6 @@ func _build_ceiling() -> void:
 	roof.z_index = -4
 	roof.set_terrain(occupied, tile_width, _terrain.get_used_rect().size.x, trap_mounts)
 	add_child(roof)  # shaded: the ceiling stays dark until a light reaches it
-
-
-func _physics_process(_delta: float) -> void:
-	if not _completed and not _player.is_dead() and _player.position.y >= VOID_MIST_Y and not _void_music.playing:
-		_void_music.play()
 
 
 func _make_platform(platform_name: StringName, first_cell: Vector2i, cells: Vector2i,
