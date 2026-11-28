@@ -6,11 +6,9 @@ signal goal_reached
 
 const TerrainSelector = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
 const ATLAS_SOURCE_ID: int = 0
-const WALL_CHECK_DISTANCE: float = 24.0
-const WORLD_COLLISION_MASK: int = 1
 const ROOM_BOUNDS: Rect2i = Rect2i(0, 0, 1344, 816)
 
-# 28x17 layout matching the user's exact Room 1 map (48x48 px per cell at scale 0.1875, matching Player 40px height / 96px jump)
+# 28x17 layout matching the user's exact Room 1 map (48x48 px per cell at scale 0.1875)
 const MAP_LAYOUT: Array[String] = [
 	"#########...................", # 0  top-left alcove ceiling
 	"#.......####################", # 1  top-left alcove + main ceiling
@@ -48,11 +46,6 @@ const MAP_LAYOUT: Array[String] = [
 
 var _player: Node2D = null
 var _goal_triggered: bool = false
-var _wall_kick_timer: float = 0.0
-var _wall_kick_dir: float = 0.0
-var _last_wall_normal_x: float = 0.0
-var _inertia_vel_x: float = 0.0
-var _down_bounce_cooldown: float = 0.0
 
 
 func _ready() -> void:
@@ -64,7 +57,6 @@ func _ready() -> void:
 			_darkness.visible = false
 		return
 
-	process_physics_priority = 10
 	if _darkness != null:
 		_darkness.visible = true
 
@@ -106,9 +98,6 @@ func _physics_process(delta: float) -> void:
 	if Engine.is_editor_hint() or _player == null or _camera == null:
 		return
 
-	_handle_wall_climb(delta)
-	_handle_stopping_inertia(delta)
-	_handle_down_slash_bounce(delta)
 	_update_world_prompts_proximity()
 
 	var target: Vector2 = _player.global_position
@@ -126,129 +115,6 @@ func _update_world_prompts_proximity() -> void:
 		var dist: float = _player.global_position.distance_to(center)
 		var t: float = clampf(inverse_lerp(280.0, 120.0, dist), 0.0, 1.0)
 		group.modulate.a = t * 0.72
-
-
-func _handle_down_slash_bounce(delta: float) -> void:
-	if not (_player is CharacterBody2D):
-		return
-	if _down_bounce_cooldown > 0.0:
-		_down_bounce_cooldown -= delta
-		return
-	if Input.is_action_just_pressed("attack_down"):
-		var body: CharacterBody2D = _player as CharacterBody2D
-		if not _has_ground_below_for_pogo(body):
-			return
-		_down_bounce_cooldown = 0.35
-		body.velocity.y = -580.0
-		_last_wall_normal_x = 0.0
-		var sm: StateMachine = _player.get_node_or_null("StateMachine") as StateMachine
-		if sm != null:
-			sm.transition_to(&"AttackDown")
-
-
-func _has_ground_below_for_pogo(body: CharacterBody2D) -> bool:
-	if body.is_on_floor():
-		return true
-	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-	var origin: Vector2 = body.global_position + Vector2(0.0, -4.0)
-	var query: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(
-		origin,
-		origin + Vector2(0.0, 44.0),
-		WORLD_COLLISION_MASK
-	)
-	query.exclude = [body.get_rid()]
-	return not space.intersect_ray(query).is_empty()
-
-
-func _handle_stopping_inertia(delta: float) -> void:
-	if not (_player is CharacterBody2D):
-		return
-	var body: CharacterBody2D = _player as CharacterBody2D
-	var sprite: AnimatedSprite2D = _player.get_node_or_null("Visual/Sprite") as AnimatedSprite2D
-	var input_x: float = Input.get_axis("move_left", "move_right")
-
-	if not is_zero_approx(input_x):
-		_inertia_vel_x = body.velocity.x
-		if sprite != null:
-			sprite.speed_scale = 1.0
-		return
-
-	if _wall_kick_timer > 0.0 or not body.is_on_floor() or body.is_on_wall():
-		_inertia_vel_x = 0.0
-		if sprite != null:
-			sprite.speed_scale = 1.0
-		return
-
-	if absf(_inertia_vel_x) > 12.0:
-		_inertia_vel_x = move_toward(_inertia_vel_x, 0.0, 1250.0 * delta)
-		var collision: KinematicCollision2D = body.move_and_collide(Vector2(_inertia_vel_x * delta, 0.0))
-		if collision != null:
-			_inertia_vel_x = 0.0
-		if _player.has_method("play_visual"):
-			_player.call("play_visual", &"run")
-		if sprite != null:
-			sprite.speed_scale = clampf(absf(_inertia_vel_x) / 320.0, 0.35, 1.0)
-	elif not is_zero_approx(_inertia_vel_x):
-		_inertia_vel_x = 0.0
-		if sprite != null:
-			sprite.speed_scale = 1.0
-		if _player.has_method("play_visual"):
-			_player.call("play_visual", &"idle")
-
-
-func _handle_wall_climb(delta: float) -> void:
-	if not (_player is CharacterBody2D):
-		return
-	var body: CharacterBody2D = _player as CharacterBody2D
-
-	if body.is_on_floor():
-		_last_wall_normal_x = 0.0
-
-	if _wall_kick_timer > 0.0:
-		_wall_kick_timer -= delta
-		body.velocity.x = _wall_kick_dir * 460.0
-
-	if body.is_on_wall_only():
-		var wall_normal_x: float = body.get_wall_normal().x
-		if body.velocity.y > 85.0:
-			body.velocity.y = 85.0
-		if Input.is_action_just_pressed("jump") and not is_equal_approx(wall_normal_x, _last_wall_normal_x):
-			_last_wall_normal_x = wall_normal_x
-			body.velocity.y = -660.0
-			_wall_kick_dir = wall_normal_x
-			_wall_kick_timer = 0.15
-			body.velocity.x = _wall_kick_dir * 460.0
-			_trigger_wall_jump_visuals(_wall_kick_dir)
-
-
-func _trigger_wall_jump_visuals(dir_x: float) -> void:
-	var sm: StateMachine = _player.get_node_or_null("StateMachine") as StateMachine
-	if sm != null:
-		sm.transition_to(&"Jump")
-	elif _player.has_method("play_visual"):
-		_player.call("play_visual", &"jump")
-	var visual: Node2D = _player.get_node_or_null("Visual") as Node2D
-	if visual != null and not is_zero_approx(dir_x):
-		visual.scale.x = absf(visual.scale.x) * signf(dir_x)
-
-
-func _detect_nearby_wall_normal_x(body: CharacterBody2D) -> float:
-	if body.is_on_wall_only():
-		return body.get_wall_normal().x
-
-	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-	var origin: Vector2 = body.global_position + Vector2(0.0, -20.0)
-	for dir_x: float in [-1.0, 1.0]:
-		var query: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(
-			origin,
-			origin + Vector2(dir_x * WALL_CHECK_DISTANCE, 0.0),
-			WORLD_COLLISION_MASK
-		)
-		query.exclude = [body.get_rid()]
-		var hit: Dictionary = space.intersect_ray(query)
-		if not hit.is_empty():
-			return -dir_x
-	return 0.0
 
 
 func _configure_camera() -> void:
@@ -275,56 +141,12 @@ func _spawn_or_place_player() -> void:
 			add_child(_player)
 
 	if _player != null:
-		_player.set("jump_cut_multiplier", 1.0)
-		_player.set("jump_velocity", -660.0)
-		_player.set("gravity", 1650.0)
-		_player.set("speed", 320.0)
-		_attach_player_light(_player)
 		if _player.has_method("respawn_at"):
 			_player.call("respawn_at", get_spawn_position())
 		else:
 			_player.global_position = get_spawn_position()
 		_camera.zoom = Vector2(1.25, 1.25)
 		_camera.global_position = _player.global_position
-
-
-func _attach_player_light(target_player: Node2D) -> void:
-	var grad: Gradient = Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.38, 0.72, 1.0])
-	grad.colors = PackedColorArray([
-		Color(1.0, 1.0, 1.0, 0.9),
-		Color(0.92, 0.95, 1.0, 0.52),
-		Color(0.80, 0.86, 0.95, 0.14),
-		Color(0.0, 0.0, 0.0, 0.0),
-	])
-	var light_tex: GradientTexture2D = GradientTexture2D.new()
-	light_tex.gradient = grad
-	light_tex.width = 256
-	light_tex.height = 256
-	light_tex.fill = GradientTexture2D.FILL_RADIAL
-	light_tex.fill_from = Vector2(0.5, 0.5)
-	light_tex.fill_to = Vector2(1.0, 0.5)
-
-	var light: PointLight2D = PointLight2D.new()
-	light.position = Vector2(0.0, -20.0)
-	light.texture = light_tex
-	light.texture_scale = 1.75
-	light.energy = 1.15
-	light.color = Color(0.94, 0.96, 1.0, 1.0)
-	light.range_z_max = 0
-	target_player.add_child(light)
-
-	var aura_mat: CanvasItemMaterial = CanvasItemMaterial.new()
-	aura_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	var aura: Sprite2D = Sprite2D.new()
-	aura.position = Vector2(0.0, -20.0)
-	aura.texture = light_tex
-	aura.scale = Vector2(0.32, 0.32)
-	aura.modulate = Color(1.0, 1.0, 1.0, 0.12)
-	aura.material = aura_mat
-	aura.show_behind_parent = true
-	aura.z_index = -2
-	target_player.add_child(aura)
 
 
 func _on_goal_zone_body_entered(body: Node2D) -> void:

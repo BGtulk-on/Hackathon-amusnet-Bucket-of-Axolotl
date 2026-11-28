@@ -35,17 +35,27 @@ const ANIM_ATTACK_DOWN: StringName = &"attack_down"
 const ANIM_DASH: StringName = &"dash"
 
 @export_group("Movement")
-@export var speed: float = 260.0
-@export var jump_velocity: float = -480.0
+@export var speed: float = 320.0
+@export var jump_velocity: float = -660.0
 ## Gravity while rising.
-@export var gravity: float = 1200.0
+@export var gravity: float = 1650.0
 ## Gravity multiplier while falling (heavier fall, snappier arc).
 @export var fall_gravity_multiplier: float = 1.6
 @export var max_fall_speed: float = 900.0
 ## Releasing jump early multiplies upward speed by this (variable jump height).
-@export_range(0.0, 1.0) var jump_cut_multiplier: float = 0.45
+@export_range(0.0, 1.0) var jump_cut_multiplier: float = 1.0
 @export var coyote_time: float = 0.12
 @export var jump_buffer_time: float = 0.12
+
+@export_group("Wall, Inertia & Pogo")
+@export var wall_slide_speed: float = 85.0
+@export var wall_jump_horizontal_speed: float = 460.0
+@export var wall_jump_vertical_velocity: float = -660.0
+@export var wall_kick_duration: float = 0.15
+@export var stop_deceleration: float = 1250.0
+@export var pogo_bounce_velocity: float = -580.0
+@export var pogo_ground_ray_length: float = 44.0
+@export var player_light_enabled: bool = true
 
 @export_group("Combat")
 @export var attack_damage: int = 1
@@ -132,6 +142,8 @@ var jump_cut_enabled: bool = false
 
 var _controls_enabled: bool = true
 var _dead: bool = false
+var _last_wall_normal_x: float = 0.0
+var _inertia_vx: float = 0.0
 var _coyote_left: float = 0.0
 var _jump_buffer_left: float = 0.0
 var _attack_buffer_left: float = 0.0
@@ -180,6 +192,8 @@ func _ready() -> void:
 	_side_shape.disabled = true
 	_down_shape.disabled = true
 	_apply_facing()
+	if player_light_enabled:
+		_attach_player_light()
 
 
 func _physics_process(delta: float) -> void:
@@ -192,6 +206,7 @@ func _physics_process(delta: float) -> void:
 	_coyote_left = coyote_time if is_on_floor() else _coyote_left - delta
 	if is_on_floor():
 		_air_dashes_left = air_dashes
+		_last_wall_normal_x = 0.0
 	_jump_buffer_left -= delta
 	_attack_buffer_left -= delta
 	_attack_cooldown_left -= delta
@@ -289,6 +304,8 @@ func is_jump_held() -> bool:
 func apply_gravity(delta: float) -> void:
 	var g := gravity * (fall_gravity_multiplier if velocity.y > 0.0 else 1.0)
 	velocity.y = minf(velocity.y + g * delta, max_fall_speed)
+	if is_on_wall_only() and velocity.y > wall_slide_speed:
+		velocity.y = wall_slide_speed
 
 
 ## Variable jump height: cut the rise once when jump is no longer held.
@@ -301,8 +318,30 @@ func apply_jump_cut() -> void:
 func apply_horizontal(multiplier: float = 1.0) -> void:
 	if _push_left > 0.0:
 		velocity.x = _push_velocity_x
+		_inertia_vx = 0.0
 		return
-	velocity.x = get_move_axis() * speed * multiplier
+	var axis := get_move_axis()
+	if not is_zero_approx(axis):
+		velocity.x = axis * speed * multiplier
+		_inertia_vx = velocity.x
+		if _sprite != null:
+			_sprite.speed_scale = 1.0
+		return
+
+	if is_on_floor() and not is_on_wall() and absf(_inertia_vx) > 12.0:
+		_inertia_vx = move_toward(_inertia_vx, 0.0, stop_deceleration * get_physics_process_delta_time())
+		velocity.x = _inertia_vx
+		play_visual(&"run")
+		if _sprite != null:
+			_sprite.speed_scale = clampf(absf(_inertia_vx) / speed, 0.35, 1.0)
+	else:
+		if not is_zero_approx(_inertia_vx):
+			_inertia_vx = 0.0
+			if _sprite != null:
+				_sprite.speed_scale = 1.0
+			if is_on_floor():
+				play_visual(&"idle")
+		velocity.x = 0.0
 
 
 func update_facing() -> void:
@@ -312,16 +351,31 @@ func update_facing() -> void:
 		_apply_facing()
 
 
-## Starts a buffered jump if allowed (on the ground or within coyote time).
+## Starts a buffered jump if allowed (ground/coyote or alternate wall jump).
 func try_jump() -> bool:
-	if _jump_buffer_left <= 0.0 or _coyote_left <= 0.0:
+	if _jump_buffer_left <= 0.0:
 		return false
-	_jump_buffer_left = 0.0
-	_coyote_left = 0.0
-	velocity.y = jump_velocity
-	jump_cut_enabled = true
-	play_visual(&"jump")
-	return true
+	if _coyote_left > 0.0:
+		_jump_buffer_left = 0.0
+		_coyote_left = 0.0
+		velocity.y = jump_velocity
+		jump_cut_enabled = true
+		play_visual(&"jump")
+		return true
+	if is_on_wall_only():
+		var wall_normal_x := get_wall_normal().x
+		if not is_zero_approx(wall_normal_x) and not is_equal_approx(wall_normal_x, _last_wall_normal_x):
+			_jump_buffer_left = 0.0
+			_last_wall_normal_x = wall_normal_x
+			velocity.y = wall_jump_vertical_velocity
+			_push_velocity_x = wall_normal_x * wall_jump_horizontal_speed
+			_push_left = wall_kick_duration
+			facing = signf(wall_normal_x)
+			_apply_facing()
+			jump_cut_enabled = false
+			play_visual(&"jump")
+			return true
+	return false
 
 
 func wants_attack() -> bool:
@@ -332,7 +386,12 @@ func wants_attack() -> bool:
 ## the held side. Returns &"" when no swing is possible (attack_down on the ground).
 func pick_attack_state() -> StringName:
 	if _attack_request_down:
-		return &"" if is_on_floor() else &"AttackDown"  # The down slash needs a jump.
+		if _has_ground_below_for_pogo():
+			velocity.y = pogo_bounce_velocity
+			_last_wall_normal_x = 0.0
+			jump_cut_enabled = false
+			return &"AttackDown"
+		return &"" if is_on_floor() else &"AttackDown"
 	var axis := get_move_axis()
 	if absf(axis) > 0.1:
 		facing = signf(axis)
@@ -556,6 +615,59 @@ func _on_health_died() -> void:
 func _apply_facing() -> void:
 	var art_sign := facing if art_faces_right else -facing
 	_visual.scale.x = absf(_visual.scale.x) * art_sign
+
+
+func _has_ground_below_for_pogo() -> bool:
+	if is_on_floor():
+		return true
+	var space := get_world_2d().direct_space_state
+	var origin := global_position + Vector2(0.0, -4.0)
+	var query := PhysicsRayQueryParameters2D.create(
+		origin,
+		origin + Vector2(0.0, pogo_ground_ray_length),
+		1
+	)
+	query.exclude = [get_rid()]
+	return not space.intersect_ray(query).is_empty()
+
+
+func _attach_player_light() -> void:
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.38, 0.72, 1.0])
+	grad.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 0.9),
+		Color(0.92, 0.95, 1.0, 0.52),
+		Color(0.80, 0.86, 0.95, 0.14),
+		Color(0.0, 0.0, 0.0, 0.0),
+	])
+	var light_tex := GradientTexture2D.new()
+	light_tex.gradient = grad
+	light_tex.width = 256
+	light_tex.height = 256
+	light_tex.fill = GradientTexture2D.FILL_RADIAL
+	light_tex.fill_from = Vector2(0.5, 0.5)
+	light_tex.fill_to = Vector2(1.0, 0.5)
+
+	var light := PointLight2D.new()
+	light.position = Vector2(0.0, -20.0)
+	light.texture = light_tex
+	light.texture_scale = 1.75
+	light.energy = 1.15
+	light.color = Color(0.94, 0.96, 1.0, 1.0)
+	light.range_z_max = 0
+	add_child(light)
+
+	var aura_mat := CanvasItemMaterial.new()
+	aura_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	var aura := Sprite2D.new()
+	aura.position = Vector2(0.0, -20.0)
+	aura.texture = light_tex
+	aura.scale = Vector2(0.32, 0.32)
+	aura.modulate = Color(1.0, 1.0, 1.0, 0.12)
+	aura.material = aura_mat
+	aura.show_behind_parent = true
+	aura.z_index = -2
+	add_child(aura)
 
 
 func _find_sprite() -> AnimatedSprite2D:
