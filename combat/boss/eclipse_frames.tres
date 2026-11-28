@@ -1,0 +1,157 @@
+[gd_resource type="SpriteFrames" load_steps=34 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/boss/idle/boss_idle.png" id="1_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/idle/boss_idle_2.png" id="2_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/idle/boss_idle_3.png" id="3_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/idle/boss_idle_4.png" id="4_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/idle/boss_idle_5.png" id="5_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/idle/boss_idle_6.png" id="6_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/idle/boss_idle_7.png" id="7_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/idle/boss_idle_8.png" id="8_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/idle/boss_idle_9.png" id="9_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/idle/boss_idle_10.png" id="10_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/idle/boss_idle_11.png" id="11_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/idle/boss_idle_12.png" id="12_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/idle/boss_idle_13.png" id="13_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/idle/boss_idle_14.png" id="14_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/idle/boss_idle_15.png" id="15_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/idle/boss_idle_16.png" id="16_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/stretched arms/boss_body.png" id="17_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/Magic blue ball/boss_blue_magic_ball_1.png" id="18_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/Magic blue ball/boss_blue_magic_ball_2.png" id="19_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/Magic blue ball/boss_blue_magic_ball_3.png" id="20_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/Magic blue ball/boss_blue_magic_ball_4.png" id="21_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/Magic blue ball/boss_blue_magic_ball_5.png" id="22_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/Magic blue ball/boss_blue_magic_ball_6.png" id="23_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/Magic blue ball/boss_blue_magic_ball_7.png" id="24_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/Magic blue ball/boss_blue_magic_ball_8.png" id="25_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/Magic purple ball/boss_purple_magic_ball_1.png" id="26_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/Magic purple ball/boss_purple_magic_ball_2.png" id="27_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/Magic purple ball/boss_purple_magic_ball_3.png" id="28_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/Magic purple ball/boss_purple_magic_ball_4.png" id="29_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/Magic purple ball/boss_purple_magic_ball_5.png" id="30_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/Magic purple ball/boss_purple_magic_ball_6.png" id="31_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/Magic purple ball/boss_purple_magic_ball_7.png" id="32_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/Magic purple ball/boss_purple_magic_ball_8.png" id="33_tex"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("9_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("10_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("11_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("12_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("13_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("14_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("15_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("16_tex")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("17_tex")
+}],
+"loop": false,
+"name": &"body",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("18_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("19_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("20_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("21_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("22_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("23_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("24_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("25_tex")
+}],
+"loop": false,
+"name": &"cast_blue",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("26_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("27_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("28_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("29_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("30_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("31_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("32_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("33_tex")
+}],
+"loop": false,
+"name": &"cast_purple",
+"speed": 10.0
+}]
