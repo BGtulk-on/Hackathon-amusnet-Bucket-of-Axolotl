@@ -1,0 +1,44 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/obstacles/bolt.gd" id="1_bolt"]
+[ext_resource type="Script" path="res://core/components/hitbox.gd" id="2_hitbox"]
+[ext_resource type="Script" path="res://core/components/hurtbox.gd" id="3_hurtbox"]
+[ext_resource type="Script" path="res://core/components/health.gd" id="4_health"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_bolt"]
+radius = 10.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_bolt_hurt"]
+radius = 14.0
+
+[node name="Bolt" type="Node2D"]
+script = ExtResource("1_bolt")
+
+[node name="Glow" type="Polygon2D" parent="."]
+color = Color(1, 0.45, 0.15, 0.35)
+polygon = PackedVector2Array(0, -18, 13, -13, 18, 0, 13, 13, 0, 18, -13, 13, -18, 0, -13, -13)
+
+[node name="Core" type="Polygon2D" parent="."]
+color = Color(1, 0.75, 0.35, 1)
+polygon = PackedVector2Array(0, -9, 6, -6, 9, 0, 6, 6, 0, 9, -6, 6, -9, 0, -6, -6)
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("4_health")
+max_health = 1
+
+[node name="Hitbox" type="Area2D" parent="."]
+collision_layer = 16
+collision_mask = 2
+script = ExtResource("2_hitbox")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hitbox"]
+shape = SubResource("CircleShape2D_bolt")
+
+[node name="Hurtbox" type="Area2D" parent="." node_paths=PackedStringArray("health")]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("3_hurtbox")
+health = NodePath("../Health")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+shape = SubResource("CircleShape2D_bolt_hurt")

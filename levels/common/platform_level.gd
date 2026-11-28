@@ -1,12 +1,14 @@
 extends Node2D
-## Long parkour level: platforms over a pit, falling stalactites, a low spike
-## corridor and a wall-jump climb to the exit arch.
-## Falling into the pit or dying sends the player back to the start.
-## Runs alone with F6.
+## Shared script for platforming levels. The scene needs: Player, Markers/PlayerSpawn,
+## Camera, KillZone (Area2D), Goal (Area2D) and Hud/CompleteLabel.
+## Falling into the kill zone or dying sends the player back to the start; touching
+## the goal completes the level. Runs alone with F6.
 
 @export var respawn_delay: float = 0.8
 ## How far above the player's feet the camera looks.
 @export var camera_height: float = 80.0
+## Direction (-1 left, 1 right) the player faces at the start.
+@export var start_facing: int = -1
 
 var _completed: bool = false
 
@@ -24,7 +26,7 @@ func _ready() -> void:
 	_player.died.connect(_on_player_died)
 	_complete_label.visible = false
 	_player.global_position = _spawn.global_position
-	_player.facing = -1
+	_player.facing = start_facing
 	_snap_camera()
 
 

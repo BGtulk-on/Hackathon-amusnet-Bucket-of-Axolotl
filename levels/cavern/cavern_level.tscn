@@ -1,0 +1,191 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/common/platform_level.gd" id="1_level"]
+[ext_resource type="TileSet" path="res://levels/tilesets/stone_cave_47_tileset.tres" id="2_tileset"]
+[ext_resource type="PackedScene" path="res://levels/obstacles/falling_spike.tscn" id="3_falling"]
+[ext_resource type="PackedScene" path="res://core/player/player.tscn" id="4_player"]
+[ext_resource type="PackedScene" path="res://levels/obstacles/floor_spike.tscn" id="5_spike"]
+[ext_resource type="PackedScene" path="res://levels/obstacles/wall_turret.tscn" id="6_turret"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_kill"]
+size = Vector2(3400, 200)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_goal"]
+size = Vector2(200, 120)
+
+[node name="CavernLevel" type="Node2D"]
+script = ExtResource("1_level")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+offset_left = -400.0
+offset_top = -400.0
+offset_right = 3280.0
+offset_bottom = 3600.0
+mouse_filter = 2
+color = Color(0.035, 0.035, 0.04, 1)
+
+[node name="Terrain" type="TileMapLayer" parent="."]
+scale = Vector2(0.3125, 0.3125)
+tile_map_data = PackedByteArray("AAAAAAAAAAACAAIAAAABAAAAAAAHAAAAAAACAAAAAAAHAAAAAAADAAAAAAAHAAAAAAAEAAAAAAAHAAAAAAAFAAAAAAAHAAAAAAAGAAAAAAAHAAAAAAAHAAAAAAAHAAAAAAAIAAAAAAAHAAAAAAAJAAAAAAAHAAAAAAAKAAAAAAAHAAAAAAALAAAAAAAHAAAAAAAMAAAAAAAFAAQAAAANAAAAAAAHAAAAAAAOAAAAAAAHAAAAAAAPAAAAAAAHAAAAAAAQAAAAAAAHAAAAAAARAAAAAAAHAAAAAAASAAAAAAAHAAAAAAATAAAAAAADAAIAAAAUAAAAAAACAAIAAAAVAAAAAAAHAAAAAAAWAAAAAAAHAAAAAAAXAAAAAAAHAAAAAAAYAAAAAAAHAAAAAAAZAAAAAAAHAAAAAAAaAAAAAAAHAAAAAAAbAAAAAAAHAAAAAAAcAAAAAAAHAAAAAAAdAAAAAAAHAAAAAAAeAAAAAAAHAAAAAAAfAAAAAAAHAAAAAAAgAAAAAAAHAAAAAAAhAAAAAAAHAAAAAAAiAAAAAAAHAAAAAAAjAAAAAAADAAIAAAAAAAEAAAAFAAAAAAAMAAEAAAABAAEAAAATAAEAAAADAAAAAAAUAAEAAAAFAAAAAAAjAAEAAAADAAAAAAAAAAIAAAAFAAAAAAAMAAIAAAABAAEAAAATAAIAAAADAAAAAAAUAAIAAAAFAAAAAAAjAAIAAAADAAAAAAAAAAMAAAAFAAAAAAAMAAMAAAABAAEAAAATAAMAAAADAAAAAAAUAAMAAAAFAAAAAAAjAAMAAAADAAAAAAAAAAQAAAAFAAAAAAAMAAQAAAABAAUAAAANAAQAAAACAAEAAAAOAAQAAAAEAAEAAAATAAQAAAADAAAAAAAUAAQAAAAFAAAAAAAjAAQAAAADAAAAAAAAAAUAAAAFAAAAAAADAAUAAAAFAAEAAAAMAAUAAAABAAEAAAATAAUAAAADAAAAAAAUAAUAAAAFAAAAAAAYAAUAAAAGAAEAAAAZAAUAAAACAAEAAAAaAAUAAAACAAEAAAAbAAUAAAACAAEAAAAcAAUAAAACAAEAAAAdAAUAAAAEAAEAAAAjAAUAAAADAAAAAAAAAAYAAAAFAAAAAAADAAYAAAABAAEAAAAMAAYAAAABAAEAAAATAAYAAAADAAAAAAAUAAYAAAAFAAAAAAAjAAYAAAADAAAAAAAAAAcAAAAFAAAAAAADAAcAAAABAAEAAAAMAAcAAAABAAEAAAATAAcAAAADAAAAAAAUAAcAAAAFAAAAAAAjAAcAAAADAAAAAAAAAAgAAAAFAAAAAAADAAgAAAABAAEAAAAMAAgAAAADAAEAAAATAAgAAAADAAAAAAAUAAgAAAAFAAAAAAAfAAgAAAAGAAEAAAAgAAgAAAACAAEAAAAhAAgAAAAEAAEAAAAjAAgAAAADAAAAAAAAAAkAAAAFAAAAAAADAAkAAAABAAUAAAAEAAkAAAACAAEAAAAFAAkAAAAEAAEAAAATAAkAAAADAAAAAAAUAAkAAAAFAAAAAAAjAAkAAAADAAAAAAAAAAoAAAAFAAAAAAADAAoAAAABAAEAAAATAAoAAAADAAAAAAAUAAoAAAAFAAAAAAAjAAoAAAADAAAAAAAAAAsAAAAFAAAAAAADAAsAAAABAAEAAAAMAAsAAAAFAAEAAAATAAsAAAADAAAAAAAUAAsAAAAFAAAAAAAaAAsAAAAGAAEAAAAbAAsAAAACAAEAAAAcAAsAAAAEAAEAAAAjAAsAAAADAAAAAAAAAAwAAAAFAAAAAAADAAwAAAABAAEAAAAHAAwAAAAGAAEAAAAIAAwAAAACAAEAAAAJAAwAAAACAAEAAAAKAAwAAAAEAAEAAAAMAAwAAAABAAEAAAATAAwAAAADAAAAAAAUAAwAAAAFAAAAAAAjAAwAAAADAAAAAAAAAA0AAAAFAAAAAAADAA0AAAABAAEAAAAMAA0AAAABAAEAAAATAA0AAAADAAAAAAAUAA0AAAAFAAAAAAAjAA0AAAADAAAAAAAAAA4AAAAFAAAAAAADAA4AAAABAAEAAAAMAA4AAAABAAEAAAATAA4AAAADAAAAAAAUAA4AAAAFAAAAAAAfAA4AAAAGAAEAAAAgAA4AAAACAAEAAAAhAA4AAAAEAAEAAAAjAA4AAAADAAAAAAAAAA8AAAAFAAAAAAADAA8AAAABAAEAAAAMAA8AAAACAAMAAAANAA8AAAABAAAAAAAOAA8AAAABAAAAAAAPAA8AAAABAAAAAAAQAA8AAAABAAAAAAARAA8AAAABAAAAAAASAA8AAAABAAAAAAATAA8AAAABAAIAAAAUAA8AAAAFAAAAAAAjAA8AAAADAAAAAAAAABAAAAAFAAAAAAADABAAAAABAAEAAAAMABAAAAADAAMAAAANABAAAAAHAAAAAAAOABAAAAAHAAAAAAAPABAAAAAHAAAAAAAQABAAAAAHAAAAAAARABAAAAAHAAAAAAASABAAAAAHAAAAAAATABAAAAAHAAAAAAAUABAAAAAAAAEAAAAjABAAAAADAAAAAAAAABEAAAAFAAAAAAADABEAAAAHAAMAAAAEABEAAAACAAEAAAAFABEAAAACAAEAAAAGABEAAAACAAEAAAAHABEAAAACAAEAAAAIABEAAAACAAEAAAAJABEAAAACAAEAAAAKABEAAAACAAEAAAALABEAAAACAAEAAAAMABEAAAAEAAMAAAAaABEAAAAGAAEAAAAbABEAAAACAAEAAAAcABEAAAAEAAEAAAAjABEAAAADAAAAAAAAABIAAAAFAAAAAAAjABIAAAADAAAAAAAAABMAAAAFAAAAAAAjABMAAAADAAAAAAAAABQAAAAFAAAAAAAfABQAAAAGAAEAAAAgABQAAAACAAEAAAAhABQAAAAEAAEAAAAjABQAAAADAAAAAAAAABUAAAAFAAAAAAAjABUAAAADAAAAAAAAABYAAAAFAAAAAAAJABYAAAAGAAEAAAAKABYAAAACAAEAAAALABYAAAAEAAEAAAAjABYAAAADAAAAAAAAABcAAAAFAAAAAAAYABcAAAAGAAEAAAAZABcAAAACAAEAAAAaABcAAAACAAEAAAAbABcAAAACAAEAAAAcABcAAAACAAEAAAAdABcAAAACAAEAAAAeABcAAAAEAAEAAAAjABcAAAADAAAAAAAAABgAAAAFAAAAAAAjABgAAAADAAAAAAAAABkAAAAAAAQAAAABABkAAAACAAEAAAACABkAAAACAAEAAAADABkAAAACAAEAAAAEABkAAAACAAEAAAAFABkAAAAEAAEAAAAjABkAAAADAAAAAAAAABoAAAAFAAAAAAANABoAAAAGAAEAAAAOABoAAAACAAEAAAAPABoAAAACAAEAAAAQABoAAAAEAAEAAAAgABoAAAAGAAEAAAAhABoAAAACAAEAAAAiABoAAAACAAEAAAAjABoAAAAEAAQAAAAAABsAAAAFAAAAAAAjABsAAAADAAAAAAAAABwAAAAFAAAAAAAjABwAAAADAAAAAAAAAB0AAAAFAAAAAAAbAB0AAAAGAAEAAAAcAB0AAAACAAEAAAAdAB0AAAACAAEAAAAeAB0AAAAEAAEAAAAjAB0AAAADAAAAAAAAAB4AAAAFAAAAAAAjAB4AAAADAAAAAAAAAB8AAAAFAAAAAAAjAB8AAAADAAAAAAAAACAAAAAFAAAAAAAUACAAAAAGAAEAAAAVACAAAAACAAEAAAAWACAAAAACAAEAAAAXACAAAAAEAAEAAAAjACAAAAADAAAAAAAAACEAAAAFAAAAAAAjACEAAAADAAAAAAAAACIAAAAFAAAAAAAjACIAAAADAAAAAAAAACMAAAAFAAAAAAAjACMAAAADAAAAAAAAACQAAAAFAAAAAAAjACQAAAADAAAAAAAAACUAAAAFAAAAAAAjACUAAAADAAAAAAAAACYAAAAFAAAAAAAjACYAAAADAAAAAAAAACcAAAAFAAIAAAAjACcAAAADAAMAAAA=")
+tile_set = ExtResource("2_tileset")
+
+[node name="GoalMarker" type="Polygon2D" parent="."]
+color = Color(0.7, 0.9, 0.8, 0.35)
+polygon = PackedVector2Array(2260, 400, 2260, 300, 2280, 276, 2320, 276, 2340, 300, 2340, 400)
+
+[node name="SpikePits" type="Node2D" parent="."]
+
+[node name="ShaftSpike1" parent="SpikePits" instance=ExtResource("5_spike")]
+position = Vector2(1080, 1200)
+
+[node name="ShaftSpike2" parent="SpikePits" instance=ExtResource("5_spike")]
+position = Vector2(1160, 1200)
+
+[node name="ShaftSpike3" parent="SpikePits" instance=ExtResource("5_spike")]
+position = Vector2(1240, 1200)
+
+[node name="ShaftSpike4" parent="SpikePits" instance=ExtResource("5_spike")]
+position = Vector2(1320, 1200)
+
+[node name="ShaftSpike5" parent="SpikePits" instance=ExtResource("5_spike")]
+position = Vector2(1400, 1200)
+
+[node name="ShaftSpike6" parent="SpikePits" instance=ExtResource("5_spike")]
+position = Vector2(1480, 1200)
+
+[node name="BoxSpike1" parent="SpikePits" instance=ExtResource("5_spike")]
+position = Vector2(360, 1360)
+
+[node name="BoxSpike2" parent="SpikePits" instance=ExtResource("5_spike")]
+position = Vector2(440, 1360)
+
+[node name="BoxSpike3" parent="SpikePits" instance=ExtResource("5_spike")]
+position = Vector2(520, 1360)
+
+[node name="BoxSpike4" parent="SpikePits" instance=ExtResource("5_spike")]
+position = Vector2(600, 1360)
+
+[node name="BoxSpike5" parent="SpikePits" instance=ExtResource("5_spike")]
+position = Vector2(680, 1360)
+
+[node name="BoxSpike6" parent="SpikePits" instance=ExtResource("5_spike")]
+position = Vector2(760, 1360)
+
+[node name="BoxSpike7" parent="SpikePits" instance=ExtResource("5_spike")]
+position = Vector2(840, 1360)
+
+[node name="BoxSpike8" parent="SpikePits" instance=ExtResource("5_spike")]
+position = Vector2(920, 1360)
+
+[node name="WallSpike1" parent="SpikePits" instance=ExtResource("5_spike")]
+position = Vector2(1680, 920)
+rotation = 1.5707964
+
+[node name="WallSpike2" parent="SpikePits" instance=ExtResource("5_spike")]
+position = Vector2(1680, 1000)
+rotation = 1.5707964
+
+[node name="WallSpike3" parent="SpikePits" instance=ExtResource("5_spike")]
+position = Vector2(1680, 1080)
+rotation = 1.5707964
+
+[node name="FallingSpikes" type="Node2D" parent="."]
+
+[node name="UnderShaftA" parent="FallingSpikes" instance=ExtResource("3_falling")]
+position = Vector2(1120, 1360)
+trigger_depth = 720.0
+
+[node name="UnderShaftB" parent="FallingSpikes" instance=ExtResource("3_falling")]
+position = Vector2(1280, 1360)
+trigger_depth = 720.0
+
+[node name="UnderBox" parent="FallingSpikes" instance=ExtResource("3_falling")]
+position = Vector2(840, 1440)
+trigger_depth = 320.0
+
+[node name="Turrets" type="Node2D" parent="."]
+
+[node name="LeftShaftTurret" parent="Turrets" instance=ExtResource("6_turret")]
+position = Vector2(80, 1100)
+fire_interval = 1.6
+
+[node name="LeftLowTurret" parent="Turrets" instance=ExtResource("6_turret")]
+position = Vector2(80, 1700)
+fire_interval = 2.4
+first_shot_delay = 0.8
+
+[node name="RightTurretLow" parent="Turrets" instance=ExtResource("6_turret")]
+position = Vector2(2800, 1480)
+rotation = 3.1415927
+
+[node name="RightTurretMid" parent="Turrets" instance=ExtResource("6_turret")]
+position = Vector2(2800, 1000)
+rotation = 3.1415927
+first_shot_delay = 0.7
+
+[node name="RightTurretHigh" parent="Turrets" instance=ExtResource("6_turret")]
+position = Vector2(2800, 530)
+rotation = 3.1415927
+fire_interval = 2.0
+first_shot_delay = 0.3
+
+[node name="AimedTurret" parent="Turrets" instance=ExtResource("6_turret")]
+position = Vector2(1680, 600)
+fire_interval = 3.0
+bolt_speed = 300.0
+aim_at_player = true
+
+[node name="KillZone" type="Area2D" parent="."]
+position = Vector2(1440, 3300)
+collision_layer = 32
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="KillZone"]
+shape = SubResource("RectangleShape2D_kill")
+
+[node name="Goal" type="Area2D" parent="."]
+position = Vector2(2160, 340)
+collision_layer = 32
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Goal"]
+shape = SubResource("RectangleShape2D_goal")
+
+[node name="Markers" type="Node2D" parent="."]
+
+[node name="PlayerSpawn" type="Marker2D" parent="Markers"]
+position = Vector2(1120, 320)
+
+[node name="Player" parent="." instance=ExtResource("4_player")]
+position = Vector2(1120, 320)
+
+[node name="Camera" type="Camera2D" parent="."]
+position = Vector2(1120, 240)
+zoom = Vector2(0.8, 0.8)
+limit_left = 0
+limit_top = 0
+limit_right = 2880
+limit_bottom = 3200
+position_smoothing_enabled = true
+position_smoothing_speed = 7.0
+
+[node name="Hud" type="CanvasLayer" parent="."]
+
+[node name="CompleteLabel" type="Label" parent="Hud"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = -40.0
+offset_right = 300.0
+offset_bottom = 40.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 48
+text = "Level complete"
+horizontal_alignment = 1
+vertical_alignment = 1

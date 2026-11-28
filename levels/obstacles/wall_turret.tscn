@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/obstacles/wall_turret.gd" id="1_turret"]
+[ext_resource type="Script" path="res://core/components/health.gd" id="2_health"]
+[ext_resource type="Script" path="res://core/components/hurtbox.gd" id="3_hurtbox"]
+[ext_resource type="Script" path="res://core/components/hitbox.gd" id="4_hitbox"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hurt"]
+size = Vector2(44, 64)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_contact"]
+size = Vector2(36, 52)
+
+[node name="WallTurret" type="Node2D"]
+script = ExtResource("1_turret")
+
+[node name="Visual" type="Node2D" parent="."]
+
+[node name="Mount" type="Polygon2D" parent="Visual"]
+color = Color(0.22, 0.2, 0.22, 1)
+polygon = PackedVector2Array(0, -34, 10, -34, 10, 34, 0, 34)
+
+[node name="Body" type="Polygon2D" parent="Visual"]
+color = Color(0.42, 0.13, 0.13, 1)
+polygon = PackedVector2Array(8, -28, 22, -26, 36, -14, 42, 0, 36, 14, 22, 26, 8, 28)
+
+[node name="Eye" type="Polygon2D" parent="Visual"]
+color = Color(0.55, 0.2, 0.1, 1)
+polygon = PackedVector2Array(26, -7, 33, -5, 36, 0, 33, 5, 26, 7, 23, 0)
+
+[node name="Muzzle" type="Marker2D" parent="."]
+position = Vector2(50, 0)
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("2_health")
+max_health = 3
+
+[node name="Hurtbox" type="Area2D" parent="." node_paths=PackedStringArray("health")]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("3_hurtbox")
+health = NodePath("../Health")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+position = Vector2(22, 0)
+shape = SubResource("RectangleShape2D_hurt")
+
+[node name="Contact" type="Area2D" parent="."]
+collision_layer = 16
+collision_mask = 2
+script = ExtResource("4_hitbox")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Contact"]
+position = Vector2(22, 0)
+shape = SubResource("RectangleShape2D_contact")
