@@ -9,7 +9,7 @@ func enter(_previous: StringName) -> void:
 
 func physics_update(delta: float) -> void:
 	move(delta)
-	if try_attack():
+	if try_attack() or try_dash():
 		return
 	if player.try_jump():
 		transition_to(&"Jump")

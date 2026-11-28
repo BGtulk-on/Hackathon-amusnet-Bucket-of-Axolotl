@@ -39,5 +39,10 @@ func is_invulnerable() -> bool:
 	return _invulnerable_left > 0.0
 
 
+## Ignore hits for at least `seconds` (for example during a dash).
+func make_invulnerable(seconds: float) -> void:
+	_invulnerable_left = maxf(_invulnerable_left, seconds)
+
+
 func clear_invulnerability() -> void:
 	_invulnerable_left = 0.0

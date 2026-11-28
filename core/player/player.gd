@@ -5,23 +5,33 @@ extends CharacterBody2D
 ## Art swap: everything visual is under Visual. Gameplay code only flips Visual with
 ## facing, tints it (set_light_warm, hurt blink) and, if Visual contains an
 ## AnimatedSprite2D, plays animations named after the states (idle, run, jump, fall,
-## attack_side, attack_down). Replace the Polygon2D stand-in without touching this file.
-## Attack effects spawn from EarsAnchor, which sits outside Visual on purpose.
+## attack_side, attack_up, attack_down, dash). Replace the Polygon2D stand-in without
+## touching this file. Attack effects spawn from EarsAnchor, which sits outside Visual.
+##
+## Controls (keyboard): attack (E) slashes forward on the ground; in the air it slashes
+## to the side of the held left/right key, or upwards when neither is held.
+## attack_down (R) is the down slash, air only. dash (F) dashes forward or toward the
+## held left/right key.
 
 signal died
 signal health_changed(current: int, maximum: int)
-## A swing started. kind is &"side" or &"down".
+## A swing started. kind is &"side", &"up" or &"down".
 signal attacked(kind: StringName)
 ## A swing connected with something (damage or pogo).
 signal attack_connected(kind: StringName)
 ## The down slash bounced Ori upwards.
 signal pogoed
+## A dash started.
+signal dashed
 
 const WIND_SLASH_SCENE: PackedScene = preload("res://core/player/effects/wind_slash.tscn")
 const KIND_SIDE: StringName = &"side"
+const KIND_UP: StringName = &"up"
 const KIND_DOWN: StringName = &"down"
 const ANIM_ATTACK_SIDE: StringName = &"attack_side"
+const ANIM_ATTACK_UP: StringName = &"attack_up"
 const ANIM_ATTACK_DOWN: StringName = &"attack_down"
+const ANIM_DASH: StringName = &"dash"
 
 @export_group("Movement")
 @export var speed: float = 260.0
@@ -64,6 +74,9 @@ const ANIM_ATTACK_DOWN: StringName = &"attack_down"
 @export var side_slash_thickness: float = 34.0
 @export var side_slash_arc_start_deg: float = -110.0
 @export var side_slash_arc_end_deg: float = 22.0
+## Up slash: the side crescent turned until the middle of its arc points this way
+## (-90 = straight up). Uses the side hitbox.
+@export var up_slash_angle_deg: float = -90.0
 ## Down crescent (a U under Ori), relative to EarsAnchor. Arc runs from behind to in front.
 @export var down_slash_offset: Vector2 = Vector2(0, 80)
 ## Full width of the U. About 1.6x Ori's 40 px body.
@@ -75,12 +88,31 @@ const ANIM_ATTACK_DOWN: StringName = &"attack_down"
 ## Any Hitbox with pogo_able = true is one too.
 @export var pogo_groups: Array[StringName] = [&"boss", &"projectile"]
 
+@export_group("Dash")
+@export var dash_speed: float = 720.0
+@export var dash_time: float = 0.16
+## Time from the start of one dash until the next is allowed.
+@export var dash_cooldown: float = 0.45
+## Dashes per airtime. Landing or a pogo gives them back.
+@export var air_dashes: int = 1
+## A dash pressed this long before it is allowed still comes out.
+@export var dash_buffer_time: float = 0.10
+## When true, hits are ignored during the dash.
+@export var dash_invulnerable: bool = false
+## Seconds between the fading copies of Visual left behind while dashing (0 = none).
+@export var dash_afterimage_interval: float = 0.035
+@export var dash_afterimage_fade: float = 0.2
+@export var dash_afterimage_color: Color = Color(0.75, 0.9, 1.0, 0.55)
+
 @export_group("Hurt")
 ## Knockback when hurt: x away from facing, y up.
 @export var hurt_knockback: Vector2 = Vector2(220, -260)
 ## Seconds the horizontal knockback overrides movement input.
 @export var hurt_stun_time: float = 0.2
 @export var hurt_blink_interval: float = 0.06
+## Hits are ignored this long after respawning (also stops a hazard Ori died in from
+## landing one more hit in the physics frame after the teleport).
+@export var respawn_invulnerable_time: float = 0.5
 
 @export_group("Art")
 ## Set false if the painted art is drawn facing left.
@@ -99,6 +131,13 @@ var _coyote_left: float = 0.0
 var _jump_buffer_left: float = 0.0
 var _attack_buffer_left: float = 0.0
 var _attack_cooldown_left: float = 0.0
+## Which button the buffered attack came from: attack (false) or attack_down (true).
+var _attack_request_down: bool = false
+var _dash_buffer_left: float = 0.0
+var _dash_cooldown_left: float = 0.0
+var _air_dashes_left: int = 0
+var _dash_direction: float = 1.0
+var _afterimage_left: float = 0.0
 ## Horizontal push that overrides input for a moment (hit recoil, hurt knockback).
 var _push_left: float = 0.0
 var _push_velocity_x: float = 0.0
@@ -119,6 +158,7 @@ var _sprite: AnimatedSprite2D
 @onready var _attack_animator: AnimationPlayer = $AttackAnimator
 @onready var _swing_sfx: AudioStreamPlayer2D = $SwingSfx
 @onready var _hit_sfx: AudioStreamPlayer2D = $HitSfx
+@onready var _dash_sfx: AudioStreamPlayer2D = get_node_or_null(^"DashSfx") as AudioStreamPlayer2D
 
 
 func _ready() -> void:
@@ -145,15 +185,25 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 	_coyote_left = coyote_time if is_on_floor() else _coyote_left - delta
+	if is_on_floor():
+		_air_dashes_left = air_dashes
 	_jump_buffer_left -= delta
 	_attack_buffer_left -= delta
 	_attack_cooldown_left -= delta
+	_dash_buffer_left -= delta
+	_dash_cooldown_left -= delta
 	_push_left -= delta
 	if _controls_enabled:
 		if Input.is_action_just_pressed(&"jump"):
 			_jump_buffer_left = jump_buffer_time
 		if Input.is_action_just_pressed(&"attack"):
 			_attack_buffer_left = attack_buffer_time
+			_attack_request_down = false
+		if Input.is_action_just_pressed(&"attack_down"):
+			_attack_buffer_left = attack_buffer_time
+			_attack_request_down = true
+		if Input.is_action_just_pressed(&"dash"):
+			_dash_buffer_left = dash_buffer_time
 
 
 func _process(_delta: float) -> void:
@@ -184,6 +234,7 @@ func set_controls_enabled(enabled: bool) -> void:
 	if not enabled:
 		_jump_buffer_left = 0.0
 		_attack_buffer_left = 0.0
+		_dash_buffer_left = 0.0
 
 
 func respawn_at(spawn_position: Vector2) -> void:
@@ -192,6 +243,7 @@ func respawn_at(spawn_position: Vector2) -> void:
 	_dead = false
 	_health.reset()
 	_hurtbox.clear_invulnerability()
+	_hurtbox.make_invulnerable(respawn_invulnerable_time)
 	_push_left = 0.0
 	_state_machine.set_physics_process(true)
 	_state_machine.transition_to(&"Idle")
@@ -271,11 +323,59 @@ func wants_attack() -> bool:
 	return _attack_buffer_left > 0.0 and _attack_cooldown_left <= 0.0
 
 
-## Down slash only in the air with down held; otherwise a side slash.
+## Picks the swing for the buffered button and the held direction, turning Ori to
+## the held side. Returns &"" when no swing is possible (attack_down on the ground).
 func pick_attack_state() -> StringName:
-	if not is_on_floor() and is_down_held():
-		return &"AttackDown"
+	if _attack_request_down:
+		return &"" if is_on_floor() else &"AttackDown"  # The down slash needs a jump.
+	var axis := get_move_axis()
+	if absf(axis) > 0.1:
+		facing = signf(axis)
+		_apply_facing()
+	elif not is_on_floor():
+		return &"AttackUp"
 	return &"AttackSide"
+
+
+func wants_dash() -> bool:
+	return _dash_buffer_left > 0.0 and _dash_cooldown_left <= 0.0 \
+			and (is_on_floor() or _air_dashes_left > 0)
+
+
+## Called by the Dash state on enter. Dashes toward the held side, else forward.
+func begin_dash() -> void:
+	_dash_buffer_left = 0.0
+	_dash_cooldown_left = dash_cooldown
+	if not is_on_floor():
+		_air_dashes_left -= 1
+	update_facing()
+	_dash_direction = facing
+	_push_left = 0.0
+	jump_cut_enabled = false
+	velocity = Vector2(_dash_direction * dash_speed, 0.0)
+	_afterimage_left = 0.0
+	if dash_invulnerable:
+		_hurtbox.make_invulnerable(dash_time)
+	if _dash_sfx != null and _dash_sfx.stream != null:
+		_dash_sfx.play()
+	play_visual(ANIM_DASH)
+	dashed.emit()
+
+
+## Called by the Dash state every physics frame: straight line, no gravity.
+func dash_step(delta: float) -> void:
+	velocity = Vector2(_dash_direction * dash_speed, 0.0)
+	move_and_slide()
+	if dash_afterimage_interval > 0.0:
+		_afterimage_left -= delta
+		if _afterimage_left <= 0.0:
+			_afterimage_left = dash_afterimage_interval
+			_spawn_afterimage()
+
+
+## Called by the Dash state on exit: leave the dash at normal running speed.
+func end_dash() -> void:
+	velocity.x = _dash_direction * speed
 
 
 ## Where to go when a state ends on its own.
@@ -313,7 +413,7 @@ func begin_attack(kind: StringName) -> void:
 	_spawn_slash(kind)
 	if _swing_sfx.stream != null:
 		_swing_sfx.play()
-	play_visual(animation_name)
+	play_visual(ANIM_ATTACK_UP if kind == KIND_UP else animation_name)
 	attacked.emit(kind)
 
 
@@ -359,11 +459,14 @@ func _retime_attack_animation(animation_name: StringName) -> void:
 
 
 func _on_hit_landed(_hurtbox_hit: Hurtbox, kind: StringName) -> void:
+	# The up slash shares the side hitbox.
+	if kind == KIND_SIDE and _current_kind == KIND_UP:
+		kind = KIND_UP
 	_feel_hit()
 	attack_connected.emit(kind)
 	if kind == KIND_SIDE:
 		_push(-facing * recoil_speed, recoil_time)
-	elif _is_pogo_target(_hurtbox_hit):
+	elif kind == KIND_DOWN and _is_pogo_target(_hurtbox_hit):
 		_pogo()
 
 
@@ -396,6 +499,7 @@ func _pogo() -> void:
 	_attack_cooldown_left = 0.0
 	_coyote_left = 0.0
 	_push_left = 0.0
+	_air_dashes_left = air_dashes
 	pogoed.emit()
 
 
@@ -417,6 +521,8 @@ func _on_hurt(_amount: int, _source: Hitbox) -> void:
 	velocity.y = hurt_knockback.y
 	_push(-facing * hurt_knockback.x, hurt_stun_time)
 	Events.camera_shake_requested.emit(0.5, 0.2)
+	if _state_machine.get_state_name() == &"Dash":
+		_state_machine.transition_to(free_state())  # A hit cancels the dash.
 
 
 func _on_health_changed(current: int, maximum: int) -> void:
@@ -462,8 +568,34 @@ func _slash_thickness(kind: StringName) -> float:
 
 
 func _slash_arc_start(kind: StringName) -> float:
-	return down_slash_arc_start_deg if kind == KIND_DOWN else side_slash_arc_start_deg
+	if kind == KIND_DOWN:
+		return down_slash_arc_start_deg
+	return side_slash_arc_start_deg + _slash_turn(kind)
 
 
 func _slash_arc_end(kind: StringName) -> float:
-	return down_slash_arc_end_deg if kind == KIND_DOWN else side_slash_arc_end_deg
+	if kind == KIND_DOWN:
+		return down_slash_arc_end_deg
+	return side_slash_arc_end_deg + _slash_turn(kind)
+
+
+## The up slash is the side crescent turned so its arc middle points at up_slash_angle_deg.
+func _slash_turn(kind: StringName) -> float:
+	if kind != KIND_UP:
+		return 0.0
+	return up_slash_angle_deg - (side_slash_arc_start_deg + side_slash_arc_end_deg) * 0.5
+
+
+## A fading copy of Visual left at Ori's current spot (dash trail).
+func _spawn_afterimage() -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var ghost := _visual.duplicate(0) as Node2D  # No scripts, signals or groups.
+	parent.add_child(ghost)
+	parent.move_child(ghost, get_index())  # Drawn behind Ori.
+	ghost.global_transform = _visual.global_transform
+	ghost.modulate = dash_afterimage_color
+	var tween := ghost.create_tween()
+	tween.tween_property(ghost, ^"modulate:a", 0.0, dash_afterimage_fade)
+	tween.tween_callback(ghost.queue_free)

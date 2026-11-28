@@ -4,8 +4,9 @@ extends Node2D
 ## (side or down) and the slash frees itself when its animation and wisps are done.
 ##
 ## Purely visual: hitboxes live on the Player, so this scene can be restyled freely.
-## By default the crescent is drawn by wind_slash.gdshader. Set `sheet` (and
-## optionally `down_sheet`) to play a painted sprite sheet instead.
+## The crescent is the painted AnimatedSprite2D "Painted" (animations "side" and "down"
+## in wind_slash_frames.tres). If its SpriteFrames lacks the animation, the
+## procedural wind_slash.gdshader crescent is drawn instead.
 
 signal finished
 
@@ -16,6 +17,8 @@ const PATH_PROGRESS := ^"Crescent:material:shader_parameter/progress"
 const PATH_FADE := ^"Crescent:material:shader_parameter/fade"
 const PATH_GLOW := ^"Glow:modulate"
 const PATH_PAINTED := ^"Painted:modulate"
+const PAINTED_SIDE: StringName = &"side"
+const PAINTED_DOWN: StringName = &"down"
 
 @export_group("Look")
 @export var color: Color = Color("e3f4ff")
@@ -30,25 +33,24 @@ const PATH_PAINTED := ^"Painted:modulate"
 @export var wisp_count: int = 12
 
 @export_group("Painted art")
-## Painted sprite sheet for the side slash: frames left to right, top to bottom,
-## crescent drawn pointing right (forward) and centred in each frame.
-## When set, it replaces the shader crescent.
-@export var sheet: Texture2D
-## Optional sheet for the down slash (U shape, opening upwards). When empty the
-## side `sheet` is rotated 90 degrees.
-@export var down_sheet: Texture2D
-@export var sheet_hframes: int = 6
-@export var sheet_vframes: int = 1
-## Outer radius of the crescent as painted in one frame, in sheet pixels.
-## Used to scale the frames to the gameplay size.
-@export var sheet_frame_radius_px: float = 128.0
+## Where the painted crescent's circle sits in one frame, measured on the art
+## (pixels from the frame's top-left corner). The frame is placed so this point
+## lands on the gameplay arc centre and `*_frame_radius_px` matches its radius.
+@export var side_frame_center_px: Vector2 = Vector2(259, 256)
+@export var side_frame_radius_px: float = 195.0
+## Start and end angle of the painted side arc (0 = right, 90 = down).
+## The frames are rotated so the middle of this arc lines up with the hitbox arc.
+@export var side_art_arc_deg: Vector2 = Vector2(-110, 68)
+@export var down_frame_center_px: Vector2 = Vector2(248, 134)
+@export var down_frame_radius_px: float = 215.0
+@export var down_art_arc_deg: Vector2 = Vector2(200, -20)
+## Part of the fade time the last painted frame stays fully opaque before fading out.
+@export_range(0.0, 1.0) var painted_hold: float = 0.5
 
-var _sweep_time: float = 0.15
-var _frame_count: int = 1
 var _done: bool = false
 
 @onready var _crescent: Sprite2D = $Crescent
-@onready var _painted: Sprite2D = $Painted
+@onready var _painted: AnimatedSprite2D = $Painted
 @onready var _wisps: CPUParticles2D = $Wisps
 @onready var _animation_player: AnimationPlayer = $AnimationPlayer
 
@@ -59,30 +61,26 @@ func _ready() -> void:
 	_animation_player.remove_animation_library(&"")
 	_animation_player.add_animation_library(&"", library)
 	_painted.visible = false
-
-
-func _process(_delta: float) -> void:
-	if _painted.visible and _animation_player.is_playing():
-		var t := _animation_player.current_animation_position / maxf(_sweep_time, 0.001)
-		_painted.frame = clampi(int(t * _frame_count), 0, _frame_count - 1)
+	_crescent.visible = false
 
 
 ## Plays the slash. All lengths are in pixels, relative to this node (the ears),
 ## for a character facing right; set scale.x = -1 before calling to mirror it.
 func play(center: Vector2, outer_radius: float, thickness: float, arc_start_deg: float,
 		arc_end_deg: float, sweep_time: float, fade_time: float, is_down: bool) -> void:
-	_sweep_time = maxf(sweep_time, 0.01)
+	sweep_time = maxf(sweep_time, 0.01)
+	fade_time = maxf(fade_time, 0.01)
 	_crescent.position = center
-	_painted.position = center
 
-	var painted_texture: Texture2D = down_sheet if is_down and down_sheet != null else sheet
-	if painted_texture != null:
-		_setup_painted(painted_texture, outer_radius, is_down and down_sheet == null)
+	var painted_animation := PAINTED_DOWN if is_down else PAINTED_SIDE
+	if _painted.sprite_frames != null and _painted.sprite_frames.has_animation(painted_animation):
+		_setup_painted(painted_animation, center, outer_radius, arc_start_deg, arc_end_deg,
+				sweep_time + fade_time * painted_hold, is_down)
 	else:
 		_setup_shader(outer_radius, thickness, arc_start_deg, arc_end_deg)
 
 	_emit_wisps(center, outer_radius, thickness, arc_start_deg, arc_end_deg)
-	_retime(_sweep_time, maxf(fade_time, 0.01))
+	_retime(sweep_time, fade_time)
 	_animation_player.play(ANIMATION)
 	_animation_player.animation_finished.connect(_on_animation_finished, CONNECT_ONE_SHOT)
 
@@ -131,16 +129,28 @@ func _setup_shader(outer_radius: float, thickness: float, arc_start_deg: float,
 	crescent_material.set_shader_parameter(&"streak_strength", streak_strength)
 
 
-func _setup_painted(texture: Texture2D, outer_radius: float, rotate_for_down: bool) -> void:
+## Fits the painted frames onto the gameplay arc and plays them over `duration`.
+func _setup_painted(animation: StringName, center: Vector2, outer_radius: float,
+		arc_start_deg: float, arc_end_deg: float, duration: float, is_down: bool) -> void:
 	_crescent.visible = false
 	_painted.visible = true
-	_painted.texture = texture
-	_painted.hframes = maxi(sheet_hframes, 1)
-	_painted.vframes = maxi(sheet_vframes, 1)
-	_frame_count = _painted.hframes * _painted.vframes
-	_painted.frame = 0
-	_painted.rotation = PI * 0.5 if rotate_for_down else 0.0
-	_painted.scale = Vector2.ONE * outer_radius / maxf(sheet_frame_radius_px, 1.0)
+	var frame_center := down_frame_center_px if is_down else side_frame_center_px
+	var frame_radius := down_frame_radius_px if is_down else side_frame_radius_px
+	var art_arc := down_art_arc_deg if is_down else side_art_arc_deg
+	var frame_size := _painted.sprite_frames.get_frame_texture(animation, 0).get_size()
+
+	var art_scale := outer_radius / maxf(frame_radius, 1.0)
+	var art_rotation := deg_to_rad((arc_start_deg + arc_end_deg - art_arc.x - art_arc.y) * 0.5)
+	_painted.centered = true
+	_painted.scale = Vector2.ONE * art_scale
+	_painted.rotation = art_rotation
+	_painted.position = center - ((frame_center - frame_size * 0.5) * art_scale).rotated(art_rotation)
+
+	# Stretch the animation so all its frames fit in `duration`.
+	var frame_count := _painted.sprite_frames.get_frame_count(animation)
+	var fps := _painted.sprite_frames.get_animation_speed(animation)
+	_painted.speed_scale = frame_count / (duration * maxf(fps, 0.01))
+	_painted.play(animation)
 
 
 func _emit_wisps(center: Vector2, outer_radius: float, thickness: float,
@@ -174,7 +184,8 @@ func _retime(sweep_time: float, fade_time: float) -> void:
 	_set_keys(animation, PATH_PROGRESS, [0.0, sweep_time], [0.0, 1.0])
 	_set_keys(animation, PATH_FADE, [0.0, sweep_time, total], [1.0, 1.0, 0.0])
 	_set_keys(animation, PATH_GLOW, [0.0, sweep_time * 0.3, total], [clear, glow_on, clear])
-	_set_keys(animation, PATH_PAINTED, [0.0, sweep_time, total], [Color.WHITE, Color.WHITE, clear])
+	var hold := sweep_time + fade_time * painted_hold
+	_set_keys(animation, PATH_PAINTED, [0.0, hold, total], [Color.WHITE, Color.WHITE, clear])
 
 
 func _set_keys(animation: Animation, path: NodePath, times: Array[float], values: Array) -> void:

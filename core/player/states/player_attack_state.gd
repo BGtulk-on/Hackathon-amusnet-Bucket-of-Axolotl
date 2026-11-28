@@ -2,7 +2,7 @@ class_name PlayerAttackState
 extends PlayerState
 ## Shared swing logic: start-up, active and recovery come from the Player's Combat
 ## exports; the Player's AttackAnimator turns the hitbox on during the active part.
-## Facing is locked for the whole swing.
+## Facing is set toward the aim when the swing starts and stays locked until it ends.
 
 var _elapsed: float = 0.0
 
@@ -31,7 +31,5 @@ func physics_update(delta: float) -> void:
 		player.try_jump()  # Jumping out of a ground swing keeps the swing going.
 	player.move_and_slide()
 	if _elapsed >= player.attack_duration():
-		if player.wants_attack():
-			transition_to(player.pick_attack_state())
-		else:
+		if not try_attack():
 			transition_to(player.free_state())

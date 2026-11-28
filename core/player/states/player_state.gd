@@ -10,12 +10,24 @@ func setup(new_machine: StateMachine, new_character: Node) -> void:
 	player = new_character as Player
 
 
-## Starts a swing if one is buffered and off cooldown. Returns true if it did.
+## Starts a swing if one is buffered, off cooldown and possible for the current aim.
+## Returns true if it did.
 func try_attack() -> bool:
-	if player.wants_attack():
-		transition_to(player.pick_attack_state())
-		return true
-	return false
+	if not player.wants_attack():
+		return false
+	var attack_state := player.pick_attack_state()
+	if attack_state.is_empty():
+		return false
+	transition_to(attack_state)
+	return true
+
+
+## Starts a buffered dash if allowed. Returns true if it did.
+func try_dash() -> bool:
+	if not player.wants_dash():
+		return false
+	transition_to(&"Dash")
+	return true
 
 
 ## Ground and air movement shared by every non-attack state.

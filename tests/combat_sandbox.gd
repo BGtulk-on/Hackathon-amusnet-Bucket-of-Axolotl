@@ -16,7 +16,10 @@ func _ready() -> void:
 	Events.player_died.connect(_on_player_died)
 	# Log lines for automated checks (MCP logs_read).
 	_player.attacked.connect(func(kind: StringName) -> void:
-		print("[Sandbox] swing %s at x=%.0f facing=%d" % [kind, _player.global_position.x, int(_player.facing)]))
+		print("[Sandbox] swing %s at x=%.0f facing=%d on_floor=%s" % [
+			kind, _player.global_position.x, int(_player.facing), _player.is_on_floor()]))
+	_player.dashed.connect(func() -> void:
+		print("[Sandbox] dash from x=%.0f facing=%d" % [_player.global_position.x, int(_player.facing)]))
 	_player.attack_connected.connect(func(kind: StringName) -> void:
 		print("[Sandbox] %s slash connected" % kind))
 	_player.health_changed.connect(func(current: int, maximum: int) -> void:

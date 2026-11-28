@@ -1,7 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c7m4rrhx7t1f3"]
 
-[ext_resource type="Script" path="res://core/player/effects/wind_slash.gd" id="1_script"]
-[ext_resource type="Shader" path="res://core/player/effects/wind_slash.gdshader" id="2_shader"]
+[ext_resource type="Script" uid="uid://dgiwndihcjdm5" path="res://core/player/effects/wind_slash.gd" id="1_script"]
+[ext_resource type="Shader" uid="uid://byb8vnu3va1jr" path="res://core/player/effects/wind_slash.gdshader" id="2_shader"]
+[ext_resource type="SpriteFrames" path="res://core/player/effects/wind_slash_frames.tres" id="3_as3ou"]
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add"]
 blend_mode = 1
@@ -18,14 +19,6 @@ fill = 1
 fill_from = Vector2(0.5, 0.5)
 fill_to = Vector2(0.5, 0)
 
-[sub_resource type="Gradient" id="Gradient_white"]
-colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1)
-
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_quad"]
-gradient = SubResource("Gradient_white")
-width = 64
-height = 64
-
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_crescent"]
 resource_local_to_scene = true
 shader = ExtResource("2_shader")
@@ -41,6 +34,12 @@ shader_parameter/trail_length = 0.85
 shader_parameter/fade = 1.0
 shader_parameter/streak_count = 6.0
 shader_parameter/streak_strength = 0.35
+
+[sub_resource type="Gradient" id="Gradient_white"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_quad"]
+gradient = SubResource("Gradient_white")
 
 [sub_resource type="Gradient" id="Gradient_dot"]
 colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
@@ -114,35 +113,35 @@ _data = {
 &"slash": SubResource("Animation_slash")
 }
 
-[node name="WindSlash" type="Node2D"]
+[node name="WindSlash" type="Node2D" unique_id=731833945]
 script = ExtResource("1_script")
 
-[node name="Glow" type="Sprite2D" parent="."]
+[node name="Glow" type="Sprite2D" parent="." unique_id=1007487328]
 modulate = Color(1, 1, 1, 0)
 material = SubResource("CanvasItemMaterial_add")
 scale = Vector2(0.45, 0.45)
 texture = SubResource("GradientTexture2D_glow")
 
-[node name="Crescent" type="Sprite2D" parent="."]
+[node name="Crescent" type="Sprite2D" parent="." unique_id=1898380302]
 material = SubResource("ShaderMaterial_crescent")
 position = Vector2(12, 34)
 scale = Vector2(2.59, 2.59)
 texture = SubResource("GradientTexture2D_quad")
 
-[node name="Painted" type="Sprite2D" parent="."]
+[node name="Painted" type="AnimatedSprite2D" parent="." unique_id=162969215]
 visible = false
-material = SubResource("CanvasItemMaterial_add")
-position = Vector2(12, 34)
+texture_filter = 4
+sprite_frames = ExtResource("3_as3ou")
+animation = &"side"
 
-[node name="Wisps" type="CPUParticles2D" parent="."]
+[node name="Wisps" type="CPUParticles2D" parent="." unique_id=1023177822]
 material = SubResource("CanvasItemMaterial_add")
 emitting = false
 amount = 12
+texture = SubResource("GradientTexture2D_dot")
 lifetime = 0.35
 one_shot = true
 explosiveness = 0.85
-local_coords = false
-texture = SubResource("GradientTexture2D_dot")
 spread = 12.0
 gravity = Vector2(0, 0)
 initial_velocity_min = 60.0
@@ -153,7 +152,5 @@ scale_amount_min = 0.15
 scale_amount_max = 0.35
 color_ramp = SubResource("Gradient_wisp_ramp")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
-libraries = {
-&"": SubResource("AnimationLibrary_slash")
-}
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=452097329]
+libraries/ = SubResource("AnimationLibrary_slash")
