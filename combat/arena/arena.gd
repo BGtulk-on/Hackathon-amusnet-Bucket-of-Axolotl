@@ -25,7 +25,6 @@ const ROCKS: Texture2D = preload("res://assets/environments/modular/details/rock
 const WALL_LEFT: Texture2D = preload("res://assets/environments/modular/terrain_expansion/tiles/wall_right.png")
 const WALL_RIGHT: Texture2D = preload("res://assets/environments/modular/terrain_expansion/tiles/wall_left.png")
 const VINES: Texture2D = preload("res://assets/environments/modular/details/foliage/hanging_vine_03.png")
-const MUSHROOM: Texture2D = preload("res://assets/environments/modular/details/mushrooms/glowing_mushroom_43.png")
 
 const PRACTICE_PLAYER: Script = preload("res://combat/arena/practice_player.gd")
 const PRACTICE_ENEMY: PackedScene = preload("res://combat/enemy/ash_crawler.tscn")
@@ -654,7 +653,6 @@ func _add_cave_dressing() -> void:
 	var detail: CaveDressing = CaveDressing.new()
 	detail.scale = Vector2.ONE * _layout_scale
 	detail.stone_tint = Color("#94a4b4", 0.75)
-	detail.mushroom_tint = Color("#e4bd7c")
 	detail.pillars = [
 		Rect2(67, 389, 76, 228), Rect2(143, 337, 114, 281), Rect2(318, 426, 59, 192),
 		Rect2(914, 433, 67, 185), Rect2(1047, 337, 107, 281), Rect2(1163, 419, 79, 199),
@@ -672,12 +670,6 @@ func _add_cave_dressing() -> void:
 	detail.moss = [
 		Rect2(43, 602, 86, 18), Rect2(122, 607, 64, 14),
 		Rect2(1100, 606, 64, 15), Rect2(1164, 601, 78, 20),
-	]
-	detail.mushrooms = [
-		Vector3(59, 620, 18), Vector3(111, 620, 24), Vector3(148, 620, 13),
-		Vector3(163, 561, 19), Vector3(201, 346, 17), Vector3(355, 601, 16),
-		Vector3(929, 594, 17), Vector3(1105, 346, 17), Vector3(1164, 561, 20),
-		Vector3(1139, 620, 16), Vector3(1196, 620, 25), Vector3(1230, 620, 12),
 	]
 	add_child(detail)
 
@@ -837,11 +829,6 @@ func _draw_island(island: Rect2, index: int) -> void:
 		var edge_x: float = island.end.x - 29.0
 		draw_texture_rect(MOSS, Rect2(edge_x, island.position.y + 3, 24, 13), false,
 			Color("#a0a29b", 0.65))
-	if index in [0, 4, 5, 6]:
-		var x: float = island.position.x + island.size.x * 0.24
-		draw_circle(Vector2(x + 8, island.position.y - 14), 15.0,
-			Color("#e8c382", 0.13), true, -1.0, true)
-		draw_texture_rect(MUSHROOM, Rect2(x, island.position.y - 18, 17, 18), false)
 
 
 func _draw_debris() -> void:
