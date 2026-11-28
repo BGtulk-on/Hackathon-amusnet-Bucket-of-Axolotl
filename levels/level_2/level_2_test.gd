@@ -24,66 +24,7 @@ func _run() -> void:
 	var room: Node2D = LEVEL.instantiate() as Node2D
 	add_child(room)
 	var ori: Player = get_tree().get_first_node_in_group(&"player") as Player
-	var mushrooms: Array[StairSporeMushroom] = room.get("_mushrooms")
-	var back_positions: Array[Vector2] = [
-		Vector2(377, 260), Vector2(605, 310), Vector2(1175, 310),
-		Vector2(1175, 560), Vector2(684, 610), Vector2(373, 660),
-	]
-	_check(mushrooms.size() == back_positions.size(), "the six red crosses each have a mushroom")
-	for index: int in range(mini(mushrooms.size(), back_positions.size())):
-		_check(mushrooms[index].position.is_equal_approx(back_positions[index]),
-			"mushroom %d is on the back of its tread" % (index + 1))
-		if index != 0:
-			mushrooms[index].stop()
-	var mushroom: StairSporeMushroom = mushrooms[0]
 	var health: Health = ori.get_node("Health")
-	await _frames(5)
-	_check(mushroom.get("_shot") == null, "a mushroom stays dormant with Ori on a different stair")
-
-	ori.respawn_at(Vector2(500, 260))
-	await _frames(2)
-	var shot: StairSporeShot = mushroom.get("_shot")
-	_check(is_instance_valid(shot) and is_equal_approx(shot.aim_point.x, 500.0),
-		"the mushroom locks its aim before releasing a shot")
-	await _frames(20)
-	_check(shot.is_aiming() and health.current == health.max_health, "the warning deals no damage")
-	await _frames(30)
-	_check(health.current == health.max_health - 1, "a direct pellet hit costs one vitality")
-	await _frames(20)
-	_check(health.current == health.max_health - 1, "the spent pellet deals no follow-up damage")
-
-	ori.respawn_at(Vector2(500, 260))
-	mushroom.set("_cooldown", 0.0)
-	await _frames(3)
-	shot = mushroom.get("_shot")
-	ori.position.x = 535.0
-	await _frames(24)
-	_check(is_instance_valid(shot) and is_equal_approx(shot.aim_point.x, 500.0),
-		"the pellet keeps its original aim when Ori moves")
-	await _frames(32)
-	_check(health.current == health.max_health, "a narrow miss causes no splash damage")
-
-	mushroom.stop()
-	ori.respawn_at(Vector2(1009, 445))
-	var blocked: StairSporeShot = StairSporeShot.new()
-	blocked.position = Vector2(804, 419)
-	blocked.aim_point = Vector2(1009, 425)
-	room.add_child(blocked)
-	await _frames(33)
-	_check(is_instance_valid(blocked) and blocked.position.x < 840.0 and blocked.velocity.is_zero_approx(),
-		"stone stops the projectile before it can reach Ori")
-	await _frames(20)
-	_check(health.current == health.max_health, "Ori can use the pillar as cover")
-
-	var perch: StairSporeMushroom = mushrooms[2]
-	perch.set_physics_process(true)
-	ori.respawn_at(Vector2(1100, 350))
-	await _frames(3)
-	shot = perch.get("_shot")
-	_check(is_instance_valid(shot) and shot.aim_point.distance_to(Vector2(1100, 332)) < 2.0,
-		"the shelf mushroom aims a pellet into the aerial gap")
-
-	perch.stop()
 	ori.respawn_at(Vector2(230, 660))
 	await _frames(5)
 	Input.action_press(&"jump")
@@ -107,9 +48,6 @@ func _run() -> void:
 	add_child(room)
 	ori = get_tree().get_first_node_in_group(&"player") as Player
 	health = ori.get_node("Health")
-	mushrooms = room.get("_mushrooms")
-	for hazard: StairSporeMushroom in mushrooms:
-		hazard.stop()
 	await _frames(20)
 	_check(ori.position.y > 654.0 and ori.position.x < 200.0,
 		"Ori starts at the lower-left floor")

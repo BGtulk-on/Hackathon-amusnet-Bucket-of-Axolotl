@@ -3,7 +3,7 @@ extends Node2D
 signal cleared
 
 const ORI: PackedScene = preload("res://core/player/player.tscn")
-const SPORE_GROTTO: Texture2D = preload("res://assets/environments/backdrops/spore_grotto.webp")
+const STAIR_GROTTO: Texture2D = preload("res://assets/environments/backdrops/stair_grotto.webp")
 const ATLAS: Texture2D = preload("res://assets/environments/modular/terrain_expansion/terrain_atlas_47_256.png")
 const SELECTOR: Script = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
 const PLATFORM_ART: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_short.png")
@@ -23,11 +23,6 @@ const PLATFORMS: Array[Rect2] = [
 	Rect2(975, 210, 88, 13), Rect2(975, 325, 88, 13), Rect2(987, 445, 88, 13),
 ]
 const SPIKES: Rect2 = Rect2(700, 267, 130, 43)
-# X and Y mark each cap's base. Z is the attack direction along that tread.
-const MUSHROOMS: Array[Vector3] = [
-	Vector3(377, 260, 1), Vector3(605, 310, 1), Vector3(1175, 310, -1),
-	Vector3(1175, 560, -1), Vector3(684, 610, -1), Vector3(373, 660, -1),
-]
 const LOWER_ROUTE_HINT: String = "Level 2 · Climb the lower stairs"
 const WALL_JUMP_HINT: String = "Hold toward the pillar until you slide, then jump again"
 const EXIT_HINT: String = "Clear the spikes and follow the upper stairs to the gate"
@@ -37,7 +32,6 @@ const EXIT_HINT: String = "Clear the spikes and follow the upper stairs to the g
 var _player: Player
 var _vitality: Label
 var _hint: Label
-var _mushrooms: Array[StairSporeMushroom] = []
 var _finished: bool = false
 var _active_flow: Node
 
@@ -54,7 +48,6 @@ func _ready() -> void:
 		_add_surface(platform, true)
 	_build_hud()
 	_player = ORI.instantiate() as Player
-	_plant_mushrooms()
 	_player.position = spawn_position
 	_player.health_changed.connect(_on_health_changed)
 	_player.died.connect(_on_player_died)
@@ -91,27 +84,13 @@ func _process(_delta: float) -> void:
 		_hint.text = LOWER_ROUTE_HINT
 
 
-func _plant_mushrooms() -> void:
-	for index: int in MUSHROOMS.size():
-		var placement: Vector3 = MUSHROOMS[index]
-		var mushroom: StairSporeMushroom = StairSporeMushroom.new()
-		mushroom.player = _player
-		mushroom.position = Vector2(placement.x, placement.y)
-		mushroom.facing = placement.z
-		mushroom.perch = index == 2
-		mushroom.reach = 150.0 if mushroom.perch else 195.0
-		CaveRoomEffects.keep_lit(mushroom)
-		add_child(mushroom)
-		_mushrooms.append(mushroom)
-
-
 func _add_background() -> void:
 	var backdrop: ColorRect = ColorRect.new()
 	backdrop.name = &"Background"
 	backdrop.size = get_viewport_rect().size
 	backdrop.z_index = -10
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	CaveDressing.set_backdrop(backdrop, SPORE_GROTTO, Vector3(0.72, 0.76, 0.82))
+	CaveDressing.set_backdrop(backdrop, STAIR_GROTTO, Vector3(0.72, 0.76, 0.82))
 	add_child(backdrop)
 
 
@@ -138,14 +117,6 @@ func _add_cave_dressing() -> void:
 		Rect2(197, 641, 102, 21), Rect2(433, 594, 102, 18), Rect2(567, 596, 77, 17),
 		Rect2(745, 547, 111, 15), Rect2(1059, 545, 76, 16),
 		Rect2(220, 193, 79, 19), Rect2(433, 246, 77, 16), Rect2(644, 294, 52, 18),
-	]
-	detail.mushrooms = [
-		Vector3(107, 660, 17), Vector3(247, 660, 22), Vector3(306, 660, 13),
-		Vector3(445, 610, 19), Vector3(552, 610, 16), Vector3(610, 610, 12),
-		Vector3(731, 560, 17), Vector3(805, 560, 23), Vector3(922, 560, 16),
-		Vector3(1098, 560, 21), Vector3(1134, 560, 13),
-		Vector3(253, 210, 16), Vector3(304, 210, 12), Vector3(448, 260, 14),
-		Vector3(526, 260, 16), Vector3(656, 310, 13), Vector3(831, 310, 14),
 	]
 	add_child(detail)
 
@@ -225,8 +196,6 @@ func _finish(message: String) -> void:
 	_finished = true
 	_hint.text = message
 	_player.set_controls_enabled(false)
-	for mushroom: StairSporeMushroom in _mushrooms:
-		mushroom.stop()
 
 
 func _unhandled_input(event: InputEvent) -> void:
