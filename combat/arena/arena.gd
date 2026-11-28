@@ -466,15 +466,12 @@ func _setup_hud() -> void:
 	add_child(overlay)
 	_player_hp = _add_meter(overlay, Vector2(44, 51), 160.0, Color("#7eb5a6"))
 	_boss_hp = _add_meter(overlay, Vector2(420, 51), 440.0, Color("#bc5975"))
-	_add_label(overlay, Vector2(44, 24), Vector2(160, 26), "VITALITY", 14)
 	var title: String = "CATACLYSM" if difficulty == Difficulty.CATACLYSM else "ECLIPSE"
 	_add_label(overlay, Vector2(420, 17), Vector2(440, 30), title, 23)
 	_status = _add_label(overlay, Vector2(400, 66), Vector2(480, 28), "", 16)
 	if difficulty == Difficulty.CATACLYSM:
 		_collapse_status = _add_label(overlay, Vector2(400, 94), Vector2(480, 28), "", 16)
 		_collapse_status.add_theme_color_override(&"font_color", Color("#ffb19b"))
-	if opening_trial:
-		_add_label(overlay, Vector2(335, 94), Vector2(610, 26), "One attempt · Direct strikes deal half damage", 15)
 	if challenge_mode and not opening_trial:
 		var button: Button = Button.new()
 		var cataclysm: bool = difficulty == Difficulty.CATACLYSM
@@ -492,13 +489,7 @@ func _setup_hud() -> void:
 		_interaction_hint.add_theme_color_override(&"font_color", Color("#ffe2a8"))
 	_echo_status = _add_label(overlay, Vector2(44, 70), Vector2(290, 46),
 		"Dash through a hit to charge Echo", 13)
-	var controls: String = "A / D  Move     Space  Jump     Left click  Strike     Shift  Dash"
-	if player_scene != null:
-		controls = "A / D  Move     %s  Jump     %s  Strike     %s  Down Slash     %s  Dash" % [
-			CaveRoomEffects.bindings(&"jump"), CaveRoomEffects.bindings(&"attack"),
-			CaveRoomEffects.bindings(&"attack_down"), CaveRoomEffects.bindings(&"dash"),
-		]
-	_practice_hud = _add_label(overlay, Vector2(220, 658), Vector2(840, 36), controls, 18)
+	_practice_hud = _add_label(overlay, Vector2(220, 658), Vector2(840, 36), "", 18)
 
 
 func _add_meter(parent: Node, point: Vector2, width: float, color: Color) -> ProgressBar:

@@ -6,6 +6,10 @@ signal goal_reached
 
 const TerrainSelector = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
 const CAVE_GALLERY: Texture2D = preload("res://assets/environments/backdrops/cave_gallery.webp")
+const BUTTERFLY_FRAMES: SpriteFrames = preload("res://presentation/menu/butterfly_frames.tres")
+const WHITE_FLASHBACK_SHADER: Shader = preload("res://presentation/menu/white_flashback.gdshader")
+const GUBA_GLOW_TEX: Texture2D = preload("res://assets/environments/gubi_glow/guba_glow.png")
+const LEVEL_2_SCENE_PATH: String = "res://levels/level_2/level_2.tscn"
 const ATLAS_SOURCE_ID: int = 0
 const ROOM_BOUNDS: Rect2i = Rect2i(0, 0, 1344, 816)
 
@@ -32,6 +36,7 @@ const MAP_LAYOUT: Array[String] = [
 
 @export var player_scene: PackedScene
 @export var camera_follow_smoothing: float = 8.0
+@export var butterfly_flight_seconds: float = 12.0
 @export var rebuild_from_layout: bool = false:
 	set(value):
 		rebuild_from_layout = false
@@ -40,6 +45,7 @@ const MAP_LAYOUT: Array[String] = [
 
 @onready var _tile_map: TileMapLayer = %TerrainLayer
 @onready var _spawn_point: Marker2D = %SpawnPoint
+@onready var _goal_point: Marker2D = %GoalPoint
 @onready var _goal_zone: Area2D = %GoalZone
 @onready var _camera: Camera2D = %PreviewCamera
 @onready var _darkness: CanvasModulate = %DarknessModulate
@@ -48,10 +54,18 @@ const MAP_LAYOUT: Array[String] = [
 
 var _player: Node2D = null
 var _goal_triggered: bool = false
+var _butterfly_curve: Curve2D = null
+var _butterfly_node: Node2D = null
+var _butterfly_sprite: AnimatedSprite2D = null
+var _butterfly_waiting: bool = false
+var _butterfly_hover_time: float = 0.0
+var _butterfly_wait_pos: Vector2 = Vector2(79.0, 87.0)
+var _guide_mushrooms: Array[Dictionary] = []
+var _mushroom_pulse_time: float = 0.0
 
 
 func _ready() -> void:
-	CaveDressing.set_backdrop(_background, CAVE_GALLERY, Vector3(0.80, 0.82, 0.88))
+	_setup_shaded_backdrop()
 	_add_cave_dressing()
 
 	if _tile_map != null and _tile_map.get_used_cells().is_empty():
@@ -63,15 +77,36 @@ func _ready() -> void:
 		return
 
 	if _darkness != null:
-		_darkness.color = Color("#4d5063")
+		_darkness.color = Color(0, 0, 0, 1)
 		_darkness.visible = true
 
 	_configure_camera()
 	_spawn_or_place_player()
 	_setup_prompt_hover()
+	_setup_guide_mushrooms()
+	_start_butterfly_guide()
 
 	if _goal_zone != null:
 		_goal_zone.body_entered.connect(_on_goal_zone_body_entered)
+
+
+func _setup_shaded_backdrop() -> void:
+	if _background == null:
+		return
+	_background.material = null
+	_background.color = Color(0, 0, 0, 1)
+	var tex_rect: TextureRect = _background.get_node_or_null(^"BackdropTexture") as TextureRect
+	if tex_rect == null:
+		tex_rect = TextureRect.new()
+		tex_rect.name = &"BackdropTexture"
+		tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex_rect.stretch_mode = TextureRect.STRETCH_SCALE
+		tex_rect.material = null
+		tex_rect.modulate = Color(0.80, 0.82, 0.88, 1.0)
+		tex_rect.texture = CAVE_GALLERY
+		_background.add_child(tex_rect)
+		tex_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _add_cave_dressing() -> void:
@@ -99,14 +134,8 @@ func _add_cave_dressing() -> void:
 		Rect2(720, 755, 102, 18), Rect2(1057, 751, 106, 18),
 		Rect2(446, 420, 87, 16), Rect2(931, 419, 86, 15), Rect2(782, 323, 63, 17),
 	]
-	detail.mushrooms = [
-		Vector3(83, 768, 17), Vector3(188, 768, 21), Vector3(319, 768, 24),
-		Vector3(512, 768, 22), Vector3(688, 768, 16), Vector3(805, 768, 20),
-		Vector3(953, 768, 26), Vector3(1176, 768, 21), Vector3(1271, 768, 16),
-		Vector3(318, 432, 15), Vector3(501, 432, 19), Vector3(761, 432, 13),
-		Vector3(969, 432, 17), Vector3(365, 240, 12), Vector3(832, 336, 13),
-	]
 	add_child(detail)
+	detail.material = null
 
 
 func _setup_prompt_hover() -> void:
@@ -139,23 +168,19 @@ func _physics_process(delta: float) -> void:
 	if Engine.is_editor_hint() or _player == null or _camera == null:
 		return
 
-	_update_world_prompts_proximity()
+	_mushroom_pulse_time += delta
+	for entry: Dictionary in _guide_mushrooms:
+		if bool(entry["pulsing"]):
+			var light: PointLight2D = entry["light"] as PointLight2D
+			if light != null:
+				light.energy = 1.12 + sin(_mushroom_pulse_time * 1.9 + float(entry["phase"])) * 0.08
+
+	if _butterfly_waiting and _butterfly_node != null:
+		_butterfly_hover_time += delta
+		_butterfly_node.global_position = _butterfly_wait_pos + Vector2(0.0, sin(_butterfly_hover_time * 2.6) * 5.0)
 
 	var target: Vector2 = _player.global_position
 	_camera.global_position = _camera.global_position.lerp(target, minf(camera_follow_smoothing * delta, 1.0))
-
-
-func _update_world_prompts_proximity() -> void:
-	if _world_prompts == null or _player == null:
-		return
-	for group_node: Node in _world_prompts.get_children():
-		if not (group_node is Control):
-			continue
-		var group: Control = group_node as Control
-		var center: Vector2 = group.global_position + group.size * 0.5
-		var dist: float = _player.global_position.distance_to(center)
-		var t: float = clampf(inverse_lerp(280.0, 120.0, dist), 0.0, 1.0)
-		group.modulate.a = t * 0.72
 
 
 func _configure_camera() -> void:
@@ -198,14 +223,253 @@ func _on_goal_zone_body_entered(body: Node2D) -> void:
 
 	_goal_triggered = true
 	goal_reached.emit()
+	if _player != null and _player.has_method("set_controls_enabled"):
+		_player.call("set_controls_enabled", false)
+	_play_flashback_and_advance()
+
+
+func _setup_guide_mushrooms() -> void:
+	_guide_mushrooms.clear()
+	var placements: Array[Dictionary] = [
+		{"pos": Vector2(300.0, 768.0), "t": 0.08, "rot": 0.0, "scale_mul": 0.92, "flip": false, "phase": 0.0},
+		{"pos": Vector2(720.0, 768.0), "t": 0.22, "rot": 0.0, "scale_mul": 1.05, "flip": true, "phase": 0.9},
+		{"pos": Vector2(1180.0, 768.0), "t": 0.38, "rot": 0.0, "scale_mul": 0.88, "flip": false, "phase": 1.7},
+		{"pos": Vector2(1103.0, 520.0), "t": 0.50, "rot": 0.45, "scale_mul": 0.84, "flip": false, "phase": 2.4},
+		{"pos": Vector2(1080.0, 288.0), "t": 0.62, "rot": 0.0, "scale_mul": 0.96, "flip": true, "phase": 3.1},
+		{"pos": Vector2(890.0, 288.0), "t": 0.72, "rot": 0.0, "scale_mul": 1.12, "flip": false, "phase": 3.9},
+		{"pos": Vector2(630.0, 288.0), "t": 0.82, "rot": 0.0, "scale_mul": 0.90, "flip": true, "phase": 4.6},
+		{"pos": Vector2(370.0, 240.0), "t": 0.91, "rot": 0.0, "scale_mul": 0.82, "flip": false, "phase": 5.3},
+	]
+	var glow_grad: Gradient = Gradient.new()
+	glow_grad.offsets = PackedFloat32Array([0.0, 0.40, 0.75, 1.0])
+	glow_grad.colors = PackedColorArray([
+		Color(1.0, 0.86, 1.0, 1.0),
+		Color(0.82, 0.54, 1.0, 0.62),
+		Color(0.52, 0.26, 0.88, 0.20),
+		Color(0.0, 0.0, 0.0, 0.0),
+	])
+	var glow_tex: GradientTexture2D = GradientTexture2D.new()
+	glow_tex.gradient = glow_grad
+	glow_tex.width = 192
+	glow_tex.height = 192
+	glow_tex.fill = GradientTexture2D.FILL_RADIAL
+	glow_tex.fill_from = Vector2(0.5, 0.5)
+	glow_tex.fill_to = Vector2(1.0, 0.5)
+
+	var base_scale: float = 34.0 / maxf(float(GUBA_GLOW_TEX.get_height()), 1.0)
+	var tex_offset: Vector2 = Vector2(0.0, -GUBA_GLOW_TEX.get_height() * 0.36)
+	for entry: Dictionary in placements:
+		var holder: Node2D = Node2D.new()
+		holder.position = entry["pos"] as Vector2
+		holder.rotation = float(entry["rot"])
+		holder.z_index = -1
+
+		var scale_mul: float = float(entry["scale_mul"])
+		var main_scale: float = base_scale * scale_mul
+		var flip_h: bool = bool(entry["flip"])
+
+		var sprite_mat: CanvasItemMaterial = CanvasItemMaterial.new()
+		sprite_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+
+		var main_sprite: Sprite2D = Sprite2D.new()
+		main_sprite.texture = GUBA_GLOW_TEX
+		main_sprite.offset = tex_offset
+		main_sprite.scale = Vector2(main_scale, main_scale)
+		main_sprite.flip_h = flip_h
+		main_sprite.material = sprite_mat
+		main_sprite.modulate = Color(1.0, 1.0, 1.0, 0.0)
+		holder.add_child(main_sprite)
+
+		var light: PointLight2D = PointLight2D.new()
+		light.position = Vector2(0.0, -12.0)
+		light.texture = glow_tex
+		light.texture_scale = 1.3
+		light.energy = 0.0
+		light.color = Color(0.88, 0.68, 1.0, 1.0)
+		light.range_z_max = 0
+		holder.add_child(light)
+
+		add_child(holder)
+		var sprites: Array[Sprite2D] = [main_sprite]
+		var target_scales: Array[float] = [main_scale]
+		_guide_mushrooms.append({
+			"node": holder,
+			"sprites": sprites,
+			"target_scales": target_scales,
+			"light": light,
+			"trigger_t": float(entry["t"]),
+			"phase": float(entry["phase"]),
+			"lit": false,
+			"pulsing": false,
+		})
+
+
+func _light_up_mushroom(entry: Dictionary) -> void:
+	var sprites: Array[Sprite2D] = entry["sprites"] as Array[Sprite2D]
+	var target_scales: Array[float] = entry["target_scales"] as Array[float]
+	var light: PointLight2D = entry["light"] as PointLight2D
+	var tween: Tween = create_tween().set_parallel(true)
+	for i: int in range(sprites.size()):
+		var sprite: Sprite2D = sprites[i]
+		var ts: float = target_scales[i]
+		if sprite != null:
+			sprite.scale = Vector2(ts * 0.55, ts * 0.55)
+			tween.tween_property(sprite, "modulate:a", 0.92, 0.6).set_trans(Tween.TRANS_SINE)
+			tween.tween_property(sprite, "scale", Vector2(ts, ts), 0.6) \
+				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if light != null:
+		tween.tween_property(light, "energy", 1.15, 0.6).set_trans(Tween.TRANS_SINE)
+	tween.chain().tween_callback(func() -> void:
+		entry["pulsing"] = true
+	)
+
+
+func _start_butterfly_guide() -> void:
+	_butterfly_waiting = false
+	_butterfly_hover_time = 0.0
+	if _goal_point != null:
+		_butterfly_wait_pos = _goal_point.global_position
+
+	_butterfly_curve = Curve2D.new()
+	var route_points: Array[Vector2] = [
+		Vector2(200.0, 670.0),
+		Vector2(330.0, 650.0),
+		Vector2(520.0, 685.0),
+		Vector2(660.0, 605.0),
+		Vector2(830.0, 665.0),
+		Vector2(980.0, 685.0),
+		Vector2(1140.0, 725.0),
+		Vector2(1200.0, 640.0),
+		Vector2(1185.0, 480.0),
+		Vector2(1160.0, 320.0),
+		Vector2(1080.0, 245.0),
+		Vector2(920.0, 235.0),
+		Vector2(780.0, 275.0),
+		Vector2(630.0, 230.0),
+		Vector2(420.0, 195.0),
+		Vector2(230.0, 120.0),
+		_butterfly_wait_pos,
+	]
+	for idx: int in range(route_points.size()):
+		var pt: Vector2 = route_points[idx]
+		var tangent: Vector2 = Vector2.ZERO
+		if idx > 0 and idx < route_points.size() - 1:
+			tangent = (route_points[idx + 1] - route_points[idx - 1]) * 0.25
+		_butterfly_curve.add_point(pt, -tangent, tangent)
+
+	_butterfly_node = Node2D.new()
+	_butterfly_node.z_index = 5
+	_butterfly_node.modulate = Color(1.0, 1.0, 1.0, 0.0)
+
+	var aura_grad: Gradient = Gradient.new()
+	aura_grad.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	aura_grad.colors = PackedColorArray([
+		Color(0.9, 0.96, 1.0, 0.85),
+		Color(0.75, 0.88, 1.0, 0.3),
+		Color(0.0, 0.0, 0.0, 0.0),
+	])
+	var aura_tex: GradientTexture2D = GradientTexture2D.new()
+	aura_tex.gradient = aura_grad
+	aura_tex.width = 160
+	aura_tex.height = 160
+	aura_tex.fill = GradientTexture2D.FILL_RADIAL
+	aura_tex.fill_from = Vector2(0.5, 0.5)
+	aura_tex.fill_to = Vector2(1.0, 0.5)
+
+	var unshaded: CanvasItemMaterial = CanvasItemMaterial.new()
+	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+
+	var aura: Sprite2D = Sprite2D.new()
+	aura.texture = aura_tex
+	aura.scale = Vector2(0.85, 0.85)
+	aura.modulate = Color(0.85, 0.94, 1.0, 0.35)
+	aura.material = unshaded
+	_butterfly_node.add_child(aura)
+
+	var light: PointLight2D = PointLight2D.new()
+	light.texture = aura_tex
+	light.texture_scale = 1.25
+	light.energy = 0.95
+	light.color = Color(0.92, 0.96, 1.0, 1.0)
+	light.range_z_max = 0
+	_butterfly_node.add_child(light)
+
+	_butterfly_sprite = AnimatedSprite2D.new()
+	_butterfly_sprite.sprite_frames = BUTTERFLY_FRAMES
+	_butterfly_sprite.animation = &"fly"
+	_butterfly_sprite.scale = Vector2(0.24, 0.24)
+	_butterfly_sprite.material = unshaded
+	_butterfly_sprite.play(&"fly")
+	_butterfly_node.add_child(_butterfly_sprite)
+
+	add_child(_butterfly_node)
+	_set_butterfly_flight_t(0.0)
+
+	var fade_in: Tween = create_tween()
+	fade_in.tween_property(_butterfly_node, "modulate:a", 1.0, 0.45).set_trans(Tween.TRANS_SINE)
+
+	var fly_tween: Tween = create_tween()
+	fly_tween.tween_method(_set_butterfly_flight_t, 0.0, 1.0, butterfly_flight_seconds) \
+		.set_trans(Tween.TRANS_LINEAR)
+	fly_tween.tween_callback(func() -> void:
+		_butterfly_waiting = true
+		if _butterfly_node != null:
+			_butterfly_node.global_position = _butterfly_wait_pos
+		if _butterfly_sprite != null:
+			_butterfly_sprite.rotation = 0.0
+	)
+
+
+func _set_butterfly_flight_t(t: float) -> void:
+	if _butterfly_node == null or _butterfly_curve == null:
+		return
+	var length: float = _butterfly_curve.get_baked_length()
+	var pos: Vector2 = _butterfly_curve.sample_baked(t * length)
+	var next_pos: Vector2 = _butterfly_curve.sample_baked(minf(t + 0.005, 1.0) * length)
+	_butterfly_node.global_position = pos
+	var vel: Vector2 = next_pos - pos
+	if vel.length_squared() > 0.001 and _butterfly_sprite != null:
+		_butterfly_sprite.rotation = lerpf(_butterfly_sprite.rotation, clampf(vel.x * 0.04, -0.35, 0.35), 0.25)
+		if absf(vel.x) > 0.5:
+			_butterfly_sprite.flip_h = vel.x < -0.5
+
+	for entry: Dictionary in _guide_mushrooms:
+		if not bool(entry["lit"]) and t >= float(entry["trigger_t"]):
+			entry["lit"] = true
+			_light_up_mushroom(entry)
+
+
+func _play_flashback_and_advance() -> void:
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+
+	var overlay: ColorRect = ColorRect.new()
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = WHITE_FLASHBACK_SHADER
+	var vp_size: Vector2 = get_viewport_rect().size
+	var origin_world: Vector2 = _butterfly_node.global_position if _butterfly_node != null else _butterfly_wait_pos
+	var screen_pos: Vector2 = get_viewport().get_canvas_transform() * origin_world
+	if vp_size.x > 0.0 and vp_size.y > 0.0:
+		var uv: Vector2 = screen_pos / vp_size
+		mat.set_shader_parameter(&"origin_uv", Vector2(clampf(uv.x, 0.0, 1.0), clampf(uv.y, 0.0, 1.0)))
+	mat.set_shader_parameter(&"progress", 0.0)
+	overlay.material = mat
+	layer.add_child(overlay)
+
+	var flash_tween: Tween = create_tween()
+	flash_tween.tween_property(mat, "shader_parameter/progress", 1.0, 0.9) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	await flash_tween.finished
+	await get_tree().create_timer(0.35).timeout
 
 	var game_flow: Node = get_node_or_null("/root/GameFlow")
-	if game_flow != null and game_flow.has_method("advance"):
-		if _player != null and _player.has_method("set_controls_enabled"):
-			_player.call("set_controls_enabled", false)
+	if game_flow != null and game_flow.get("current_step") != null and game_flow.has_method("advance"):
 		game_flow.call("advance")
 	else:
-		print("[Room1] Goal reached (standalone mode — GameFlow autoload not found).")
+		get_tree().change_scene_to_file(LEVEL_2_SCENE_PATH)
 
 
 func _build_terrain() -> void:
