@@ -51,6 +51,8 @@ func _ready() -> void:
 func try_reflect() -> void:
 	if not _spent and not _reflected:
 		_reflected = true
+		var parent: Node2D = get_parent() as Node2D
+		CombatBurst.spawn(parent, global_position, Color("#ffd189"), 36.0 * _speed_scale, 0.38)
 		set_deferred(&"collision_layer", 0)
 		set_deferred(&"monitoring", false)
 

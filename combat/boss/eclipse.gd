@@ -281,6 +281,12 @@ func is_delayed_cast() -> bool:
 	return _attack == Attack.DELAYED_ORB
 
 
+func weak_point_position() -> Vector2:
+	if challenge_mode and _weak_point != WeakPoint.NONE:
+		return to_global(WEAK_POINT_POSITIONS[_weak_point])
+	return crown_position()
+
+
 func crown_position() -> Vector2:
 	return to_global(CROWN)
 

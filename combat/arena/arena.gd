@@ -283,6 +283,10 @@ func _break_marked_terrain() -> void:
 			_debris.append(stone)
 			lift.queue_free()
 			_lifts[lift_index] = null
+	for debris: Rect2 in _debris:
+		var lip: Vector2 = Vector2(debris.get_center().x, debris.position.y) * _layout_scale
+		CombatBurst.spawn(self, to_global(lip), Color("#dc9774"),
+			debris.size.x * 0.55 * _layout_scale, 0.88, true)
 	_marked_island = -1
 	_marked_floor = -1
 	_collapse_warning = false
@@ -448,6 +452,8 @@ func _on_boss_health(current: int, maximum: int) -> void:
 
 func _on_player_health(current: int, maximum: int) -> void:
 	_player_hp.max_value = maximum
+	if current < _player_hp.value:
+		CombatBurst.spawn(self, _player.global_position, Color("#e6a2ac"), 39.0 * _layout_scale, 0.36)
 	_player_hp.value = current
 
 
@@ -478,6 +484,7 @@ func _on_phase_changed(phase: int) -> void:
 				_status.text = "Strike the orb to send it back"
 		Eclipse.Phase.STAGGERED:
 			_status.text = "Staggered · %s exposed" % _boss.weak_point_name().to_lower()
+			CombatBurst.spawn(self, _boss.crown_position(), Color("#ffd591"), 94.0 * _layout_scale, 0.72)
 		_:
 			_status.text = ""
 
@@ -491,11 +498,13 @@ func _on_echo_changed(charged: bool) -> void:
 func _on_weak_point_reopened() -> void:
 	if not _finished:
 		_status.text = "Echo rupture · %s exposed" % _boss.weak_point_name().to_lower()
+		CombatBurst.spawn(self, _boss.weak_point_position(), Color("#9be6ef"), 57.0 * _layout_scale, 0.56)
 
 
 func _on_weak_point_sealed() -> void:
 	if not _finished:
 		_status.text = "%s sealed" % _boss.weak_point_name()
+		CombatBurst.spawn(self, _boss.weak_point_position(), Color("#ffcf89"), 52.0 * _layout_scale, 0.40)
 		var strained: String = _boss.strained_limb_name()
 		if not strained.is_empty():
 			_status.text += " · " + strained
@@ -517,6 +526,9 @@ func _on_boss_died() -> void:
 		_enemy.queue_free()
 	_player.call(&"set_controls_enabled", false)
 	_status.text = "Eclipse defeated"
+	CombatBurst.spawn(self, _boss.crown_position(), Color("#f4cf9b"), 148.0 * _layout_scale, 1.24)
+	CombatBurst.spawn(self, _boss.global_position - Vector2(0, 55 * _layout_scale),
+		Color("#a786ab"), 138.0 * _layout_scale, 1.08, true)
 	if _practice_hud != null:
 		_practice_hud.text = "Press R to fight again"
 		return
