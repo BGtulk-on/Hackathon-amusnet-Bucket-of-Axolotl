@@ -2,18 +2,16 @@ extends "res://levels/common/platform_level.gd"
 
 signal cleared
 
-const DEATH_SCREEN: PackedScene = preload("res://levels/level_3/death_screen.tscn")
+const DEATH_SCREEN: PackedScene = preload("res://levels/common/death_screen.tscn")
 const VOID_MUSIC: AudioStream = preload("res://assets/music/three_note_descent.mp3")
 const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
 const CaveRoof = preload("res://levels/level_3/cave_roof.gd")
-const DEATH_LEAD_IN: float = 4.0
 const VOID_MIST_Y: float = 1400.0
 
 @onready var _terrain: TileMapLayer = $World/Terrain
 @onready var _guide_route: Node2D = $World/Guide/Route
 
-var _death_screen: ColorRect
-var _retry: Button
+var _death_screen: CaveDeathScreen
 var _void_music: AudioStreamPlayer
 
 
@@ -139,13 +137,9 @@ func _on_kill_zone_body_entered(body: Node2D) -> void:
 
 
 func _on_player_died() -> void:
-	_death_screen.show()
 	if not _void_music.playing:
 		_void_music.play()
-	create_tween().set_ignore_time_scale(true).tween_property(_death_screen, "modulate:a", 1.0, 0.28)
-	var countdown: Tween = create_tween().set_ignore_time_scale(true)
-	countdown.tween_method(_set_retry_countdown, DEATH_LEAD_IN, 0.0, DEATH_LEAD_IN)
-	countdown.tween_callback(_enable_retry)
+	_death_screen.show_countdown()
 
 
 func _on_goal_body_entered(body: Node2D) -> void:
@@ -155,36 +149,16 @@ func _on_goal_body_entered(body: Node2D) -> void:
 	cleared.emit()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"jump"):
-		_retry_level()
-
-
 func _build_death_screen() -> void:
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.layer = 3
 	add_child(layer)
-	_death_screen = DEATH_SCREEN.instantiate() as ColorRect
+	_death_screen = DEATH_SCREEN.instantiate() as CaveDeathScreen
 	layer.add_child(_death_screen)
-	_retry = _death_screen.get_node(^"%Retry") as Button
-	_set_retry_countdown(DEATH_LEAD_IN)
-	_retry.pressed.connect(_retry_level)
+	_death_screen.restart_requested.connect(_restart_level)
 
 
-func _set_retry_countdown(seconds: float) -> void:
-	_retry.text = "Retry in %d" % ceili(seconds)
-
-
-func _enable_retry() -> void:
-	_retry.text = "Retry · Jump"
-	_retry.disabled = false
-	_retry.grab_focus()
-
-
-func _retry_level() -> void:
-	if not _death_screen.visible or _retry.disabled:
-		return
-	_retry.disabled = true
+func _restart_level() -> void:
 	var flow: Node = get_node_or_null(^"/root/GameFlow")
 	if flow != null and flow.has_method(&"retry_current") and flow.get("current_step") != null:
 		flow.call_deferred(&"retry_current")

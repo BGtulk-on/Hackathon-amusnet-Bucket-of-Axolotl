@@ -13,7 +13,6 @@
 [ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/rocks/rocks_07.png" id="20_rock3"]
 [ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/architecture/broken_pillar_left.png" id="21_pillar_l"]
 [ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/architecture/broken_pillar_right.png" id="22_pillar_r"]
-[ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/architecture/ruined_arch.png" id="23_arch"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_kill"]
 size = Vector2(3400, 200)
@@ -75,18 +74,11 @@ rendering_quadrant_size = 8
 [node name="Exit" type="Node2D" parent="World"]
 position = Vector2(2160, 402)
 
-[node name="Arch" type="Sprite2D" parent="World/Exit"]
-z_index = -1
-modulate = Color(0.75, 0.75, 0.8, 1)
-scale = Vector2(1.15, 1.15)
-texture = ExtResource("23_arch")
-offset = Vector2(0, -88)
-
 [node name="Glow" type="Sprite2D" parent="World/Exit"]
 modulate = Color(0.72, 0.58, 0.94, 0.33)
 material = SubResource("CanvasItemMaterial_add")
-position = Vector2(0, -70)
-scale = Vector2(1.3, 1.5)
+position = Vector2(0, -15)
+scale = Vector2(1.2, 0.38)
 texture = SubResource("GradientTexture2D_exit")
 
 [node name="Decor" type="Node2D" parent="World"]

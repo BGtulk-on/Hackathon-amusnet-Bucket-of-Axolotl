@@ -155,20 +155,17 @@ func _verify_void() -> void:
 	_check(ori.is_dead() and ori.position.y >= 1200.0 and health.current == 0,
 		"the deeper void kills Ori on reaching its bottom")
 	var screen: ColorRect = room.get("_death_screen")
-	var retry: Button = room.get("_retry_button")
 	_check(screen.visible and music.playing, "a void death opens the retry screen without stopping the music")
 	var jump: InputEventAction = InputEventAction.new()
 	jump.action = &"jump"
 	jump.pressed = true
 	room.call(&"_unhandled_input", jump)
 	await _frames(2)
-	_check(retry.disabled and flow.retries == 0, "early jump input waits for the music lead-in")
-	await _frames(252)
-	_check(not retry.disabled and music.playing, "retry unlocks while the death music is still playing")
-	room.call(&"_unhandled_input", jump)
-	room.call(&"_unhandled_input", jump)
-	await _frames(2)
-	_check(flow.retries == 1 and flow.advances == 0, "retry restarts the GameFlow step once")
+	_check(flow.retries == 0, "early jump input waits for the music lead-in")
+	await _frames(180)
+	_check(flow.retries == 0 and music.playing, "the music plays during the automatic restart countdown")
+	await _frames(90)
+	_check(flow.retries == 1 and flow.advances == 0, "the countdown automatically restarts the GameFlow step once")
 	room.queue_free()
 	await _frames(2)
 
@@ -243,8 +240,8 @@ func _verify_route() -> void:
 	await _cross(ori, 694, 585, 416)
 	await _cross(ori, 560, 451, 384)
 	await _cross(ori, 430, 369, 352)
-	await _climb_exit(ori, room.get_node(^"CrystalSeal"))
-	_check(room.get("_finished") and not ori.is_dead(), "the right-to-left route reaches the upper-left gate")
+	await _climb_exit(ori)
+	_check(room.get("_finished") and not ori.is_dead(), "the right-to-left route reaches the open upper-left finish")
 
 
 func _cross(ori: Player, launch: float, target: float, floor: float, dash: bool = false) -> void:
@@ -313,7 +310,7 @@ func _pogo_cross(ori: Player, launch: float, crystal: float, target: float,
 		"the bounce and air dash reach the far ledge near x=%d" % target)
 
 
-func _climb_exit(ori: Player, seal: CrystalSeal) -> void:
+func _climb_exit(ori: Player) -> void:
 	Input.action_press(&"move_left")
 	Input.action_press(&"jump")
 	for frame: int in range(28):
@@ -335,20 +332,9 @@ func _climb_exit(ori: Player, seal: CrystalSeal) -> void:
 	_check(ori.is_on_floor() and absf(ori.position.y - 192.0) < 2.0, "Ori lands on top of the pillar")
 	await _frames(3)
 	Input.action_press(&"jump")
-	await _walk_to(ori, 142)
+	await _walk_to(ori, 76)
 	await _wait_for_floor(ori)
 	Input.action_release(&"jump")
-	_check(ori.position.x > 130.0 and is_instance_valid(seal), "the crystal seal blocks the exit")
-	for strike: int in range(2):
-		Input.action_press(&"attack")
-		await _frames(2)
-		Input.action_release(&"attack")
-		await get_tree().create_timer(ori.attack_cooldown, false, true).timeout
-		if strike == 0:
-			var seal_health: Health = seal.get("_health") if is_instance_valid(seal) else null
-			_check(seal_health != null and seal_health.current == 1, "the first strike cracks the seal")
-	_check(not is_instance_valid(seal), "two strikes shatter the seal")
-	await _walk_to(ori, 76)
 
 
 func _walk_to(ori: Player, target: float) -> void:

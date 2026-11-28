@@ -3,7 +3,7 @@ extends Node2D
 signal cleared
 
 const ORI: PackedScene = preload("res://core/player/player.tscn")
-const DEATH_SCREEN: PackedScene = preload("res://levels/level_3/death_screen.tscn")
+const DEATH_SCREEN: PackedScene = preload("res://levels/common/death_screen.tscn")
 const VOID_MUSIC: AudioStream = preload("res://assets/music/three_note_descent.mp3")
 const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
 const CaveRoof = preload("res://levels/level_3/cave_roof.gd")
@@ -16,7 +16,6 @@ const ROOM_WIDTH: int = 109
 const VIEW_HEIGHT: float = 720.0
 const VOID_MIST_Y: float = 528.0
 const VOID_DEATH_Y: float = 1200.0
-const DEATH_MUSIC_LEAD_IN: float = 4.0
 const CHASM_SCROLL: float = VOID_DEATH_Y - VOID_MIST_Y
 const BACKDROP_SIZE: Vector2 = Vector2(ROOM_WIDTH * CELL, VIEW_HEIGHT + CHASM_SCROLL)
 const EXIT: Vector2 = Vector2(76, 128)
@@ -51,8 +50,7 @@ var _player: Player
 var _camera: Camera2D
 var _hint: Label
 var _hud: CanvasLayer
-var _death_screen: ColorRect
-var _retry_button: Button
+var _death_screen: CaveDeathScreen
 var _void_music: AudioStreamPlayer
 var _void_music_fade: Tween
 var _in_void: bool = false
@@ -83,12 +81,8 @@ func _ready() -> void:
 	add_child(_player)
 	_add_camera()
 	_build_hazards()
-	var seal: CrystalSeal = CrystalSeal.new()
-	seal.name = &"CrystalSeal"
-	seal.position = Vector2(102, 80)
-	seal.shattered.connect(_scatter_stone)
-	add_child(seal)
-	_add_trigger(Rect2(EXIT - Vector2(20, 53), Vector2(40, 52)), _on_exit_entered)
+	var finish: Area2D = _add_trigger(Rect2(EXIT - Vector2(20, 53), Vector2(40, 52)), _on_exit_entered)
+	finish.name = &"Finish"
 	CaveRoomEffects.add_stage_overlay(self)
 
 
@@ -269,27 +263,6 @@ func _add_trigger(bounds: Rect2, callback: Callable) -> Area2D:
 	return area
 
 
-func _scatter_stone(point: Vector2) -> void:
-	var debris: CPUParticles2D = CPUParticles2D.new()
-	debris.position = point
-	debris.emitting = false
-	debris.amount = 18
-	debris.one_shot = true
-	debris.lifetime = 0.55
-	debris.explosiveness = 1.0
-	debris.direction = Vector2.UP
-	debris.spread = 82.0
-	debris.gravity = Vector2(0.0, 430.0)
-	debris.initial_velocity_min = 45.0
-	debris.initial_velocity_max = 210.0
-	debris.scale_amount_min = 2.0
-	debris.scale_amount_max = 5.0
-	debris.color = Color("#756978")
-	debris.finished.connect(debris.queue_free)
-	add_child(debris)
-	debris.emitting = true
-
-
 func _on_floor_spikes_entered(body: Node2D) -> void:
 	if body == _player and not _finished:
 		_player.take_damage(2)
@@ -312,42 +285,20 @@ func _on_exit_entered(body: Node2D) -> void:
 func _on_player_died() -> void:
 	_finished = true
 	_hud.hide()
-	_death_screen.show()
 	if _void_music_fade != null:
 		_void_music_fade.kill()
 	_void_music.volume_db = -9.0
 	if not _void_music.playing:
 		_void_music.play()
-	var appearance: Tween = create_tween().set_ignore_time_scale(true)
-	appearance.tween_property(_death_screen, "modulate:a", 1.0, 0.28)
-	var wait: Tween = create_tween().set_ignore_time_scale(true)
-	wait.tween_method(_update_retry_countdown, DEATH_MUSIC_LEAD_IN, 0.0, DEATH_MUSIC_LEAD_IN)
-	wait.tween_callback(_enable_retry)
-
-
-func _update_retry_countdown(seconds: float) -> void:
-	_retry_button.text = "Retry in %d" % ceili(seconds)
-
-
-func _enable_retry() -> void:
-	_retry_button.text = "Retry · Jump"
-	_retry_button.disabled = false
-	_retry_button.grab_focus()
+	_death_screen.show_countdown()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _finished or not event.is_action_pressed(&"jump") or event.is_echo():
-		return
-	if _player.is_dead():
-		_retry_level()
-	elif _flow == null:
+	if _finished and not _player.is_dead() and _flow == null and event.is_action_pressed(&"jump"):
 		get_tree().reload_current_scene()
 
 
-func _retry_level() -> void:
-	if not _death_screen.visible or _retry_button.disabled:
-		return
-	_retry_button.disabled = true
+func _restart_level() -> void:
 	if _flow == null:
 		get_tree().reload_current_scene()
 	else:
@@ -370,11 +321,9 @@ func _build_death_screen() -> void:
 	layer.name = &"DeathOverlay"
 	layer.layer = 3
 	add_child(layer)
-	_death_screen = DEATH_SCREEN.instantiate() as ColorRect
+	_death_screen = DEATH_SCREEN.instantiate() as CaveDeathScreen
 	layer.add_child(_death_screen)
-	_retry_button = _death_screen.get_node(^"%Retry") as Button
-	_retry_button.text = "Retry in %d" % int(DEATH_MUSIC_LEAD_IN)
-	_retry_button.pressed.connect(_retry_level)
+	_death_screen.restart_requested.connect(_restart_level)
 
 
 func _draw() -> void:
@@ -383,11 +332,3 @@ func _draw() -> void:
 		Rect2(1995, 642, 267, 166), Rect2(2810, 656, 312, 133), Rect2(3178, 635, 222, 156),
 	]:
 		draw_texture_rect(CHASM_ROCK, bounds, false, Color("#414555", 0.55))
-	var crown: Vector2 = EXIT - Vector2(0, 34)
-	var glow: Color = Color("#b9aac9")
-	draw_rect(Rect2(crown - Vector2(18, 0), Vector2(36, 34)), Color("#22232e"))
-	draw_arc(crown, 18.0, PI, TAU, 24, glow, 2.5, true)
-	for side: float in [-1.0, 1.0]:
-		var offset: Vector2 = Vector2(side * 18.0, 0)
-		draw_line(crown + offset, EXIT + offset, glow, 2.5, true)
-	draw_circle(crown + Vector2(0, 9), 4.5, glow, true, -1.0, true)
