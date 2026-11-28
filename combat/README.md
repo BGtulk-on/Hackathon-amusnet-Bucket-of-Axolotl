@@ -38,7 +38,7 @@ A point seals after one clean hit. With the first practice sword strike, a tip h
 
 Crosslash, Rift Rain, Fault, and Pincer use collision capsules along the same sampled curves as their tentacle drawings. A warning band shows the upcoming attack region. Damage requires touching the active tentacle. The sword uses a convex shape matching its visible fan, and the body contact zone follows the tapered lower silhouette.
 
-The arena uses procedural layered armor, tentacle highlights, carved island surfaces, and distant arches. These combat-owned visuals remain placeholders for the team's painted assets.
+Both difficulties use test-only graphics for Eclipse, the practice character, the arena, the HUD, and the effects. Replace them with the team's final artwork. Match the final visuals to the active hitboxes, weak-point locations, and walkable surfaces. Keep the windup, active hit, exposed weak point, and terrain-collapse warning visually distinct.
 
 ## Handoff
 
