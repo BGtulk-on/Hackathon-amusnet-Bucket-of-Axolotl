@@ -5,58 +5,57 @@
 
 [sub_resource type="Resource" id="Line_01"]
 script = ExtResource("2_line")
-speaker = "Vesper"
-text = "Oh! You can see me. Most eyes down here stopped seeing a long time ago."
+speaker = "???"
+text = "I felt it go right through me... Am I dead?"
 cue = &"startle"
 
 [sub_resource type="Resource" id="Line_02"]
 script = ExtResource("2_line")
-speaker = "???"
-text = "Who's there? ...Where am I?"
+speaker = "Vesper"
+text = "You were, for a heartbeat. I pulled you out before the dark could keep you."
+cue = &"glow"
 
 [sub_resource type="Resource" id="Line_03"]
 script = ExtResource("2_line")
-speaker = "Vesper"
-text = "Deep under the old city, where the light was buried with everything else."
+speaker = "???"
+text = "That thing in the hall... what was it?"
 
 [sub_resource type="Resource" id="Line_04"]
 script = ExtResource("2_line")
 speaker = "Vesper"
-text = "I'm Vesper. I wake the little lights. The mushrooms still remember the way, if someone asks them."
-cue = &"glow"
+text = "The Eclipse. A hundred winters ago it was only a shadow, lost in the Mystic Caves."
 
 [sub_resource type="Resource" id="Line_05"]
 script = ExtResource("2_line")
-speaker = "???"
-text = "I don't remember coming here. I don't remember... anything. Not even my name."
+speaker = "Vesper"
+text = "Deep inside, the caves kept the old light that holds time together. It drank every drop of it."
+cue = &"dim"
 
 [sub_resource type="Resource" id="Line_06"]
 script = ExtResource("2_line")
-speaker = "Vesper"
-text = "That's the Eclipse. It feeds on what was: names, faces, mornings."
-cue = &"dim"
+speaker = "???"
+text = "Then nothing can stop it."
 
 [sub_resource type="Resource" id="Line_07"]
 script = ExtResource("2_line")
-speaker = "???"
-text = "Then how do I get it back?"
+speaker = "Vesper"
+text = "Not now. But I can send you back, to the day it first walked into those caves."
 
 [sub_resource type="Resource" id="Line_08"]
 script = ExtResource("2_line")
 speaker = "Vesper"
-text = "You climb. Every room you cross gives a piece of you back. A flash, then another."
+text = "Race through them ahead of it. Every cave you clear will bless you. Choose what you carry."
 
 [sub_resource type="Resource" id="Line_09"]
 script = ExtResource("2_line")
-speaker = "Vesper"
-text = "I'll fly ahead. Wherever I land, the dark gives way. Stay close to the glow."
-cue = &"lead"
+speaker = "???"
+text = "And if I fall again?"
 
 [sub_resource type="Resource" id="Line_10"]
 script = ExtResource("2_line")
-speaker = "???"
-text = "...All right. Show me the way, Vesper."
-cue = &"follow"
+speaker = "Vesper"
+text = "Then I'll find you again. Hold still. This will feel like falling upward."
+cue = &"lead"
 
 [resource]
 script = ExtResource("1_data")
