@@ -17,6 +17,8 @@ var _void_music: AudioStreamPlayer
 
 func _ready() -> void:
 	super()
+	# Hearts carried over from the earlier levels (full hearts when run alone).
+	HeartHud.attach(self, _player)
 	CaveRoomEffects.add_ambient_light(self)
 	_style_backdrop()
 	$World/Background/BackWall.modulate.a = 0.16
