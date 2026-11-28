@@ -5,8 +5,9 @@ extends CharacterBody2D
 ## Art swap: everything visual is under Visual. Gameplay code only flips Visual with
 ## facing, tints it (set_light_warm, hurt blink) and, if Visual contains an
 ## AnimatedSprite2D, plays animations named after the states (idle, run, jump, fall,
-## attack_side, attack_up, attack_down, dash). Replace the Polygon2D stand-in without
-## touching this file. Attack effects spawn from EarsAnchor, which sits outside Visual.
+## attack_side, attack_up, attack_down, dash). The art is Visual/Sprite, using
+## player_frames.tres (sprites in assets/characters/main). Attack effects spawn from
+## EarsAnchor, which sits outside Visual.
 ##
 ## Controls (keyboard): attack (E) slashes forward on the ground; in the air it slashes
 ## to the side of the held left/right key, or upwards when neither is held.
@@ -413,7 +414,7 @@ func begin_attack(kind: StringName) -> void:
 	_spawn_slash(kind)
 	if _swing_sfx.stream != null:
 		_swing_sfx.play()
-	play_visual(ANIM_ATTACK_UP if kind == KIND_UP else animation_name)
+	play_visual(ANIM_ATTACK_UP if kind == KIND_UP else animation_name, true)
 	attacked.emit(kind)
 
 
@@ -425,10 +426,16 @@ func end_attack() -> void:
 	_current_kind = &""
 
 
-func play_visual(animation: StringName) -> void:
-	if _sprite != null and _sprite.sprite_frames != null \
-			and _sprite.sprite_frames.has_animation(animation):
-		_sprite.play(animation)
+## Plays an animation on the AnimatedSprite2D under Visual, if it has one by that name.
+## restart = true starts it from the first frame even if it is already playing
+## (back-to-back swings).
+func play_visual(animation: StringName, restart: bool = false) -> void:
+	if _sprite == null or _sprite.sprite_frames == null \
+			or not _sprite.sprite_frames.has_animation(animation):
+		return
+	if restart:
+		_sprite.stop()
+	_sprite.play(animation)
 
 
 # --- Internals -----------------------------------------------------------------
@@ -595,6 +602,13 @@ func _spawn_afterimage() -> void:
 	parent.add_child(ghost)
 	parent.move_child(ghost, get_index())  # Drawn behind Ori.
 	ghost.global_transform = _visual.global_transform
+	# Freeze painted copies on Ori's current frame (autoplay would start them animating).
+	for node: Node in ghost.find_children("*", "AnimatedSprite2D", true, false):
+		var ghost_sprite := node as AnimatedSprite2D
+		ghost_sprite.stop()
+		if _sprite != null:
+			ghost_sprite.animation = _sprite.animation
+			ghost_sprite.frame = _sprite.frame
 	ghost.modulate = dash_afterimage_color
 	var tween := ghost.create_tween()
 	tween.tween_property(ghost, ^"modulate:a", 0.0, dash_afterimage_fade)
