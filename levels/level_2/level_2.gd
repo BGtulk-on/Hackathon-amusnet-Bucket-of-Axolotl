@@ -56,6 +56,7 @@ func _ready() -> void:
 	_on_health_changed(health.current, health.max_health)
 	_add_trigger(Rect2(EXIT - Vector2(19, 46), Vector2(38, 44)), _on_exit_entered)
 	_add_spikes()
+	CaveRoomEffects.add_stage_overlay(self)
 
 
 func _add_spikes() -> void:

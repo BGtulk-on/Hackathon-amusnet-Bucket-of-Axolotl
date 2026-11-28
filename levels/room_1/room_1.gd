@@ -72,6 +72,7 @@ func _ready() -> void:
 
 	if _goal_zone != null:
 		_goal_zone.body_entered.connect(_on_goal_zone_body_entered)
+	CaveRoomEffects.add_stage_overlay(self)
 
 
 func _add_cave_dressing() -> void:

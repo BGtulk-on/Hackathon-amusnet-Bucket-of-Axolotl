@@ -41,8 +41,10 @@ func _on_scene_changed() -> void:
 	elif path == CUTSCENE.resource_path:
 		current_scene.connect(&"finished", _queue_scene.bind(_after_cutscene), CONNECT_ONE_SHOT)
 	elif path == ECLIPSE:
+		CaveRoomEffects.add_stage_overlay(current_scene)
 		current_scene.connect(&"opening_trial_ended", _on_opening_trial_ended, CONNECT_ONE_SHOT)
 	elif path == CATACLYSM:
+		CaveRoomEffects.add_stage_overlay(current_scene)
 		current_scene.add_to_group(&"campaign_arena")
 		for picker: Node in get_nodes_in_group(&"arena_difficulty_picker"):
 			(picker as Control).hide()

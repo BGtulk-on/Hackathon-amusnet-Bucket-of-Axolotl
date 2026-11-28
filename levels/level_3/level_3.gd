@@ -98,6 +98,7 @@ func _ready() -> void:
 	seal.shattered.connect(_scatter_stone)
 	add_child(seal)
 	_add_trigger(Rect2(EXIT - Vector2(20, 53), Vector2(40, 52)), _on_exit_entered)
+	CaveRoomEffects.add_stage_overlay(self)
 
 
 func _physics_process(_delta: float) -> void:
