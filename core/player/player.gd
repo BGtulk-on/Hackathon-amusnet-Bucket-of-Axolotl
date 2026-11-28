@@ -34,6 +34,8 @@ const ANIM_ATTACK_UP: StringName = &"attack_up"
 const ANIM_ATTACK_DOWN: StringName = &"attack_down"
 const ANIM_DASH: StringName = &"dash"
 const ANIM_HURT: StringName = &"hurt"
+const ANIM_DIE: StringName = &"die"
+const ANIM_TURN: StringName = &"turn"
 
 @export_group("Movement")
 @export var speed: float = 320.0
@@ -54,6 +56,7 @@ const ANIM_HURT: StringName = &"hurt"
 @export var wall_jump_vertical_velocity: float = -660.0
 @export var wall_kick_duration: float = 0.18
 @export var stop_deceleration: float = 1250.0
+@export var air_stop_deceleration: float = 950.0
 @export var pogo_bounce_velocity: float = -580.0
 @export var pogo_ground_ray_length: float = 44.0
 @export var player_light_enabled: bool = true
@@ -136,6 +139,13 @@ const ANIM_HURT: StringName = &"hurt"
 @export var cool_tint: Color = Color(1, 1, 1, 1)
 @export var warm_tint: Color = Color(1.0, 0.86, 0.68, 1)
 @export var down_attack_sprite_scale: float = 1.4
+## Seconds the previous pose fades out when switching animations (0 = off).
+@export_range(0.0, 0.25) var anim_blend_fade: float = 0.075
+@export_range(0.0, 1.0) var anim_blend_alpha: float = 0.52
+## Subtle squash/stretch on jump, land and turn to smooth pose changes.
+@export var squash_stretch_enabled: bool = true
+## Seconds the turn filler animation plays when flipping left/right (0 = off).
+@export_range(0.0, 0.25) var turn_anim_duration: float = 0.12
 
 ## 1 = right, -1 = left.
 var facing: float = 1.0
@@ -167,6 +177,13 @@ var _pogo_done: bool = false
 var _tint: Color = Color.WHITE
 var _sprite: AnimatedSprite2D
 var _base_sprite_scale: Vector2 = Vector2.ONE
+var _blend_ghost: Sprite2D
+var _blend_tween: Tween
+var _squash_tween: Tween
+var _visual_scale_mod: Vector2 = Vector2.ONE
+var _applied_facing: float = 1.0
+var _was_on_floor: bool = true
+var _turn_anim_left: float = 0.0
 
 @onready var _visual: Node2D = $Visual
 @onready var _ears_anchor: Marker2D = $EarsAnchor
@@ -192,6 +209,8 @@ func _ready() -> void:
 	if _sprite != null:
 		_base_sprite_scale = _sprite.scale
 		_sprite.frame_changed.connect(_on_sprite_frame_changed)
+		_setup_blend_ghost()
+	_applied_facing = facing
 	_side_hitbox.hit_landed.connect(_on_hit_landed.bind(KIND_SIDE))
 	_down_hitbox.hit_landed.connect(_on_hit_landed.bind(KIND_DOWN))
 	_down_hitbox.area_touched.connect(_on_down_area_touched)
@@ -215,8 +234,11 @@ func _physics_process(delta: float) -> void:
 		return
 	_coyote_left = coyote_time if is_on_floor() else _coyote_left - delta
 	if is_on_floor():
+		if not _was_on_floor:
+			_trigger_squash(Vector2(1.13, 0.87), 0.10)
 		_air_dashes_left = air_dashes
 		_last_wall_normal_x = 0.0
+	_was_on_floor = is_on_floor()
 	_jump_buffer_left -= delta
 	_attack_buffer_left -= delta
 	_attack_cooldown_left -= delta
@@ -224,6 +246,15 @@ func _physics_process(delta: float) -> void:
 	_dash_cooldown_left -= delta
 	_push_left -= delta
 	_hurt_anim_left = maxf(_hurt_anim_left - delta, 0.0)
+	if _turn_anim_left > 0.0:
+		_turn_anim_left = maxf(_turn_anim_left - delta, 0.0)
+		if _turn_anim_left <= 0.0 and _sprite != null and _sprite.animation == ANIM_TURN:
+			var next_anim: StringName = &"idle"
+			if not is_on_floor():
+				next_anim = &"jump" if velocity.y < 0.0 else &"fall"
+			elif absf(velocity.x) > 12.0:
+				next_anim = &"run"
+			play_visual(next_anim)
 	if _controls_enabled:
 		if Input.is_action_just_pressed(&"jump"):
 			_jump_buffer_left = jump_buffer_time
@@ -371,12 +402,16 @@ func apply_horizontal(multiplier: float = 1.0) -> void:
 			_sprite.speed_scale = 1.0
 		return
 
-	if is_on_floor() and not is_on_wall() and absf(_inertia_vx) > 12.0:
-		_inertia_vx = move_toward(_inertia_vx, 0.0, stop_deceleration * get_physics_process_delta_time())
+	if not is_on_wall() and absf(_inertia_vx) > 12.0:
+		var decel: float = stop_deceleration if is_on_floor() else air_stop_deceleration
+		_inertia_vx = move_toward(_inertia_vx, 0.0, decel * get_physics_process_delta_time())
 		velocity.x = _inertia_vx
-		play_visual(&"run")
-		if _sprite != null:
-			_sprite.speed_scale = clampf(absf(_inertia_vx) / speed, 0.35, 1.0)
+		if is_on_floor():
+			play_visual(&"run")
+			if _sprite != null:
+				_sprite.speed_scale = clampf(absf(_inertia_vx) / speed, 0.35, 1.0)
+		elif _sprite != null:
+			_sprite.speed_scale = 1.0
 	else:
 		if not is_zero_approx(_inertia_vx):
 			_inertia_vx = 0.0
@@ -409,6 +444,7 @@ func try_jump() -> bool:
 		_coyote_left = 0.0
 		velocity.y = jump_velocity
 		jump_cut_enabled = true
+		_trigger_squash(Vector2(0.88, 1.13), 0.12)
 		play_visual(&"jump")
 		return true
 	if is_on_wall_only():
@@ -422,6 +458,7 @@ func try_jump() -> bool:
 			facing = signf(wall_normal_x)
 			_apply_facing()
 			jump_cut_enabled = false
+			_trigger_squash(Vector2(0.88, 1.13), 0.12)
 			play_visual(&"jump")
 			return true
 	return false
@@ -543,12 +580,21 @@ func end_attack() -> void:
 ## restart = true starts it from the first frame even if it is already playing
 ## (back-to-back swings).
 func play_visual(animation: StringName, restart: bool = false) -> void:
+	if _dead and animation != ANIM_DIE:
+		return
 	if _hurt_anim_left > 0.0 and animation != ANIM_HURT:
 		return
+	if _turn_anim_left > 0.0 and animation != ANIM_TURN:
+		if animation == &"idle" or animation == &"run" or animation == &"jump" or animation == &"fall":
+			return
+		_turn_anim_left = 0.0
 	if _sprite == null or _sprite.sprite_frames == null \
 			or not _sprite.sprite_frames.has_animation(animation):
 		return
 	var was_running: bool = _sprite.animation == &"run" and _sprite.is_playing()
+	var switching: bool = _sprite.animation != animation or restart
+	if switching and _sprite.is_playing():
+		_trigger_blend_ghost()
 	if restart:
 		_sprite.stop()
 	_sprite.offset.y = -79.0 if animation == &"run" else -88.0
@@ -664,17 +710,84 @@ func _on_health_died() -> void:
 	if _dead:
 		return
 	_dead = true
+	_hurt_anim_left = 0.0
 	# Death usually arrives inside a physics callback (a Hitbox overlap), where
 	# collision shapes can't be toggled, so clean up after the physics step.
 	end_attack.call_deferred()
 	_state_machine.set_physics_process(false)
+	play_visual(ANIM_DIE, true)
 	died.emit()
 	Events.player_died.emit()
 
 
 func _apply_facing() -> void:
+	var flipped: bool = not is_equal_approx(facing, _applied_facing)
+	_applied_facing = facing
 	var art_sign := facing if art_faces_right else -facing
-	_visual.scale.x = absf(_visual.scale.x) * art_sign
+	_visual.scale = Vector2(_visual_scale_mod.x * art_sign, _visual_scale_mod.y)
+	if flipped:
+		_trigger_squash(Vector2(0.86, 1.04), 0.075)
+		if turn_anim_duration > 0.0 and not _dead and _hurt_anim_left <= 0.0 \
+				and _current_kind == &"" and not is_on_wall_only() \
+				and _state_machine != null and _state_machine.get_state_name() != &"Dash":
+			_turn_anim_left = turn_anim_duration
+			play_visual(ANIM_TURN, true)
+
+
+func _setup_blend_ghost() -> void:
+	_blend_ghost = Sprite2D.new()
+	_blend_ghost.name = &"BlendGhost"
+	_blend_ghost.visible = false
+	_blend_ghost.texture_filter = _sprite.texture_filter
+	_visual.add_child(_blend_ghost)
+	_visual.move_child(_blend_ghost, _sprite.get_index())
+
+
+func _trigger_blend_ghost() -> void:
+	if _blend_ghost == null or _sprite == null or _sprite.sprite_frames == null:
+		return
+	if anim_blend_fade <= 0.0 or anim_blend_alpha <= 0.0:
+		return
+	if not _sprite.sprite_frames.has_animation(_sprite.animation):
+		return
+	var frame_count := _sprite.sprite_frames.get_frame_count(_sprite.animation)
+	if frame_count <= 0:
+		return
+	var tex := _sprite.sprite_frames.get_frame_texture(_sprite.animation, clampi(_sprite.frame, 0, frame_count - 1))
+	if tex == null:
+		return
+	_blend_ghost.texture = tex
+	_blend_ghost.position = _sprite.position
+	_blend_ghost.offset = _sprite.offset
+	_blend_ghost.scale = _sprite.scale
+	_blend_ghost.rotation = _sprite.rotation
+	_blend_ghost.flip_h = _sprite.flip_h
+	_blend_ghost.flip_v = _sprite.flip_v
+	_blend_ghost.modulate = Color(1.0, 1.0, 1.0, anim_blend_alpha)
+	_blend_ghost.visible = true
+	if _blend_tween != null and _blend_tween.is_valid():
+		_blend_tween.kill()
+	_blend_tween = create_tween()
+	_blend_tween.tween_property(_blend_ghost, ^"modulate:a", 0.0, anim_blend_fade) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_blend_tween.tween_callback(_blend_ghost.hide)
+
+
+func _trigger_squash(target: Vector2, duration: float) -> void:
+	if not squash_stretch_enabled:
+		return
+	if _squash_tween != null and _squash_tween.is_valid():
+		_squash_tween.kill()
+	_set_visual_scale_mod(target)
+	_squash_tween = create_tween()
+	_squash_tween.tween_method(_set_visual_scale_mod, target, Vector2.ONE, duration) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func _set_visual_scale_mod(scale_mod: Vector2) -> void:
+	_visual_scale_mod = scale_mod
+	var art_sign := facing if art_faces_right else -facing
+	_visual.scale = Vector2(_visual_scale_mod.x * art_sign, _visual_scale_mod.y)
 
 
 func get_approaching_wall_dir(distance: float = 24.0) -> float:
