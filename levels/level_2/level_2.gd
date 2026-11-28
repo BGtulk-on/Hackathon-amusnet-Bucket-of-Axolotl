@@ -3,10 +3,11 @@ extends Node2D
 signal cleared
 
 const ORI: PackedScene = preload("res://core/player/player.tscn")
-const ATLAS: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/terrain_atlas_47_256.png")
-const SELECTOR: Script = preload("res://assets/Flash_a_Back_Terrain_Expansion/terrain_selector.gd")
-const PLATFORM_ART: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/terrain/pieces/platform_short.png")
-const SPIKE_ART: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/spikes/stalagmites_12.png")
+const STAIR_GROTTO: Texture2D = preload("res://assets/environments/backdrops/stair_grotto.webp")
+const ATLAS: Texture2D = preload("res://assets/environments/modular/terrain_expansion/terrain_atlas_47_256.png")
+const SELECTOR: Script = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
+const PLATFORM_ART: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_short.png")
+const SPIKE_ART: Texture2D = preload("res://assets/environments/modular/details/spikes/stalagmites_12.png")
 const CELL: float = 50.0
 const ORIGIN: Vector2 = Vector2(40.0, 10.0)
 const EXIT: Vector2 = Vector2(142.0, 210.0)
@@ -22,13 +23,8 @@ const PLATFORMS: Array[Rect2] = [
 	Rect2(975, 210, 88, 13), Rect2(975, 325, 88, 13), Rect2(987, 445, 88, 13),
 ]
 const SPIKES: Rect2 = Rect2(700, 267, 130, 43)
-# X and Y mark each cap's base. Z is the attack direction along that tread.
-const MUSHROOMS: Array[Vector3] = [
-	Vector3(377, 260, 1), Vector3(605, 310, 1), Vector3(1175, 310, -1),
-	Vector3(1175, 560, -1), Vector3(684, 610, -1), Vector3(373, 660, -1),
-]
 const LOWER_ROUTE_HINT: String = "Level 2 · Climb the lower stairs"
-const WALL_JUMP_HINT: String = "Jump toward the pillar, then jump again to climb the platforms"
+const WALL_JUMP_HINT: String = "Hold toward the pillar until you slide, then jump again"
 const EXIT_HINT: String = "Clear the spikes and follow the upper stairs to the gate"
 
 @export var spawn_position: Vector2 = Vector2(142.0, 634.0)
@@ -36,7 +32,6 @@ const EXIT_HINT: String = "Clear the spikes and follow the upper stairs to the g
 var _player: Player
 var _vitality: Label
 var _hint: Label
-var _mushrooms: Array[StairSporeMushroom] = []
 var _finished: bool = false
 var _active_flow: Node
 
@@ -45,13 +40,14 @@ func _ready() -> void:
 	var flow: Node = get_node_or_null("/root/GameFlow")
 	if flow != null and flow.get("current_step") != null:
 		_active_flow = flow
+	_add_background()
+	_add_cave_dressing()
+	CaveRoomEffects.add_ambient_light(self)
 	_build_stone()
 	for platform: Rect2 in PLATFORMS:
 		_add_surface(platform, true)
 	_build_hud()
 	_player = ORI.instantiate() as Player
-	_player.set_script(StairPlayer)
-	_plant_mushrooms()
 	_player.position = spawn_position
 	_player.health_changed.connect(_on_health_changed)
 	_player.died.connect(_on_player_died)
@@ -59,6 +55,20 @@ func _ready() -> void:
 	var health: Health = _player.get_node("Health")
 	_on_health_changed(health.current, health.max_health)
 	_add_trigger(Rect2(EXIT - Vector2(19, 46), Vector2(38, 44)), _on_exit_entered)
+	_add_spikes()
+
+
+func _add_spikes() -> void:
+	var cluster_width: float = SPIKES.size.x / 3.0
+	for index: int in range(3):
+		var tips: Sprite2D = Sprite2D.new()
+		tips.texture = SPIKE_ART
+		tips.centered = false
+		tips.position = SPIKES.position + Vector2(cluster_width * index, 0)
+		tips.scale = Vector2(cluster_width, SPIKES.size.y) / SPIKE_ART.get_size()
+		tips.modulate = Color("#9d9eab")
+		CaveRoomEffects.keep_lit(tips)
+		add_child(tips)
 	_add_trigger(Rect2(SPIKES.position + Vector2(3, 22), Vector2(SPIKES.size.x - 6, 20)),
 		_on_spikes_entered)
 
@@ -74,18 +84,41 @@ func _process(_delta: float) -> void:
 		_hint.text = LOWER_ROUTE_HINT
 
 
-func _plant_mushrooms() -> void:
-	for index: int in MUSHROOMS.size():
-		var placement: Vector3 = MUSHROOMS[index]
-		var mushroom: StairSporeMushroom = StairSporeMushroom.new()
-		mushroom.player = _player
-		mushroom.position = Vector2(placement.x, placement.y)
-		mushroom.facing = placement.z
-		mushroom.perch = index == 2
-		mushroom.paired = index < 2
-		mushroom.reach = 150.0 if mushroom.perch else 195.0
-		add_child(mushroom)
-		_mushrooms.append(mushroom)
+func _add_background() -> void:
+	var backdrop: ColorRect = ColorRect.new()
+	backdrop.name = &"Background"
+	backdrop.size = get_viewport_rect().size
+	backdrop.z_index = -10
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	CaveDressing.set_backdrop(backdrop, STAIR_GROTTO, Vector3(0.72, 0.76, 0.82))
+	add_child(backdrop)
+
+
+func _add_cave_dressing() -> void:
+	var detail: CaveDressing = CaveDressing.new()
+	detail.pillars = [
+		Rect2(117, 474, 84, 186), Rect2(229, 389, 124, 271),
+		Rect2(444, 416, 99, 194), Rect2(541, 401, 98, 209),
+		Rect2(716, 370, 111, 190), Rect2(1051, 401, 95, 159),
+	]
+	detail.roots = [
+		Rect2(107, 60, 104, 118), Rect2(304, 60, 120, 163),
+		Rect2(478, 60, 118, 162), Rect2(681, 60, 105, 112),
+		Rect2(828, 60, 96, 89), Rect2(1118, 60, 71, 110),
+		Rect2(144, 360, 120, 141), Rect2(384, 360, 92, 108),
+		Rect2(580, 360, 109, 132), Rect2(754, 360, 90, 87),
+	]
+	detail.rubble = [
+		Rect2(99, 630, 61, 30), Rect2(280, 628, 60, 32), Rect2(417, 580, 63, 30),
+		Rect2(478, 577, 79, 33), Rect2(733, 531, 67, 29), Rect2(884, 533, 68, 27),
+		Rect2(1042, 529, 73, 31), Rect2(228, 182, 72, 28), Rect2(468, 238, 66, 22),
+	]
+	detail.moss = [
+		Rect2(197, 641, 102, 21), Rect2(433, 594, 102, 18), Rect2(567, 596, 77, 17),
+		Rect2(745, 547, 111, 15), Rect2(1059, 545, 76, 16),
+		Rect2(220, 193, 79, 19), Rect2(433, 246, 77, 16), Rect2(644, 294, 52, 18),
+	]
+	add_child(detail)
 
 
 func _build_stone() -> void:
@@ -163,8 +196,6 @@ func _finish(message: String) -> void:
 	_finished = true
 	_hint.text = message
 	_player.set_controls_enabled(false)
-	for mushroom: StairSporeMushroom in _mushrooms:
-		mushroom.stop()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -194,16 +225,12 @@ func _build_hud() -> void:
 	_hint.text = LOWER_ROUTE_HINT
 	_hint.add_theme_color_override(&"font_color", Color("#f3ddd0"))
 	ui.add_child(_hint)
+	CaveRoomEffects.add_controls(ui)
 
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 1280, 720), Color("#0c0c0e"))
 	for platform: Rect2 in PLATFORMS:
 		draw_texture_rect(PLATFORM_ART, Rect2(platform.position, Vector2(platform.size.x, 26)), false)
-	var cluster_width: float = SPIKES.size.x / 3.0
-	for index: int in range(3):
-		var position: Vector2 = SPIKES.position + Vector2(cluster_width * index, 0)
-		draw_texture_rect(SPIKE_ART, Rect2(position, Vector2(cluster_width, SPIKES.size.y)), false)
 	var crown: Vector2 = EXIT - Vector2(0, 45)
 	draw_rect(Rect2(EXIT - Vector2(23, 45), Vector2(46, 45)), Color("#271e31"))
 	draw_arc(crown, 23.0, PI, TAU, 30, Color("#8db8bc"), 3.0, true)

@@ -1,0 +1,379 @@
+extends Node2D
+
+signal cleared
+
+const ORI: PackedScene = preload("res://core/player/player.tscn")
+const CAVE_PANORAMA: Texture2D = preload("res://assets/environments/backdrops/abyss_cavern.webp")
+const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
+const CaveRoof = preload("res://levels/level_3/cave_roof.gd")
+const ATLAS: Texture2D = preload("res://assets/environments/modular/terrain_expansion/terrain_atlas_47_256.png")
+const SELECTOR: Script = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
+const FLOOR_SPIKES: Texture2D = preload("res://assets/environments/modular/details/spikes/stalagmites_12.png")
+const SMALL_SLAB: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_short.png")
+const MEDIUM_SLAB: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_medium.png")
+const LARGE_SLAB: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_long.png")
+const MOSS: Texture2D = preload("res://assets/environments/modular/details/foliage/moss_patch_25.png")
+const ROOTS: Texture2D = preload("res://assets/environments/modular/details/foliage/hanging_vine_06.png")
+const CHASM_ROCK: Texture2D = preload("res://assets/environments/modular/details/rocks/rocks_09.png")
+const CRYSTAL: Texture2D = preload("res://assets/environments/props/mineral_stalactite.webp")
+const CELL: int = 32
+const ROOM_WIDTH: int = 109
+const SIZE: Vector2 = Vector2(ROOM_WIDTH * CELL, 720)
+const VOID_Y: float = 528.0
+const EXIT: Vector2 = Vector2(76, 128)
+const STONE: Array[Rect2i] = [
+	Rect2i(0, 0, ROOM_WIDTH, 1), Rect2i(0, 1, 1, 17), Rect2i(ROOM_WIDTH - 1, 1, 1, 17),
+	Rect2i(21, 1, 59, 4), Rect2i(21, 5, 9, 3),
+	Rect2i(90, 1, 18, 3), Rect2i(97, 4, 11, 1), Rect2i(104, 13, 4, 5),
+	Rect2i(1, 4, 3, 1), Rect2i(4, 3, 1, 12), Rect2i(9, 6, 1, 3), Rect2i(9, 11, 1, 4),
+]
+# The long shelf uses adjoining sections so a strike only breaks the section it hits.
+const PLATFORMS: Array[Rect2i] = [
+	Rect2i(11, 11, 1, 1), Rect2i(13, 12, 2, 1), Rect2i(17, 13, 2, 1),
+	Rect2i(21, 12, 4, 1), Rect2i(25, 12, 4, 1), Rect2i(29, 12, 3, 1),
+	Rect2i(45, 12, 2, 1), Rect2i(48, 11, 4, 1), Rect2i(55, 12, 1, 1),
+	Rect2i(69, 12, 3, 1), Rect2i(75, 13, 3, 1),
+	Rect2i(90, 13, 2, 1), Rect2i(94, 11, 3, 1), Rect2i(99, 12, 3, 1),
+]
+# Grid X, ceiling row, and the pillar's size relative to the standard trap.
+const CEILING_TRAPS: Array[Vector3] = [
+	Vector3(22, 8, 0.74), Vector3(24, 8, 1.08), Vector3(27, 8, 1.32), Vector3(29, 8, 0.81),
+	Vector3(31.5, 5, 1.23), Vector3(35.5, 5, 0.68), Vector3(40.5, 5, 1.45), Vector3(41.8, 5, 0.87),
+	Vector3(50, 5, 1.10), Vector3(53, 5, 0.75), Vector3(55.35, 5, 0.94), Vector3(65.7, 5, 1.45),
+	Vector3(70.5, 5, 1.24), Vector3(73.5, 5, 0.72), Vector3(76.5, 5, 1.0),
+	Vector3(91, 4, 0.82), Vector3(95.5, 4, 1.32), Vector3(100.5, 5, 1.09),
+	Vector3(14.3, 1, 1.38), Vector3(11.5, 1, 0.87), Vector3(46.4, 5, 0.96),
+]
+const FLOOR_TRAPS: Array[Vector2] = [Vector2(25.5, 12), Vector2(46.5, 12), Vector2(71.5, 12)]
+const POGO_CRYSTALS: Array[Vector2] = [Vector2(2004, 418), Vector2(1228, 418)]
+
+@export var spawn_position: Vector2 = Vector2(3408, 416)
+
+var _player: Player
+var _camera: Camera2D
+var _hint: Label
+var _vitality: Label
+var _breakable: Dictionary[StaticBody2D, Rect2i] = {}
+var _floor_traps: Dictionary[StaticBody2D, Area2D] = {}
+var _flow: Node
+var _finished: bool = false
+
+
+func _ready() -> void:
+	var game_flow: Node = get_node_or_null("/root/GameFlow")
+	if game_flow != null and game_flow.get("current_step") != null:
+		_flow = game_flow
+	_add_backdrop()
+	CaveRoomEffects.add_ambient_light(self)
+	_build_terrain()
+	_build_hud()
+	_player = ORI.instantiate() as Player
+	_player.position = spawn_position
+	_player.dash_invulnerable = true
+	_player.pogo_velocity = -710.0
+	var health: Health = _player.get_node("Health") as Health
+	health.max_health = 3
+	_player.health_changed.connect(_on_health_changed)
+	_player.died.connect(_on_player_died)
+	add_child(_player)
+	_on_health_changed(health.current, health.max_health)
+	_add_camera()
+	_build_hazards()
+	var seal: CrystalSeal = CrystalSeal.new()
+	seal.name = &"CrystalSeal"
+	seal.position = Vector2(102, 80)
+	seal.shattered.connect(_scatter_stone)
+	add_child(seal)
+	_add_trigger(Rect2(EXIT - Vector2(20, 53), Vector2(40, 52)), _on_exit_entered)
+
+
+func _physics_process(_delta: float) -> void:
+	_camera.position.x = _player.position.x
+	if not _finished and _player.position.y >= VOID_Y:
+		_player.force_death()
+	if _finished:
+		return
+	if _player.position.x < 410.0:
+		_hint.text = "Wall-jump up the pillar, then strike the crystal seal"
+	elif _player.position.x < 2390.0:
+		_hint.text = "Down Slash above a crystal, then Dash from the bounce"
+
+
+func _add_backdrop() -> void:
+	var material_override: ShaderMaterial = ShaderMaterial.new()
+	material_override.shader = ABYSS_ATMOSPHERE
+	material_override.set_shader_parameter(&"void_height", VOID_Y / SIZE.y)
+	var backdrop: TextureRect = TextureRect.new()
+	backdrop.name = &"CavernBackdrop"
+	backdrop.texture = CAVE_PANORAMA
+	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	backdrop.size = SIZE
+	backdrop.z_index = -20
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	backdrop.material = material_override
+	add_child(backdrop)
+
+
+func _add_camera() -> void:
+	_camera = Camera2D.new()
+	_camera.position = Vector2(_player.position.x, SIZE.y * 0.5)
+	_camera.limit_right = int(SIZE.x)
+	_camera.limit_left = 0
+	_camera.position_smoothing_enabled = true
+	_camera.position_smoothing_speed = 7.0
+	add_child(_camera)
+	_camera.make_current()
+	_camera.reset_smoothing()
+
+
+func _build_terrain() -> void:
+	var occupied: Dictionary[Vector2i, bool] = {}
+	for area: Rect2i in STONE:
+		_add_surface(area)
+		for x: int in range(area.position.x, area.end.x):
+			for y: int in range(area.position.y, area.end.y):
+				occupied[Vector2i(x, y)] = true
+	for area: Rect2i in PLATFORMS:
+		_add_platform(area)
+	_add_platform(Rect2i(81, 13, 7, 1), false)
+	var atlas: TileSetAtlasSource = TileSetAtlasSource.new()
+	atlas.texture = ATLAS
+	atlas.texture_region_size = Vector2i(256, 256)
+	for coords: Vector2i in SELECTOR.COORDS.values():
+		atlas.create_tile(coords)
+	var tileset: TileSet = TileSet.new()
+	tileset.tile_size = Vector2i(256, 256)
+	var source: int = tileset.add_source(atlas)
+	var terrain: TileMapLayer = TileMapLayer.new()
+	terrain.tile_set = tileset
+	terrain.scale = Vector2.ONE * float(CELL) / 256.0
+	terrain.z_index = -5
+	add_child(terrain)
+	SELECTOR.paint(terrain, occupied, source)
+	var roof: CaveRoof = CaveRoof.new()
+	roof.name = &"CaveRoof"
+	roof.z_index = -4
+	roof.set_terrain(occupied, CELL, ROOM_WIDTH, CEILING_TRAPS)
+	CaveRoomEffects.keep_lit(roof)
+	add_child(roof)
+
+
+func _add_surface(area: Rect2i) -> StaticBody2D:
+	var body: StaticBody2D = StaticBody2D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.position = Rect2(area).get_center() * CELL
+	body.add_child(_rectangle_collider(Vector2(area.size) * CELL))
+	add_child(body)
+	return body
+
+
+func _add_platform(area: Rect2i, breakable: bool = true) -> void:
+	var body: StaticBody2D = _add_surface(area)
+	if breakable:
+		_breakable[body] = area
+	var slab: Sprite2D = Sprite2D.new()
+	slab.name = &"Slab"
+	slab.texture = SMALL_SLAB
+	if area.size.x >= 5:
+		slab.texture = LARGE_SLAB
+	elif area.size.x >= 3:
+		slab.texture = MEDIUM_SLAB
+	slab.centered = false
+	var width: float = float(area.size.x * CELL)
+	slab.position = Vector2(-width * 0.5, -CELL * 0.5)
+	slab.scale = Vector2(width, clampf(width * 0.40, 24.0, 46.0)) / slab.texture.get_size()
+	slab.modulate = Color("#d3dce0")
+	body.add_child(slab)
+	if area.size.x >= 2:
+		var moss: Sprite2D = Sprite2D.new()
+		moss.texture = MOSS
+		moss.position = Vector2(-width * 0.22, -CELL * 0.5 + 3)
+		moss.scale = Vector2(minf(width * 0.43, 61.0), 14.0) / MOSS.get_size()
+		moss.modulate = Color("#75928c", 0.86)
+		body.add_child(moss)
+
+
+func _build_hazards() -> void:
+	for point: Vector3 in CEILING_TRAPS:
+		var spike: FallingSpike = FallingSpike.new()
+		spike.size_factor = point.z
+		spike.position = Vector2(point.x, point.y) * CELL + Vector2(0, FallingSpike.MOUNT_OFFSET * point.z)
+		spike.player = _player
+		spike.void_y = VOID_Y
+		CaveRoomEffects.keep_lit(spike)
+		spike.impacted.connect(_on_spike_impact)
+		add_child(spike)
+	for point: Vector2 in POGO_CRYSTALS:
+		_add_pogo_crystal(point)
+	for point: Vector2 in FLOOR_TRAPS:
+		var floor_position: Vector2 = point * CELL
+		var trap: Area2D = _add_trigger(
+			Rect2(floor_position - Vector2(12, 14), Vector2(24, 14)), _on_floor_spikes_entered)
+		var art: Sprite2D = Sprite2D.new()
+		art.texture = FLOOR_SPIKES
+		art.position.y = -7
+		art.scale = Vector2(29, 25) / FLOOR_SPIKES.get_size()
+		art.modulate = Color("#9d9eab")
+		CaveRoomEffects.keep_lit(art)
+		trap.add_child(art)
+		for platform: StaticBody2D in _breakable:
+			var cells: Rect2i = _breakable[platform]
+			if cells.has_point(Vector2i(point)):
+				_floor_traps[platform] = trap
+				break
+
+
+func _add_pogo_crystal(point: Vector2) -> void:
+	var crystal: Hitbox = Hitbox.new()
+	crystal.position = point
+	crystal.collision_layer = 16
+	crystal.collision_mask = 0
+	crystal.monitoring = false
+	crystal.pogo_able = true
+	var slash_target: CollisionShape2D = _rectangle_collider(Vector2(34, 44))
+	slash_target.position.y = 11
+	crystal.add_child(slash_target)
+	var contact: Hitbox = Hitbox.new()
+	contact.collision_layer = 0
+	contact.collision_mask = 2
+	contact.damage = 2
+	contact.hit_while_overlapping = true
+	contact.add_child(_rectangle_collider(Vector2(10, 25)))
+	crystal.add_child(contact)
+	var art: Sprite2D = Sprite2D.new()
+	art.texture = CRYSTAL
+	art.scale = Vector2(36, 62) / CRYSTAL.get_size()
+	art.position.y = 13
+	art.modulate = Color("#a6ffdf")
+	CaveRoomEffects.keep_lit(art)
+	crystal.add_child(art)
+	add_child(crystal)
+
+
+func _rectangle_collider(size: Vector2) -> CollisionShape2D:
+	var rectangle: RectangleShape2D = RectangleShape2D.new()
+	rectangle.size = size
+	var collider: CollisionShape2D = CollisionShape2D.new()
+	collider.shape = rectangle
+	return collider
+
+
+func _add_trigger(bounds: Rect2, callback: Callable) -> Area2D:
+	var area: Area2D = Area2D.new()
+	area.position = bounds.get_center()
+	area.collision_layer = 32
+	area.collision_mask = 2
+	area.add_child(_rectangle_collider(bounds.size))
+	area.body_entered.connect(callback)
+	add_child(area)
+	return area
+
+
+func _on_spike_impact(surface: StaticBody2D, point: Vector2) -> void:
+	if not _breakable.has(surface):
+		return
+	_breakable.erase(surface)
+	surface.set_deferred(&"collision_layer", 0)
+	surface.queue_free()
+	if _floor_traps.has(surface):
+		_floor_traps[surface].queue_free()
+		_floor_traps.erase(surface)
+	_scatter_stone(point)
+
+
+func _scatter_stone(point: Vector2) -> void:
+	var debris: CPUParticles2D = CPUParticles2D.new()
+	debris.position = point
+	debris.emitting = false
+	debris.amount = 18
+	debris.one_shot = true
+	debris.lifetime = 0.55
+	debris.explosiveness = 1.0
+	debris.direction = Vector2.UP
+	debris.spread = 82.0
+	debris.gravity = Vector2(0.0, 430.0)
+	debris.initial_velocity_min = 45.0
+	debris.initial_velocity_max = 210.0
+	debris.scale_amount_min = 2.0
+	debris.scale_amount_max = 5.0
+	debris.color = Color("#756978")
+	debris.finished.connect(debris.queue_free)
+	add_child(debris)
+	debris.emitting = true
+
+
+func _on_floor_spikes_entered(body: Node2D) -> void:
+	if body == _player and not _finished:
+		_player.take_damage(2)
+
+
+func _on_exit_entered(body: Node2D) -> void:
+	if body != _player or _finished:
+		return
+	_finished = true
+	_player.set_controls_enabled(false)
+	_hint.text = "Level complete" if _flow != null else "Level complete · Press Jump to replay"
+	if _flow != null:
+		_flow.call_deferred(&"advance")
+	else:
+		cleared.emit()
+
+
+func _on_player_died() -> void:
+	_finished = true
+	_hint.text = "Ori fell · Press Jump to retry"
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _finished or not event.is_action_pressed(&"jump") or event.is_echo():
+		return
+	if _flow == null:
+		get_tree().reload_current_scene()
+	elif _player.is_dead():
+		_flow.call_deferred(&"retry_current")
+
+
+func _on_health_changed(current: int, maximum: int) -> void:
+	_vitality.text = "VITALITY   %d / %d" % [current, maximum]
+
+
+func _build_hud() -> void:
+	var ui: CanvasLayer = CanvasLayer.new()
+	add_child(ui)
+	_vitality = Label.new()
+	_vitality.position = Vector2(70, 35)
+	ui.add_child(_vitality)
+	_hint = Label.new()
+	_hint.position = Vector2(300, 35)
+	_hint.size.x = 680
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.text = "Level 3 · Head left and dash past the falling spikes"
+	ui.add_child(_hint)
+	CaveRoomEffects.add_controls(ui)
+
+
+func _draw() -> void:
+	for bounds: Rect2 in [
+		Rect2(175, 32, 95, 145), Rect2(492, 32, 105, 158), Rect2(793, 256, 62, 105),
+		Rect2(1040, 160, 105, 146), Rect2(1490, 160, 88, 132), Rect2(1700, 160, 103, 136),
+		Rect2(1900, 160, 94, 128), Rect2(2250, 160, 90, 145), Rect2(2662, 32, 104, 153),
+		Rect2(2942, 128, 75, 136), Rect2(3135, 160, 70, 147), Rect2(3290, 160, 116, 159),
+	]:
+		draw_texture_rect(ROOTS, bounds, false, Color("#8a9685", 0.80))
+	for bounds: Rect2 in [
+		Rect2(185, 652, 256, 158), Rect2(708, 630, 345, 187), Rect2(1300, 658, 315, 143),
+		Rect2(1995, 642, 267, 166), Rect2(2810, 656, 312, 133), Rect2(3178, 635, 222, 156),
+	]:
+		draw_texture_rect(CHASM_ROCK, bounds, false, Color("#414555", 0.55))
+	for point: Vector2 in POGO_CRYSTALS:
+		draw_circle(point, 28.0, Color("#6edec6", 0.11), true, -1.0, true)
+		draw_arc(point, 19.0, PI, TAU, 21, Color("#9be2d6", 0.54), 1.4, true)
+	var crown: Vector2 = EXIT - Vector2(0, 34)
+	var glow: Color = Color("#91c2c3")
+	draw_rect(Rect2(crown - Vector2(18, 0), Vector2(36, 34)), Color("#22232e"))
+	draw_arc(crown, 18.0, PI, TAU, 24, glow, 2.5, true)
+	for side: float in [-1.0, 1.0]:
+		var offset: Vector2 = Vector2(side * 18.0, 0)
+		draw_line(crown + offset, EXIT + offset, glow, 2.5, true)
+	draw_circle(crown + Vector2(0, 9), 4.5, glow, true, -1.0, true)

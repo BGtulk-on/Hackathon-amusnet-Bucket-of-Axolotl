@@ -5,6 +5,7 @@ extends Node2D
 signal goal_reached
 
 const TerrainSelector = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
+const CAVE_GALLERY: Texture2D = preload("res://assets/environments/backdrops/cave_gallery.webp")
 const ATLAS_SOURCE_ID: int = 0
 const ROOM_BOUNDS: Rect2i = Rect2i(0, 0, 1344, 816)
 
@@ -43,12 +44,16 @@ const MAP_LAYOUT: Array[String] = [
 @onready var _camera: Camera2D = %PreviewCamera
 @onready var _darkness: CanvasModulate = %DarknessModulate
 @onready var _world_prompts: Node2D = %WorldPrompts
+@onready var _background: ColorRect = $Background
 
 var _player: Node2D = null
 var _goal_triggered: bool = false
 
 
 func _ready() -> void:
+	CaveDressing.set_backdrop(_background, CAVE_GALLERY, Vector3(0.80, 0.82, 0.88))
+	_add_cave_dressing()
+
 	if _tile_map != null and _tile_map.get_used_cells().is_empty():
 		_build_terrain()
 
@@ -58,6 +63,7 @@ func _ready() -> void:
 		return
 
 	if _darkness != null:
+		_darkness.color = Color("#4d5063")
 		_darkness.visible = true
 
 	_configure_camera()
@@ -66,6 +72,41 @@ func _ready() -> void:
 
 	if _goal_zone != null:
 		_goal_zone.body_entered.connect(_on_goal_zone_body_entered)
+
+
+func _add_cave_dressing() -> void:
+	var detail: CaveDressing = CaveDressing.new()
+	detail.pillars = [
+		Rect2(97, 541, 86, 227), Rect2(332, 498, 112, 270),
+		Rect2(571, 523, 104, 245), Rect2(830, 473, 122, 295),
+		Rect2(1189, 475, 104, 293), Rect2(407, 243, 73, 189),
+		Rect2(960, 216, 82, 216),
+	]
+	detail.roots = [
+		Rect2(38, 48, 99, 117), Rect2(260, 48, 111, 144),
+		Rect2(517, 96, 118, 112), Rect2(791, 96, 106, 153),
+		Rect2(1183, 144, 91, 144), Rect2(305, 528, 103, 132),
+		Rect2(503, 480, 136, 126), Rect2(687, 480, 115, 137),
+		Rect2(979, 480, 90, 118),
+	]
+	detail.rubble = [
+		Rect2(54, 734, 70, 34), Rect2(199, 742, 46, 26), Rect2(363, 735, 74, 33),
+		Rect2(570, 733, 83, 35), Rect2(875, 732, 105, 36), Rect2(1235, 735, 59, 33),
+		Rect2(876, 401, 58, 31), Rect2(678, 410, 48, 22),
+	]
+	detail.moss = [
+		Rect2(155, 756, 74, 17), Rect2(290, 753, 80, 20), Rect2(487, 756, 111, 14),
+		Rect2(720, 755, 102, 18), Rect2(1057, 751, 106, 18),
+		Rect2(446, 420, 87, 16), Rect2(931, 419, 86, 15), Rect2(782, 323, 63, 17),
+	]
+	detail.mushrooms = [
+		Vector3(83, 768, 17), Vector3(188, 768, 21), Vector3(319, 768, 24),
+		Vector3(512, 768, 22), Vector3(688, 768, 16), Vector3(805, 768, 20),
+		Vector3(953, 768, 26), Vector3(1176, 768, 21), Vector3(1271, 768, 16),
+		Vector3(318, 432, 15), Vector3(501, 432, 19), Vector3(761, 432, 13),
+		Vector3(969, 432, 17), Vector3(365, 240, 12), Vector3(832, 336, 13),
+	]
+	add_child(detail)
 
 
 func _setup_prompt_hover() -> void:
