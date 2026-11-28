@@ -3,7 +3,8 @@ extends Node2D
 signal cleared
 
 const ORI: PackedScene = preload("res://core/player/player.tscn")
-const CAVE_BACKGROUND: Shader = preload("res://levels/cave_background.gdshader")
+const CAVE_PANORAMA: Texture2D = preload("res://levels/level_3/abyss_cavern.webp")
+const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
 const ATLAS: Texture2D = preload("res://assets/environments/modular/terrain_expansion/terrain_atlas_47_256.png")
 const SELECTOR: Script = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
 const FLOOR_SPIKES: Texture2D = preload("res://assets/environments/modular/details/spikes/stalagmites_12.png")
@@ -74,9 +75,12 @@ func _physics_process(_delta: float) -> void:
 
 func _add_backdrop() -> void:
 	var material_override: ShaderMaterial = ShaderMaterial.new()
-	material_override.shader = CAVE_BACKGROUND
-	material_override.set_shader_parameter(&"cave_offset", 0.67)
-	var backdrop: ColorRect = ColorRect.new()
+	material_override.shader = ABYSS_ATMOSPHERE
+	material_override.set_shader_parameter(&"void_height", VOID_Y / SIZE.y)
+	var backdrop: TextureRect = TextureRect.new()
+	backdrop.name = &"CavernBackdrop"
+	backdrop.texture = CAVE_PANORAMA
+	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	backdrop.size = SIZE
 	backdrop.z_index = -20
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -264,9 +268,6 @@ func _build_hud() -> void:
 
 
 func _draw() -> void:
-	for band: int in range(8):
-		var color: Color = Color("#07060b").lerp(Color("#020205"), float(band) / 7.0)
-		draw_rect(Rect2(0, VOID_Y + band * 24, SIZE.x, 24), color)
 	var crown: Vector2 = EXIT - Vector2(0, 34)
 	var glow: Color = Color("#91c2c3")
 	draw_rect(Rect2(crown - Vector2(18, 0), Vector2(36, 34)), Color("#22232e"))
