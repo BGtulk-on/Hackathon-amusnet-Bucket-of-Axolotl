@@ -7,7 +7,6 @@ const VINES: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/detai
 const LANTERN_MUSHROOM: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/mushrooms/glowing_mushroom_43.png")
 const CELL: float = 50.0
 const ORIGIN: Vector2 = Vector2(40.0, 10.0)
-const SPAWN: Vector2 = Vector2(152.0, 634.0)
 const EXIT: Vector2 = Vector2(161.0, 210.0)
 # Grid coordinates match the reference's descending shelf and lower stair run.
 const STONE: Array[Rect2i] = [
@@ -15,11 +14,17 @@ const STONE: Array[Rect2i] = [
 	Rect2i(1, 4, 5, 3), Rect2i(6, 5, 5, 2), Rect2i(11, 6, 6, 1),
 	Rect2i(22, 7, 1, 1),
 	Rect2i(1, 13, 6, 1), Rect2i(7, 12, 6, 2), Rect2i(13, 11, 6, 3), Rect2i(19, 10, 4, 4),
-	Rect2i(22, 8, 1, 1),
 ]
+const UPPER_LANDING_TREAD: int = 5
 const PERCH_TREAD: int = 6
+const LOWER_APPROACH_TREAD: int = 10
 const MUSHROOM_TREADS: Array[int] = [3, 4, 5, PERCH_TREAD, 10, 9, 8]
 const MUSHROOM_INSET: float = 24.0
+const LOWER_ROUTE_HINT: String = "Level 2 · Climb the lower stairs"
+const WALL_JUMP_HINT: String = "Jump into the marked wall · Jump again to kick left"
+const EXIT_HINT: String = "Follow the upper stairs to the gate"
+
+@export var spawn_position: Vector2 = Vector2(152.0, 634.0)
 
 var _player: Player
 var _vitality: Label
@@ -39,13 +44,26 @@ func _ready() -> void:
 	_player = ORI.instantiate() as Player
 	_player.set_script(StairPlayer)
 	_plant_mushrooms()
-	_player.position = SPAWN
+	_player.position = spawn_position
 	_player.health_changed.connect(_on_health_changed)
 	_player.died.connect(_on_player_died)
 	add_child(_player)
 	var health: Health = _player.get_node("Health")
 	_on_health_changed(health.current, health.max_health)
 	_add_exit()
+
+
+func _process(_delta: float) -> void:
+	if _finished:
+		return
+	var upper_floor: float = ORIGIN.y + float(STONE[UPPER_LANDING_TREAD].position.y) * CELL
+	var approach: float = ORIGIN.x + float(STONE[LOWER_APPROACH_TREAD].position.x) * CELL
+	if _player.is_on_floor() and _player.position.y <= upper_floor + 1.0:
+		_hint.text = EXIT_HINT
+	elif _player.position.x >= approach:
+		_hint.text = WALL_JUMP_HINT
+	elif _player.is_on_floor():
+		_hint.text = LOWER_ROUTE_HINT
 
 
 func _plant_mushrooms() -> void:
@@ -88,10 +106,12 @@ func _build_stone() -> void:
 
 
 func _mark_kick_wall() -> void:
-	for y: float in [395.0, 417.0, 439.0]:
+	var perch: Rect2i = STONE[PERCH_TREAD]
+	var face: Vector2 = ORIGIN + Vector2(perch.position) * CELL
+	for offset: float in [11.0, 25.0, 39.0]:
+		var tip: Vector2 = face + Vector2(-11.0, offset)
 		var mark: Line2D = Line2D.new()
-		mark.points = PackedVector2Array([Vector2(1143, y + 5.0), Vector2(1152, y),
-			Vector2(1143, y - 5.0)])
+		mark.points = PackedVector2Array([tip + Vector2(7.0, 5.0), tip, tip + Vector2(7.0, -5.0)])
 		mark.width = 2.0
 		mark.default_color = Color("#9ebdbe")
 		mark.antialiased = true
@@ -171,7 +191,7 @@ func _build_hud() -> void:
 	_hint.position = Vector2(345, 26)
 	_hint.size = Vector2(590, 30)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.text = "Jump against the marked wall · Jump again to kick off"
+	_hint.text = LOWER_ROUTE_HINT
 	_hint.add_theme_color_override(&"font_color", Color("#f3ddd0"))
 	ui.add_child(_hint)
 
@@ -186,7 +206,7 @@ func _draw() -> void:
 		draw_circle(point, 1.0, Color("#ab8199", 0.27), true, -1.0, true)
 	for x: float in [315.0, 765.0, 986.0]:
 		draw_texture_rect(VINES, Rect2(x, 55, 52, 105), false, Color("#8f9485", 0.65))
-	for point: Vector2 in [Vector2(229, 657), Vector2(395, 307), Vector2(1025, 506)]:
+	for point: Vector2 in [Vector2(229, 657), Vector2(1025, 506)]:
 		draw_circle(point + Vector2(0, -12), 22.0, Color("#d9ad78", 0.13), true, -1.0, true)
 		draw_texture_rect(LANTERN_MUSHROOM, Rect2(point - Vector2(8, 20), Vector2(16, 20)), false)
 	var crown: Vector2 = EXIT - Vector2(0, 45)

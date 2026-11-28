@@ -1,6 +1,6 @@
 extends Node
 
-const LEVEL: PackedScene = preload("res://levels/first_level/first_level.tscn")
+const LEVEL: PackedScene = preload("res://levels/level_2/level_2.tscn")
 
 class FlowProbe extends Node:
 	var advances: int = 0
@@ -92,6 +92,21 @@ func _run() -> void:
 		"a second press out in the open cannot launch Ori")
 	Input.action_release(&"jump")
 
+	ori.respawn_at(Vector2(1004, 510))
+	await _frames(5)
+	Input.action_press(&"move_left")
+	Input.action_press(&"jump")
+	await _frames(23)
+	Input.action_press(&"dash")
+	await _frames(4)
+	_check(ori.velocity.x < -500.0, "Ori can still air dash in Level 2")
+	Input.action_release(&"dash")
+	Input.action_release(&"move_left")
+	Input.action_release(&"jump")
+	await _frames(45)
+	_check(ori.is_on_floor() and ori.position.y > 500.0,
+		"an air dash cannot bypass the wall kick to the upper shelf")
+
 	room.queue_free()
 	await _frames(2)
 	room = LEVEL.instantiate() as Node2D
@@ -105,6 +120,9 @@ func _run() -> void:
 		await _jump_to(ori, step.y)
 	_check(absf(ori.position.y - 510.0) < 3.0, "Ori can climb the three lower stairs")
 	await _walk_to(ori, 1004)
+	await _frames(3)
+	var hint: Label = room.get("_hint")
+	_check(hint.text.contains("kick left"), "the approach shows the wall-jump prompt")
 
 	Input.action_press(&"move_right")
 	Input.action_press(&"jump")
@@ -118,16 +136,17 @@ func _run() -> void:
 	await _frames(7)
 	_check(ori.is_on_wall_only() and ori.velocity.y <= 125.0,
 		"holding toward the wall slows the descent before takeoff")
-	Input.action_press(&"jump")
-	await _frames(2)
-	_check(ori.velocity.x < -300.0 and ori.velocity.y < -550.0,
-		"jumping against the wall kicks Ori up and left")
 	Input.action_release(&"move_right")
 	Input.action_press(&"move_left")
+	Input.action_press(&"jump")
+	await _frames(3)
+	_check(ori.velocity.x < -300.0 and ori.velocity.y < -550.0,
+		"pressing left and jump together kicks Ori away from the wall")
 	await _walk_to(ori, 840.0)
 	await _frames(34)
 	Input.action_release(&"jump")
 	_check(absf(ori.position.y - 310.0) < 3.0, "the wall kick clears the gap to the upper stairs")
+	_check(hint.text.contains("to the gate"), "the upper stairs show the exit prompt")
 	for step: Vector2 in [Vector2(628, 541), Vector2(378, 286)]:
 		await _walk_to(ori, step.x)
 		await _jump_to(ori, step.y)
@@ -136,7 +155,7 @@ func _run() -> void:
 	room.free()
 	await _check_flow()
 	if _failures == 0:
-		print("First level checks passed.")
+		print("Level 2 checks passed.")
 	get_tree().quit(_failures)
 
 

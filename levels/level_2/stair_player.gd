@@ -4,17 +4,26 @@ extends Player
 const WALL_FALL_SPEED: float = 125.0
 const WALL_KICK: Vector2 = Vector2(380.0, -675.0)
 const KICK_LOCK: float = 0.18
+const WALL_GRACE_TIME: float = 0.075
 
 var _last_wall: float = 0.0
+var _contact_wall: float = 0.0
+var _wall_grace_left: float = 0.0
 var _kick_left: float = 0.0
 var _wall_direction: float = 0.0
 
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
+	# Keep the kick available briefly when the player steers away from the wall.
+	_wall_grace_left = maxf(_wall_grace_left - delta, 0.0)
+	if is_on_wall_only():
+		_contact_wall = signf(get_wall_normal().x)
+		_wall_grace_left = WALL_GRACE_TIME
 	_kick_left = maxf(_kick_left - delta, 0.0)
 	if is_on_floor():
 		_last_wall = 0.0
+		_wall_grace_left = 0.0
 		_kick_left = 0.0
 	if _state_machine.get_state_name() == &"Jump":
 		try_jump()
@@ -37,13 +46,16 @@ func apply_horizontal(multiplier: float = 1.0) -> void:
 func try_jump() -> bool:
 	if super.try_jump():
 		return true
-	if is_dead() or not _controls_enabled or not is_on_wall_only() or _jump_buffer_left <= 0.0:
+	if is_dead() or not _controls_enabled or is_on_floor() or _jump_buffer_left <= 0.0:
 		return false
-	var wall: float = signf(get_wall_normal().x)
+	var wall: float = signf(get_wall_normal().x) if is_on_wall_only() else 0.0
+	if wall == 0.0 and _wall_grace_left > 0.0:
+		wall = _contact_wall
 	if wall == 0.0 or wall == _last_wall:
 		return false
 	_last_wall = wall
 	_wall_direction = wall
+	_wall_grace_left = 0.0
 	_kick_left = KICK_LOCK
 	_jump_buffer_left = 0.0
 	velocity = Vector2(WALL_KICK.x * wall, WALL_KICK.y)
@@ -54,6 +66,7 @@ func try_jump() -> bool:
 
 func respawn_at(spawn_position: Vector2) -> void:
 	_last_wall = 0.0
+	_wall_grace_left = 0.0
 	_kick_left = 0.0
 	super.respawn_at(spawn_position)
 
