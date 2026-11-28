@@ -49,10 +49,10 @@ var _lifts: Array[ChamberLift] = []
 var _debris: Array[Rect2] = []
 var _debris_time: float = 0.0
 
-@onready var _layout: Node2D = $Layout
-@onready var _backdrop: TextureRect = $Layout/Backdrop
-@onready var _spawn: Marker2D = $Layout/PlayerSpawn
-@onready var _boss_anchor: Marker2D = $Layout/BossAnchor
+# Terrain parent: Layout when the scene has one (authored in 1280x720 and scaled up in challenge
+# modes), otherwise the arena itself (authored directly at the canvas size).
+var _layout: Node2D
+var _backdrop: TextureRect
 
 
 func _ready() -> void:
@@ -62,13 +62,18 @@ func _ready() -> void:
 	if challenge_mode:
 		_previous_canvas = get_window().content_scale_size
 		get_window().content_scale_size = Vector2i(1920, 1080)
-	# The layout is authored in 1280x720 space; challenge modes play it at 1920x1080.
-	_layout.scale = Vector2.ONE * _layout_scale
+	_layout = get_node_or_null("Layout") as Node2D
+	if _layout != null:
+		# The Layout is authored in 1280x720 space; challenge modes play it at 1920x1080.
+		_layout.scale = Vector2.ONE * _layout_scale
+	else:
+		_layout = self
+	_backdrop = find_child("Backdrop", true, false) as TextureRect
 	_setup_backdrop()
 	_setup_terrain()
 	_setup_hud()
 	_player = player_scene.instantiate() as Node2D if player_scene != null else PRACTICE_PLAYER.new()
-	_player.position = to_local(_spawn.global_position)
+	_player.position = _spawn_position()
 	if _player is Player:
 		_setup_ori(_player as Player)
 	elif player_scene == null:
@@ -84,8 +89,7 @@ func _ready() -> void:
 		_on_player_health(hp.current, hp.max_health)
 
 	_boss = boss_scene.instantiate() as Eclipse
-	_boss.position = to_local(_boss_anchor.global_position)
-	_boss.scale = Vector2.ONE * _layout_scale
+	_place_boss()
 	_boss.challenge_mode = challenge_mode
 	_boss.cataclysm = difficulty == Difficulty.CATACLYSM
 	if opening_trial:
@@ -103,11 +107,13 @@ func _ready() -> void:
 
 	if practice_enemy:
 		_enemy = PRACTICE_ENEMY.instantiate() as Node2D
-		_enemy.position = to_local(_layout.to_global(Vector2(1020, 600)))
+		_enemy.position = _layout_point(Vector2(1020, 600))
 		add_child(_enemy)
 
 
 func _setup_backdrop() -> void:
+	if _backdrop == null or _backdrop.texture == null:
+		return
 	var tint: Vector3 = Vector3(0.79, 0.83, 0.92)
 	if difficulty == Difficulty.CATACLYSM:
 		tint = Vector3(0.88, 0.76, 0.92)
@@ -174,6 +180,36 @@ func _lift_on(section: FloorSection) -> ChamberLift:
 		if is_instance_valid(lift) and lift.get_node_or_null(lift.floor_section) == section:
 			return lift
 	return null
+
+
+## Where the player starts: a PlayerSpawn or SpawnPoint marker, else the classic left flank.
+func _spawn_position() -> Vector2:
+	for marker_name: String in ["PlayerSpawn", "SpawnPoint"]:
+		var marker: Node2D = find_child(marker_name, true, false) as Node2D
+		if marker != null:
+			return to_local(marker.global_position)
+	return _layout_point(Vector2(186, 580))
+
+
+## Puts the boss at a BossAnchor marker, or where an Eclipse was placed in the editor. A placed
+## Eclipse only marks position and scale: it is replaced by the boss this arena configures.
+func _place_boss() -> void:
+	_boss.position = _layout_point(Vector2(640, 620))
+	_boss.scale = Vector2.ONE * _layout_scale
+	var anchor: Node2D = find_child("BossAnchor", true, false) as Node2D
+	if anchor != null:
+		_boss.position = to_local(anchor.global_position)
+	for child: Node in get_children():
+		if child is Eclipse and child != _boss:
+			var placed: Eclipse = child as Eclipse
+			_boss.position = to_local(placed.global_position)
+			_boss.scale = placed.global_scale
+			_discard(placed)
+
+
+## A point in classic 1280x720 layout units, in arena space.
+func _layout_point(point: Vector2) -> Vector2:
+	return to_local(_layout.to_global(point)) if _layout != self else point * _layout_scale
 
 
 func _setup_ori(ori: Player) -> void:
