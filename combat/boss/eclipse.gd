@@ -32,7 +32,6 @@ const LOCK_TIME: float = 0.48
 const JAB_ROOT: Vector2 = Vector2(-57, -92)
 const JAB_WIDTH: float = 34.0
 const FAULT_HALF_WIDTH: float = 77.0
-const FAULT_HEIGHT: float = 72.0
 const FAULT_LOCK_TIME: float = 0.63
 const INK: Color = Color("#181424")
 const SHELL: Color = Color("#59415e")
@@ -41,6 +40,7 @@ const AMBER: Color = Color("#ffb76b")
 const CYAN: Color = Color("#82e4ff")
 const VIOLET: Color = Color("#d9a0ff")
 const CRIMSON: Color = Color("#ff7e84")
+const VEIN: Color = Color("#c8162a")
 const RIFT_COLOR: Color = Color("#eea7fb")
 const SWEEP_COLOR: Color = Color("#ff9f5f")
 const RIFT_BEAT: float = 0.57
@@ -98,12 +98,16 @@ var _orb: CinderOrb
 var _clock: float = 0.0
 var _hurt_flash: float = 0.0
 var _started: bool = false
+var _fault_fx: FaultEruption
 
 @onready var _weak_point_hurtbox: Area2D = $CrownHurtbox
 
 
 func _ready() -> void:
 	_random.randomize()
+	_fault_fx = FaultEruption.new()
+	_fault_fx.half_width = FAULT_HALF_WIDTH
+	add_child(_fault_fx)
 	if challenge_mode:
 		_fit_rooted_body()
 		var collider: CollisionShape2D = _weak_point_hurtbox.get_node("CollisionShape2D")
@@ -332,8 +336,11 @@ func _physics_process(delta: float) -> void:
 		Phase.FAULT_WINDUP:
 			if _remaining > FAULT_LOCK_TIME:
 				_aim_fault()
+			elif _remaining + delta > FAULT_LOCK_TIME:
+				_emit_event(&"camera_shake_requested", [2.5, 0.12])
+			_fault_fx.warn(_fault_x, _remaining <= FAULT_LOCK_TIME, 1.0 - _remaining / _duration)
 		Phase.FAULT:
-			_check_limb_paths(_fault_paths(), 9.0)
+			_check_limb_paths(_fault_paths(), FaultEruption.HIT_WIDTH)
 		Phase.RIFT, Phase.SWEEP:
 			_check_pattern()
 		Phase.PINCER_WINDUP:
@@ -589,6 +596,12 @@ func _enter(phase: Phase, seconds: float) -> void:
 	_phase = phase
 	_duration = seconds
 	_remaining = seconds
+	if _fault_fx == null:
+		pass
+	elif phase == Phase.FAULT:
+		_fault_fx.erupt(_fault_x)
+	elif phase != Phase.FAULT_WINDUP:
+		_fault_fx.retract()
 	if challenge_mode:
 		if phase in [Phase.INTRO, Phase.REST, Phase.DEFEATED]:
 			_weak_point = WeakPoint.NONE
@@ -683,7 +696,6 @@ func _emit_event(event: StringName, arguments: Array) -> void:
 
 func _draw() -> void:
 	var fallen: bool = _phase == Phase.DEFEATED
-	var palette: Color = SHELL.darkened(0.43) if fallen else SHELL
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.25))
 	draw_circle(Vector2.ZERO, 119.0, INK)
 	draw_set_transform(Vector2.ZERO)
@@ -692,37 +704,24 @@ func _draw() -> void:
 	if not front_limbs:
 		_draw_tentacles(fallen)
 
-	draw_colored_polygon(PackedVector2Array(BODY_OUTLINE), INK)
-	for index: int in range(9):
-		var height: float = float(index) / 8.0
-		var center: Vector2 = Vector2(0, -lerpf(20.0, 281.0, height))
-		var radius: float = lerpf(70.0, 44.0, height)
-		draw_set_transform(center, 0.0, Vector2(1.0, 0.56))
-		draw_circle(Vector2.ZERO, radius, INK, true, -1.0, true)
-		draw_circle(Vector2(0, -4), radius - 3.0, palette.darkened(0.18), true, -1.0, true)
-		draw_arc(Vector2(0, -9), radius - 7.0, 0.15, PI - 0.15, 36, FLESH.darkened(0.23), 4.0, true)
-		draw_arc(Vector2(0, -9), radius - 13.0, 0.25, PI - 0.25, 36, palette.lightened(0.12), 2.0, true)
-		draw_set_transform(Vector2.ZERO)
-		var seam: Color = Color("#dfba9a").darkened(height * 0.15)
-		draw_colored_polygon(PackedVector2Array([
-			center + Vector2(-5, -11), center + Vector2(0, -18),
-			center + Vector2(5, -11), center + Vector2(0, -3),
-		]), seam)
-	draw_circle(CROWN, 43.0, INK, true, -1.0, true)
-	draw_arc(CROWN, 39.0, -PI, PI, 64, FLESH.darkened(0.10), 3.0, true)
+	var body_tint: Color = Color(0.42, 0.38, 0.46) if fallen else Color.WHITE
+	body_tint = body_tint.lerp(Color(2.2, 1.7, 1.7), _hurt_flash / 0.18)
+	var breath: float = 0.0 if fallen else sin(_clock * 1.9) * 0.008
+	EclipseArt.draw_body(self, body_tint, breath)
 
-	var glow: Color = CRIMSON if is_desperate() else Color("#db80a3")
+	# The painted eye is the crown weak point.
+	var eye: Vector2 = EclipseArt.eye(breath)
+	var glow: Color = CRIMSON if is_desperate() else Color("#ff2b3d")
 	if fallen:
 		glow = Color("#463649")
+	var beat: float = 0.5 + 0.5 * sin(_clock * (7.0 if is_desperate() else 3.0))
+	draw_circle(eye, 30.0, Color(glow, 0.08 + 0.07 * beat), true, -1.0, true)
+	draw_circle(eye, 16.0, Color(glow, 0.14 + 0.10 * beat), true, -1.0, true)
 	if is_crown_open():
-		glow = Color("#ffdc86").lerp(Color.WHITE, _hurt_flash / 0.18)
-		draw_arc(CROWN, 36.0 + sin(_clock * 11.0) * 3.0, 0.0, TAU, 40, glow, 2.0, true)
-	draw_circle(CROWN, 26.0, INK, true, -1.0, true)
-	draw_colored_polygon(PackedVector2Array([
-		CROWN + Vector2(-23, 0), CROWN + Vector2(0, -13),
-		CROWN + Vector2(23, 0), CROWN + Vector2(0, 13),
-	]), glow)
-	draw_line(CROWN + Vector2(0, -9), CROWN + Vector2(0, 9), INK, 4.0, true)
+		var open: Color = Color("#ffdc86").lerp(Color.WHITE, _hurt_flash / 0.18)
+		draw_circle(eye, 22.0, Color(open, 0.22), true, -1.0, true)
+		draw_arc(eye, 36.0 + sin(_clock * 11.0) * 3.0, 0.0, TAU, 40, open, 2.0, true)
+		draw_arc(eye, 24.0, 0.0, TAU, 40, Color(open, 0.7), 1.5, true)
 	if front_limbs:
 		_draw_tentacles(fallen)
 	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP, Phase.FEINT]:
@@ -736,8 +735,6 @@ func _draw() -> void:
 		draw_arc(_pincer_target, PINCER_WIDTH * 0.5, 0.0, TAU, 28, tint, 2.5, true)
 	elif _phase == Phase.PINCER:
 		_draw_attack_paths(_pincer_paths(), VIOLET, PINCER_WIDTH)
-	elif _phase in [Phase.FAULT_WINDUP, Phase.FAULT]:
-		_draw_fault()
 	elif _phase in [Phase.RIFT_WINDUP, Phase.RIFT, Phase.SWEEP_WINDUP, Phase.SWEEP]:
 		_draw_pattern()
 	if challenge_mode and not fallen:
@@ -829,14 +826,17 @@ func _draw_tentacles(fallen: bool) -> void:
 				magic_tip = WEAK_POINT_POSITIONS[_weak_point]
 				magic_joint = Vector2(119, -9)
 
-	_draw_limb(jab_root, jab_joint, jab_tip, SHELL if fallen else FLESH, 23.0)
-	_draw_limb(Vector2(31, -35), magic_joint, magic_tip, SHELL, 17.0)
-	var claw_color: Color = FLESH
-	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP, Phase.JAB]:
+	var claw_color: Color = VEIN
+	if fallen:
+		claw_color = SHELL
+	elif _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP, Phase.JAB]:
 		claw_color = _jab_color()
 	elif _phase in [Phase.FAULT_WINDUP, Phase.FAULT]:
 		claw_color = CRIMSON
-	draw_circle(jab_tip, 9.0, claw_color, true, -1.0, true)
+	_draw_limb(jab_root, jab_joint, jab_tip, claw_color, 23.0)
+	_draw_limb(Vector2(31, -35), magic_joint, magic_tip,
+		SHELL if fallen else CYAN.darkened(0.35), 17.0, false)
+	draw_circle(jab_tip, 5.0, claw_color, true, -1.0, true)
 	if _phase == Phase.JAB_WINDUP and _echo_pending:
 		draw_arc(jab_tip, 16.0, 0.0, TAU, 24, claw_color, 2.0, true)
 		draw_arc(jab_tip, 23.0, 0.0, TAU, 24, claw_color, 2.0, true)
@@ -875,24 +875,6 @@ func _draw_jab_tell() -> void:
 func _draw_chevron(point: Vector2, wing: Vector2, color: Color) -> void:
 	draw_line(point, point - _direction * 18.0 + wing, color, 3.0, true)
 	draw_line(point, point - _direction * 18.0 - wing, color, 3.0, true)
-
-
-func _draw_fault() -> void:
-	var start: Vector2 = Vector2(_fault_x - FAULT_HALF_WIDTH, -2.0)
-	var end: Vector2 = Vector2(_fault_x + FAULT_HALF_WIDTH, -2.0)
-	if _phase == Phase.FAULT_WINDUP:
-		var locked: bool = _remaining <= FAULT_LOCK_TIME
-		var color: Color = Color(CRIMSON, 0.95 if locked else 0.55)
-		draw_rect(Rect2(start.x, -16.0, FAULT_HALF_WIDTH * 2.0, 14.0),
-			Color(CRIMSON, 0.23 if locked else 0.12))
-		draw_line(start, end, color, 3.0, true)
-		for index: int in range(7):
-			var point: Vector2 = start.lerp(end, float(index) / 6.0)
-			draw_line(point, point + Vector2(7, -9), color, 2.0, true)
-		return
-	draw_rect(Rect2(start.x, -FAULT_HEIGHT, FAULT_HALF_WIDTH * 2.0, FAULT_HEIGHT),
-		Color(CRIMSON, 0.22))
-	_draw_attack_paths(_fault_paths(), CRIMSON, 9.0)
 
 
 func _draw_pattern() -> void:
@@ -962,15 +944,8 @@ func _pattern_paths(strike: Rect2, elapsed: float) -> Array[PackedVector2Array]:
 
 
 func _fault_paths() -> Array[PackedVector2Array]:
-	var paths: Array[PackedVector2Array] = []
-	for index: int in range(5):
-		var x: float = _fault_x - FAULT_HALF_WIDTH + (float(index) + 0.5) * FAULT_HALF_WIDTH * 0.4
-		var root: Vector2 = Vector2(x, -2.0)
-		var height: float = FAULT_HEIGHT - float(index % 3) * 11.0
-		var bend: float = sin(_clock * 20.0 + index) * 9.0
-		paths.append(_limb_points(root, root + Vector2(-bend, -height * 0.46),
-			root + Vector2(bend, -height)))
-	return paths
+	# The painted floor claws report their own visible shafts.
+	return _fault_fx.claw_paths()
 
 
 func _limb_points(root: Vector2, joint: Vector2, tip: Vector2) -> PackedVector2Array:
@@ -987,17 +962,11 @@ func _draw_attack_paths(paths: Array[PackedVector2Array], color: Color, width: f
 
 
 func _draw_limb(root: Vector2, joint: Vector2, tip: Vector2, color: Color,
-		width: float) -> void:
-	_draw_limb_points(_limb_points(root, joint, tip), color, width)
+		width: float, spear: bool = true) -> void:
+	_draw_limb_points(_limb_points(root, joint, tip), color, width, spear)
 
 
-func _draw_limb_points(points: PackedVector2Array, color: Color, width: float) -> void:
-	draw_polyline(points, INK, width + 4.0, true)
-	draw_polyline(points, color.darkened(0.24), width, true)
-	draw_polyline(points, color, width * 0.64, true)
-	draw_polyline(points, color.lightened(0.28), maxf(width * 0.13, 1.0), true)
-	for index: int in range(3, points.size() - 1, 3):
-		var normal: Vector2 = (points[index + 1] - points[index - 1]).normalized().orthogonal()
-		var point: Vector2 = points[index] + normal * width * 0.20
-		draw_circle(point, maxf(width * 0.11, 1.2), color.darkened(0.45), true, -1.0, true)
-	draw_circle(points[-1], width * 0.5, color, true, -1.0, true)
+func _draw_limb_points(points: PackedVector2Array, color: Color, width: float,
+		spear: bool = true) -> void:
+	var shade: Color = Color(0.5, 0.46, 0.55) if _phase == Phase.DEFEATED else Color.WHITE
+	EclipseArt.draw_limb(self, points, color, width, shade, spear)

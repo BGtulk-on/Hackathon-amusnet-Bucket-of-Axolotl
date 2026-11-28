@@ -1,21 +1,15 @@
 extends Node2D
 
-const FORMATIONS: Array[Texture2D] = [
-	preload("res://assets/environments/modular/details/spikes/stalactite_15.png"),
-	preload("res://assets/environments/modular/details/spikes/stalactite_16.png"),
-	preload("res://assets/environments/modular/details/spikes/stalactite_17.png"),
-]
-const ROOF_SHADOW: Color = Color("#080c17", 0.93)
-const EDGE_SHADOW: Color = Color("#10182b", 0.68)
+const StoneFormation = preload("res://levels/level_3/stone_formation.gd")
 
 var _ledges: Array[Rect2] = []
-var _trap_mounts: PackedVector2Array = []
+var _trap_mounts: Array[Vector3] = []
 
 
 func set_terrain(stone: Dictionary[Vector2i, bool], cell: int, width: int,
 		traps: Array[Vector3]) -> void:
 	for trap: Vector3 in traps:
-		_trap_mounts.append(Vector2(trap.x, trap.y) * cell)
+		_trap_mounts.append(Vector3(trap.x * cell, trap.y * cell, trap.z * 12.0))
 	var left: int = 1
 	var depth: int = 0
 	for column: int in range(1, width - 1):
@@ -39,49 +33,26 @@ func _draw() -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 628
 	for ledge: Rect2 in _ledges:
-		_draw_formations(ledge, rng, true)
-		_draw_formations(ledge, rng, false)
-		_draw_roof_face(ledge, rng)
+		_draw_formations(ledge, rng, Vector2(0.31, 0.60), Vector2(8, 17))
+		_draw_formations(ledge, rng, Vector2(0.55, 1.02), Vector2(12, 27))
+		_draw_formations(ledge, rng, Vector2(0.82, 1.72), Vector2(19, 46))
 
 
-func _draw_formations(ledge: Rect2, rng: RandomNumberGenerator, recessed: bool) -> void:
+func _draw_formations(ledge: Rect2, rng: RandomNumberGenerator,
+		sizes: Vector2, spacing: Vector2) -> void:
 	var x: float = ledge.position.x + 12.0
 	while x < ledge.end.x - 8.0:
-		var width: float = rng.randf_range(20.0, 45.0) if recessed else rng.randf_range(32.0, 70.0)
-		var height: float = rng.randf_range(32.0, 69.0)
-		if not recessed and rng.randf() < 0.27:
-			height = rng.randf_range(76.0, 104.0)
+		var size: float = rng.randf_range(sizes.x, sizes.y)
+		var clearance: float = minf(x - ledge.position.x, ledge.end.x - x)
+		size = minf(size, clearance / 12.0)
 		var mount: Vector2 = Vector2(x, ledge.end.y)
-		# Leave a visible break in the stone fringe around each breakaway spike.
-		if _near_trap(mount, width * 0.5 + 14.0):
-			width *= 0.68
-			height *= 0.44 if recessed else 0.35
-		var texture: Texture2D = FORMATIONS[rng.randi_range(0, FORMATIONS.size() - 1)]
-		var tint: Color = Color("#647ba5") if recessed else Color("#3e527f")
-		tint = tint.lightened(rng.randf_range(0.0, 0.18))
-		var y: float = mount.y - (8.0 if recessed else 18.0)
-		draw_texture_rect(texture, Rect2(x - width * 0.5, y, width, height), false, tint)
-		x += rng.randf_range(20.0, 46.0) if recessed else rng.randf_range(22.0, 65.0)
+		if not _near_trap(mount, 12.0 * size):
+			StoneFormation.draw_stalactite(self, mount + Vector2(0, FallingSpike.MOUNT_OFFSET * size), size)
+		x += rng.randf_range(spacing.x, spacing.y)
 
 
 func _near_trap(mount: Vector2, clearance: float) -> bool:
-	for trap_mount: Vector2 in _trap_mounts:
-		if trap_mount.y == mount.y and absf(trap_mount.x - mount.x) < clearance:
+	for trap_mount: Vector3 in _trap_mounts:
+		if trap_mount.y == mount.y and absf(trap_mount.x - mount.x) < clearance + trap_mount.z:
 			return true
 	return false
-
-
-func _draw_roof_face(ledge: Rect2, rng: RandomNumberGenerator) -> void:
-	var left: Vector2 = Vector2(ledge.position.x, ledge.end.y)
-	var left_tint: Color = EDGE_SHADOW
-	while left.x < ledge.end.x:
-		var right_x: float = minf(left.x + rng.randf_range(14.0, 34.0), ledge.end.x)
-		var edge: float = ledge.end.y
-		if right_x < ledge.end.x:
-			edge += rng.randf_range(-3.0, 8.0)
-		var right: Vector2 = Vector2(right_x, edge)
-		var right_tint: Color = EDGE_SHADOW.darkened(rng.randf_range(0.0, 0.26))
-		var face: PackedVector2Array = [Vector2(left.x, 0), Vector2(right.x, 0), right, left]
-		draw_polygon(face, PackedColorArray([ROOF_SHADOW, ROOF_SHADOW, right_tint, left_tint]))
-		left = right
-		left_tint = right_tint

@@ -35,8 +35,8 @@ const SHOOTERS: Array[Array] = [
 ]
 
 @export var spawn_position: Vector2 = Vector2(142.0, 634.0)
-## Off only for route tests that walk Ori through without dodging.
-@export var spawn_shooters: bool = true
+## Optional variant. The campaign stairs run without spore mushrooms.
+@export var spawn_shooters: bool = false
 
 var _player: Player
 var _hint: Label
@@ -66,6 +66,7 @@ func _ready() -> void:
 	var vision: LimitedVision = LimitedVision.new()
 	vision.name = &"LimitedVision"
 	add_child(vision)
+	CaveRoomEffects.add_stage_overlay(self)
 
 
 func _add_shooters() -> void:

@@ -46,7 +46,7 @@ func _on_shattered() -> void:
 
 
 func _draw() -> void:
-	var tint: Color = Color("#9bf2d9") if _health.current == 2 else Color("#f6c9a1")
+	var tint: Color = Color("#cec1de") if _health.current == 2 else Color("#f6c9a1")
 	draw_texture_rect(CRYSTAL, Rect2(-SIZE * 0.5, SIZE), false, tint)
 	draw_set_transform(Vector2.ZERO, PI)
 	draw_texture_rect(CRYSTAL, Rect2(-SIZE * 0.5, SIZE), false, Color(tint, 0.79))
