@@ -1,28 +1,18 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://levels/common/platform_level.gd" id="1_level"]
+[ext_resource type="Script" path="res://levels/parkour/parkour_level_4.gd" id="1_level"]
 [ext_resource type="TileSet" path="res://levels/tilesets/stone_cave_47_tileset.tres" id="2_tileset"]
-[ext_resource type="PackedScene" path="res://levels/obstacles/falling_spike.tscn" id="3_falling"]
 [ext_resource type="PackedScene" path="res://core/player/player.tscn" id="4_player"]
 [ext_resource type="PackedScene" path="res://levels/obstacles/floor_spike.tscn" id="5_spike"]
 [ext_resource type="PackedScene" path="res://levels/obstacles/wall_turret.tscn" id="6_turret"]
 [ext_resource type="PackedScene" path="res://levels/guide/glow_mushroom.tscn" id="7_mushroom"]
 [ext_resource type="PackedScene" path="res://levels/guide/guide_butterfly.tscn" id="8_butterfly"]
 [ext_resource type="Texture2D" path="res://assets/environments/stone_cave/terrain/tiles/stone_fill.png" id="9_stone"]
-[ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/foliage/moss_patch_23.png" id="10_moss1"]
-[ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/foliage/moss_patch_24.png" id="11_moss2"]
-[ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/foliage/moss_patch_26.png" id="12_moss3"]
-[ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/foliage/hanging_vine_07.png" id="13_vine1"]
-[ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/foliage/hanging_vine_09.png" id="14_vine2"]
-[ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/foliage/hanging_vine_11.png" id="15_vine3"]
-[ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/foliage/ground_foliage_17.png" id="16_grass1"]
-[ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/foliage/ground_foliage_20.png" id="17_grass2"]
 [ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/rocks/rocks_09.png" id="18_rock1"]
 [ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/rocks/rocks_10.png" id="19_rock2"]
 [ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/rocks/rocks_07.png" id="20_rock3"]
 [ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/architecture/broken_pillar_left.png" id="21_pillar_l"]
 [ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/architecture/broken_pillar_right.png" id="22_pillar_r"]
-[ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/architecture/ruined_arch.png" id="23_arch"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_kill"]
 size = Vector2(3400, 200)
@@ -50,10 +40,8 @@ script = ExtResource("1_level")
 
 [node name="Backdrop" type="ColorRect" parent="."]
 z_index = -11
-offset_left = -400.0
-offset_top = -400.0
-offset_right = 3280.0
-offset_bottom = 3600.0
+offset_right = 1440.0
+offset_bottom = 1650.0
 mouse_filter = 2
 color = Color(0.035, 0.035, 0.04, 1)
 
@@ -86,22 +74,15 @@ rendering_quadrant_size = 8
 [node name="Exit" type="Node2D" parent="World"]
 position = Vector2(2160, 402)
 
-[node name="Arch" type="Sprite2D" parent="World/Exit"]
-z_index = -1
-modulate = Color(0.75, 0.75, 0.8, 1)
-scale = Vector2(1.15, 1.15)
-texture = ExtResource("23_arch")
-offset = Vector2(0, -88)
-
 [node name="Glow" type="Sprite2D" parent="World/Exit"]
-modulate = Color(0.6, 1, 0.9, 0.3)
+modulate = Color(0.72, 0.58, 0.94, 0.33)
 material = SubResource("CanvasItemMaterial_add")
-position = Vector2(0, -70)
-scale = Vector2(1.3, 1.5)
+position = Vector2(0, -15)
+scale = Vector2(1.2, 0.38)
 texture = SubResource("GradientTexture2D_exit")
 
 [node name="Decor" type="Node2D" parent="World"]
-modulate = Color(0.72, 0.82, 0.76, 1)
+modulate = Color(0.72, 0.73, 0.82, 1)
 
 [node name="PillarGoal" type="Sprite2D" parent="World/Decor"]
 z_index = -1
@@ -118,220 +99,6 @@ position = Vector2(130, 2002)
 scale = Vector2(0.7, 0.7)
 texture = ExtResource("22_pillar_r")
 offset = Vector2(0, -88)
-
-[node name="VineCeiling1" type="Sprite2D" parent="World/Decor"]
-position = Vector2(560, 80)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("14_vine2")
-offset = Vector2(0, 104)
-
-[node name="VineCeiling2" type="Sprite2D" parent="World/Decor"]
-position = Vector2(760, 80)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("13_vine1")
-offset = Vector2(0, 108)
-
-[node name="VineCeiling3" type="Sprite2D" parent="World/Decor"]
-position = Vector2(1340, 80)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("13_vine1")
-offset = Vector2(0, 108)
-
-[node name="VineCeiling4" type="Sprite2D" parent="World/Decor"]
-position = Vector2(1880, 80)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("15_vine3")
-offset = Vector2(0, 118)
-
-[node name="VineCeiling5" type="Sprite2D" parent="World/Decor"]
-position = Vector2(2520, 80)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("14_vine2")
-offset = Vector2(0, 104)
-
-[node name="VineBox1" type="Sprite2D" parent="World/Decor"]
-position = Vector2(520, 1440)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("13_vine1")
-offset = Vector2(0, 108)
-
-[node name="VineBox2" type="Sprite2D" parent="World/Decor"]
-position = Vector2(660, 1440)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("15_vine3")
-offset = Vector2(0, 118)
-
-[node name="VineShaft" type="Sprite2D" parent="World/Decor"]
-position = Vector2(1440, 1360)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("14_vine2")
-offset = Vector2(0, 104)
-
-[node name="VineL1a" type="Sprite2D" parent="World/Decor"]
-position = Vector2(160, 2080)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("15_vine3")
-offset = Vector2(0, 118)
-
-[node name="VineL1b" type="Sprite2D" parent="World/Decor"]
-position = Vector2(420, 2080)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("13_vine1")
-offset = Vector2(0, 108)
-
-[node name="VineM" type="Sprite2D" parent="World/Decor"]
-position = Vector2(1150, 2160)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("14_vine2")
-offset = Vector2(0, 104)
-
-[node name="VineN" type="Sprite2D" parent="World/Decor"]
-position = Vector2(1720, 2640)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("13_vine1")
-offset = Vector2(0, 108)
-
-[node name="VineP" type="Sprite2D" parent="World/Decor"]
-position = Vector2(2440, 1920)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("15_vine3")
-offset = Vector2(0, 118)
-
-[node name="VineR5" type="Sprite2D" parent="World/Decor"]
-position = Vector2(2520, 720)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("14_vine2")
-offset = Vector2(0, 104)
-
-[node name="VineGoal1" type="Sprite2D" parent="World/Decor"]
-position = Vector2(1980, 480)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("13_vine1")
-offset = Vector2(0, 108)
-
-[node name="VineGoal2" type="Sprite2D" parent="World/Decor"]
-position = Vector2(2380, 480)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("15_vine3")
-offset = Vector2(0, 118)
-
-[node name="MossSpawn" type="Sprite2D" parent="World/Decor"]
-position = Vector2(1120, 322)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("11_moss2")
-
-[node name="MossWindow" type="Sprite2D" parent="World/Decor"]
-position = Vector2(1000, 882)
-scale = Vector2(0.45, 0.45)
-texture = ExtResource("12_moss3")
-
-[node name="MossSafe" type="Sprite2D" parent="World/Decor"]
-position = Vector2(800, 962)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("10_moss1")
-
-[node name="MossLedge" type="Sprite2D" parent="World/Decor"]
-position = Vector2(400, 722)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("11_moss2")
-
-[node name="MossBoxTop" type="Sprite2D" parent="World/Decor"]
-position = Vector2(280, 402)
-scale = Vector2(0.45, 0.45)
-texture = ExtResource("12_moss3")
-
-[node name="MossL1a" type="Sprite2D" parent="World/Decor"]
-position = Vector2(200, 2002)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("10_moss1")
-
-[node name="MossL1b" type="Sprite2D" parent="World/Decor"]
-position = Vector2(380, 2002)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("11_moss2")
-
-[node name="MossL2" type="Sprite2D" parent="World/Decor"]
-position = Vector2(800, 1762)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("12_moss3")
-
-[node name="MossM" type="Sprite2D" parent="World/Decor"]
-position = Vector2(1200, 2082)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("10_moss1")
-
-[node name="MossN" type="Sprite2D" parent="World/Decor"]
-position = Vector2(1680, 2562)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("11_moss2")
-
-[node name="MossO" type="Sprite2D" parent="World/Decor"]
-position = Vector2(2320, 2322)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("12_moss3")
-
-[node name="MossQ" type="Sprite2D" parent="World/Decor"]
-position = Vector2(2720, 2082)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("10_moss1")
-
-[node name="MossP" type="Sprite2D" parent="World/Decor"]
-position = Vector2(2360, 1842)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("11_moss2")
-
-[node name="MossR1" type="Sprite2D" parent="World/Decor"]
-position = Vector2(2640, 1602)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("12_moss3")
-
-[node name="MossR2" type="Sprite2D" parent="World/Decor"]
-position = Vector2(2240, 1362)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("10_moss1")
-
-[node name="MossR3" type="Sprite2D" parent="World/Decor"]
-position = Vector2(2640, 1122)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("11_moss2")
-
-[node name="MossR4" type="Sprite2D" parent="World/Decor"]
-position = Vector2(2240, 882)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("12_moss3")
-
-[node name="MossR5" type="Sprite2D" parent="World/Decor"]
-position = Vector2(2600, 642)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("10_moss1")
-
-[node name="MossGoalA" type="Sprite2D" parent="World/Decor"]
-position = Vector2(2000, 402)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("11_moss2")
-
-[node name="MossGoalB" type="Sprite2D" parent="World/Decor"]
-position = Vector2(2320, 402)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("12_moss3")
-
-[node name="GrassL1" type="Sprite2D" parent="World/Decor"]
-position = Vector2(300, 2004)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("17_grass2")
-offset = Vector2(0, -28)
-
-[node name="GrassGoal" type="Sprite2D" parent="World/Decor"]
-position = Vector2(2100, 404)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("16_grass1")
-offset = Vector2(0, -24)
-
-[node name="GrassR5" type="Sprite2D" parent="World/Decor"]
-position = Vector2(2680, 644)
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("16_grass1")
-offset = Vector2(0, -24)
 
 [node name="RockSpawn" type="Sprite2D" parent="World/Decor"]
 position = Vector2(1060, 324)
@@ -421,29 +188,20 @@ rotation = 1.5707964
 
 [node name="FallingSpikes" type="Node2D" parent="World"]
 
-[node name="UnderShaftA" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
+[node name="UnderShaftA" type="Marker2D" parent="World/FallingSpikes"]
 position = Vector2(1120, 1360)
-trigger_depth = 720.0
+metadata/trigger_depth = 360.0
+metadata/size_factor = 1.16
 
-[node name="UnderShaftB" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
+[node name="UnderShaftB" type="Marker2D" parent="World/FallingSpikes"]
 position = Vector2(1280, 1360)
-trigger_depth = 720.0
+metadata/trigger_depth = 360.0
+metadata/size_factor = 0.93
 
-[node name="UnderBox" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
+[node name="UnderBox" type="Marker2D" parent="World/FallingSpikes"]
 position = Vector2(800, 1440)
-trigger_depth = 320.0
-
-[node name="OverP" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
-position = Vector2(2280, 1440)
-trigger_depth = 400.0
-
-[node name="OverR2" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
-position = Vector2(2240, 960)
-trigger_depth = 400.0
-
-[node name="OverR4" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
-position = Vector2(2240, 480)
-trigger_depth = 400.0
+metadata/trigger_depth = 160.0
+metadata/size_factor = 1.37
 
 [node name="Turrets" type="Node2D" parent="World"]
 
@@ -661,7 +419,6 @@ position = Vector2(560, 160)
 
 [node name="Camera" type="Camera2D" parent="."]
 position = Vector2(560, 120)
-zoom = Vector2(1.6, 1.6)
 limit_left = 0
 limit_top = 0
 limit_right = 1440

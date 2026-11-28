@@ -6,19 +6,18 @@ extends Node2D
 
 signal lit
 
-const _DARK: Color = Color(0.3, 0.32, 0.36)
+const _DARK: Color = Color(0.48, 0.45, 0.57, 0.27)
 const _GLOW_ALPHA: float = 0.55
 
 ## Height above the origin where the butterfly lands (the top of the big cap).
 @export var cap_height: float = 64.0
-@export var glow_color: Color = Color(0.45, 1.0, 0.85)
+@export var glow_color: Color = Color("#b59ae5")
 @export var light_energy: float = 0.9
 @export var start_lit: bool = false
 
 var _lit: bool = false
 var _amount: float = 0.0
 var _time: float = 0.0
-var _bright: Color
 
 @onready var _cluster: Node2D = $Cluster
 @onready var _glow: Sprite2D = $Glow
@@ -28,8 +27,6 @@ var _bright: Color
 
 func _ready() -> void:
 	_time = randf() * TAU
-	var tint: Color = Color.WHITE.lerp(glow_color, 0.4)
-	_bright = Color(tint.r * 1.3, tint.g * 1.3, tint.b * 1.3, 1.0)
 	_glow.modulate = Color(glow_color, 0.0)
 	_light.color = glow_color
 	_spores.color = glow_color
@@ -74,7 +71,7 @@ func light_up(instant: bool = false) -> void:
 
 func _apply(amount: float) -> void:
 	_amount = amount
-	_cluster.modulate = _DARK.lerp(_bright, amount)
+	_cluster.modulate = _DARK.lerp(Color.WHITE, amount)
 	_glow.modulate.a = _GLOW_ALPHA * amount
 	_light.energy = light_energy * amount
 	_light.enabled = amount > 0.0

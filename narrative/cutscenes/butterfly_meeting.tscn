@@ -99,6 +99,9 @@ sprite_frames = ExtResource("5_vesper")
 animation = &"fly"
 autoplay = "fly"
 
+[node name="Camera" type="Camera2D" parent="."]
+position = Vector2(640, 360)
+
 [node name="DialogueBox" parent="." instance=ExtResource("6_dialogue")]
 layer = 25
 

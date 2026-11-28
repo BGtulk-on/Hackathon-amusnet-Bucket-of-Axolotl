@@ -5,7 +5,6 @@ extends Node2D
 signal goal_reached
 
 const TerrainSelector = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
-const CAVE_GALLERY: Texture2D = preload("res://assets/environments/backdrops/cave_gallery.webp")
 const BUTTERFLY_FRAMES: SpriteFrames = preload("res://presentation/menu/butterfly_frames.tres")
 const WHITE_FLASHBACK_SHADER: Shader = preload("res://presentation/menu/white_flashback.gdshader")
 const GUBA_GLOW_TEX: Texture2D = preload("res://assets/environments/gubi_glow/guba_glow.png")
@@ -82,7 +81,9 @@ func _ready() -> void:
 
 	_configure_camera()
 	_spawn_or_place_player()
-	HeartHud.attach(self, _player, 2)
+	HeartHud.attach(self, _player, HeartHud.HEARTS, true)
+	# The level starts when the butterfly reaches the end: no moving until then.
+	_set_player_controls(false)
 	_setup_prompt_hover()
 	_setup_guide_mushrooms()
 	_start_butterfly_guide()
@@ -103,10 +104,11 @@ func _setup_shaded_backdrop() -> void:
 		tex_rect.name = &"BackdropTexture"
 		tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tex_rect.stretch_mode = TextureRect.STRETCH_SCALE
+		tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		tex_rect.material = null
-		tex_rect.modulate = Color(0.80, 0.82, 0.88, 1.0)
-		tex_rect.texture = CAVE_GALLERY
+		var tint: Vector3 = CaveDressing.CAVERN_TINT
+		tex_rect.modulate = Color(tint.x, tint.y, tint.z)
+		tex_rect.texture = CaveDressing.CAVERN_PANORAMA
 		_background.add_child(tex_rect)
 		tex_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -224,7 +226,6 @@ func _on_goal_zone_body_entered(body: Node2D) -> void:
 		return
 
 	_goal_triggered = true
-	goal_reached.emit()
 	if _player != null and _player.has_method("set_controls_enabled"):
 		_player.call("set_controls_enabled", false)
 	_play_flashback_and_advance()
@@ -419,7 +420,14 @@ func _start_butterfly_guide() -> void:
 			_butterfly_node.global_position = _butterfly_wait_pos
 		if _butterfly_sprite != null:
 			_butterfly_sprite.rotation = 0.0
+		if not _goal_triggered:
+			_set_player_controls(true)
 	)
+
+
+func _set_player_controls(enabled: bool) -> void:
+	if _player != null and _player.has_method("set_controls_enabled"):
+		_player.call("set_controls_enabled", enabled)
 
 
 func _set_butterfly_flight_t(t: float) -> void:
@@ -470,6 +478,10 @@ func _play_flashback_and_advance() -> void:
 	var game_flow: Node = get_node_or_null("/root/GameFlow")
 	if game_flow != null and game_flow.get("current_step") != null and game_flow.has_method("advance"):
 		game_flow.call("advance")
+	elif not goal_reached.get_connections().is_empty():
+		# The campaign runner listens and opens Level 2; emitting only now lets the
+		# white flash finish first (emitting on touch cut it off).
+		goal_reached.emit()
 	else:
 		get_tree().change_scene_to_file(LEVEL_2_SCENE_PATH)
 

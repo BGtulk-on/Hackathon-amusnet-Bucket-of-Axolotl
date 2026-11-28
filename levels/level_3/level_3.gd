@@ -3,25 +3,19 @@ extends Node2D
 signal cleared
 
 const ORI: PackedScene = preload("res://core/player/player.tscn")
-const DEATH_SCREEN: PackedScene = preload("res://levels/level_3/death_screen.tscn")
+const DEATH_SCREEN: PackedScene = preload("res://levels/common/death_screen.tscn")
 const VOID_MUSIC: AudioStream = preload("res://assets/music/three_note_descent.mp3")
-const CAVE_PANORAMA: Texture2D = preload("res://assets/environments/backdrops/abyss_cavern.webp")
 const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
 const CaveRoof = preload("res://levels/level_3/cave_roof.gd")
 const StoneFormation = preload("res://levels/level_3/stone_formation.gd")
-const ATLAS: Texture2D = preload("res://assets/environments/modular/terrain_expansion/terrain_atlas_47_256.png")
 const SELECTOR: Script = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
 const FLOOR_SPIKES: Texture2D = preload("res://assets/environments/modular/details/spikes/stalagmites_12.png")
-const SMALL_SLAB: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_short.png")
-const MEDIUM_SLAB: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_medium.png")
-const LARGE_SLAB: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_long.png")
 const CHASM_ROCK: Texture2D = preload("res://assets/environments/modular/details/rocks/rocks_09.png")
 const CELL: int = 32
 const ROOM_WIDTH: int = 109
 const VIEW_HEIGHT: float = 720.0
 const VOID_MIST_Y: float = 528.0
 const VOID_DEATH_Y: float = 1200.0
-const DEATH_MUSIC_LEAD_IN: float = 4.0
 const CHASM_SCROLL: float = VOID_DEATH_Y - VOID_MIST_Y
 const BACKDROP_SIZE: Vector2 = Vector2(ROOM_WIDTH * CELL, VIEW_HEIGHT + CHASM_SCROLL)
 const EXIT: Vector2 = Vector2(76, 128)
@@ -34,7 +28,7 @@ const STONE: Array[Rect2i] = [
 const PLATFORMS: Array[Rect2i] = [
 	Rect2i(11, 11, 1, 1), Rect2i(13, 12, 2, 1), Rect2i(17, 13, 2, 1),
 	Rect2i(21, 12, 4, 1), Rect2i(25, 12, 4, 1), Rect2i(29, 12, 3, 1),
-	Rect2i(45, 12, 2, 1), Rect2i(48, 11, 4, 1), Rect2i(55, 12, 1, 1),
+	Rect2i(45, 12, 2, 1), Rect2i(48, 11, 4, 1), Rect2i(53, 12, 3, 1),
 	Rect2i(69, 12, 3, 1), Rect2i(75, 13, 3, 1), Rect2i(81, 13, 7, 1),
 	Rect2i(90, 13, 2, 1), Rect2i(94, 11, 3, 1), Rect2i(99, 12, 3, 1),
 ]
@@ -56,12 +50,10 @@ var _player: Player
 var _camera: Camera2D
 var _hint: Label
 var _hud: CanvasLayer
-var _death_screen: ColorRect
-var _retry_button: Button
+var _death_screen: CaveDeathScreen
 var _void_music: AudioStreamPlayer
 var _void_music_fade: Tween
 var _in_void: bool = false
-var _dust_texture: GradientTexture2D
 var _flow: Node
 var _finished: bool = false
 
@@ -83,18 +75,14 @@ func _ready() -> void:
 	_player.position = spawn_position
 	_player.dash_invulnerable = true
 	_player.pogo_velocity = -710.0
-	var health: Health = _player.get_node("Health") as Health
-	health.max_health = 3
 	_player.died.connect(_on_player_died)
 	add_child(_player)
+	# Hearts carried over from the earlier levels (full hearts when run alone).
+	HeartHud.attach(self, _player)
 	_add_camera()
 	_build_hazards()
-	var seal: CrystalSeal = CrystalSeal.new()
-	seal.name = &"CrystalSeal"
-	seal.position = Vector2(102, 80)
-	seal.shattered.connect(_scatter_stone)
-	add_child(seal)
-	_add_trigger(Rect2(EXIT - Vector2(20, 53), Vector2(40, 52)), _on_exit_entered)
+	var finish: Area2D = _add_trigger(Rect2(EXIT - Vector2(20, 53), Vector2(40, 52)), _on_exit_entered)
+	finish.name = &"Finish"
 	CaveRoomEffects.add_stage_overlay(self)
 
 
@@ -127,7 +115,8 @@ func _update_void_music(in_void: bool) -> void:
 func _add_backdrop() -> void:
 	var material_override: ShaderMaterial = ShaderMaterial.new()
 	material_override.shader = ABYSS_ATMOSPHERE
-	material_override.set_shader_parameter(&"panorama", CAVE_PANORAMA)
+	material_override.set_shader_parameter(&"panorama", CaveDressing.CAVERN_PANORAMA)
+	material_override.set_shader_parameter(&"cavern_tint", CaveDressing.CAVERN_TINT)
 	material_override.set_shader_parameter(&"void_height", VOID_MIST_Y / VIEW_HEIGHT)
 	material_override.set_shader_parameter(&"cavern_height", VIEW_HEIGHT / BACKDROP_SIZE.y)
 	var backdrop: ColorRect = ColorRect.new()
@@ -161,7 +150,7 @@ func _build_terrain() -> void:
 	for area: Rect2i in PLATFORMS:
 		_add_platform(area)
 	var atlas: TileSetAtlasSource = TileSetAtlasSource.new()
-	atlas.texture = ATLAS
+	atlas.texture = CaveDressing.STONE_ATLAS
 	atlas.texture_region_size = Vector2i(256, 256)
 	for coords: Vector2i in SELECTOR.COORDS.values():
 		atlas.create_tile(coords)
@@ -194,18 +183,10 @@ func _add_surface(area: Rect2i) -> StaticBody2D:
 
 func _add_platform(area: Rect2i) -> void:
 	var body: StaticBody2D = _add_surface(area)
-	var slab: Sprite2D = Sprite2D.new()
+	var slab: Node2D = Node2D.new()
 	slab.name = &"Slab"
-	slab.texture = SMALL_SLAB
-	if area.size.x >= 5:
-		slab.texture = LARGE_SLAB
-	elif area.size.x >= 3:
-		slab.texture = MEDIUM_SLAB
-	slab.centered = false
-	var width: float = float(area.size.x * CELL)
-	slab.position = Vector2(-width * 0.5, -CELL * 0.5)
-	slab.scale = Vector2(width, clampf(width * 0.40, 24.0, 46.0)) / slab.texture.get_size()
-	slab.modulate = Color("#d3dce0")
+	var size: Vector2 = Vector2(area.size) * CELL
+	slab.draw.connect(CaveDressing.draw_stone_ledge.bind(slab, Rect2(-size * 0.5, size), area.size.x))
 	body.add_child(slab)
 
 
@@ -217,8 +198,8 @@ func _build_hazards() -> void:
 		spike.player = _player
 		spike.void_y = VOID_DEATH_Y
 		CaveRoomEffects.keep_lit(spike)
-		spike.impacted.connect(_puff_dust)
-		spike.released.connect(_puff_dust.bind(true))
+		spike.impacted.connect(CaveSpikeDust.spawn.bind(self))
+		spike.released.connect(CaveSpikeDust.spawn.bind(self, true))
 		add_child(spike)
 	for point: Vector2 in POGO_CRYSTALS:
 		_add_pogo_crystal(point)
@@ -282,69 +263,6 @@ func _add_trigger(bounds: Rect2, callback: Callable) -> Area2D:
 	return area
 
 
-func _puff_dust(point: Vector2, from_roof: bool = false) -> void:
-	if _dust_texture == null:
-		var falloff: Gradient = Gradient.new()
-		falloff.colors = PackedColorArray([Color.WHITE, Color(1.0, 1.0, 1.0, 0.0)])
-		_dust_texture = GradientTexture2D.new()
-		_dust_texture.width = 32
-		_dust_texture.height = 32
-		_dust_texture.gradient = falloff
-		_dust_texture.fill = GradientTexture2D.FILL_RADIAL
-		_dust_texture.fill_from = Vector2(0.5, 0.5)
-		_dust_texture.fill_to = Vector2(1.0, 0.5)
-	var fade: Gradient = Gradient.new()
-	var density: float = 0.46 if from_roof else 0.40
-	fade.colors = PackedColorArray([Color("#b3b3b3", density), Color("#838383", 0.0)])
-	var dust: CPUParticles2D = CPUParticles2D.new()
-	dust.name = &"RoofDust" if from_roof else &"ImpactDust"
-	dust.position = point + Vector2(0, 2 if from_roof else -3)
-	dust.z_index = 2
-	dust.texture = _dust_texture
-	dust.color_ramp = fade
-	dust.emitting = false
-	dust.amount = 44 if from_roof else 18
-	dust.one_shot = true
-	dust.lifetime = 1.24 if from_roof else 0.68
-	dust.explosiveness = 0.84 if from_roof else 0.90
-	dust.direction = Vector2.DOWN if from_roof else Vector2.UP
-	dust.spread = 56.0 if from_roof else 75.0
-	dust.gravity = Vector2(0, 85 if from_roof else -24)
-	dust.initial_velocity_min = 26.0 if from_roof else 38.0
-	dust.initial_velocity_max = 172.0 if from_roof else 108.0
-	dust.scale_amount_min = 0.82 if from_roof else 0.45
-	dust.scale_amount_max = 2.4 if from_roof else 1.15
-	var expansion: Curve = Curve.new()
-	expansion.add_point(Vector2(0, 0.48))
-	expansion.add_point(Vector2(1, 1.0))
-	dust.scale_amount_curve = expansion
-	dust.finished.connect(dust.queue_free)
-	CaveRoomEffects.keep_lit(dust)
-	add_child(dust)
-	dust.emitting = true
-
-
-func _scatter_stone(point: Vector2) -> void:
-	var debris: CPUParticles2D = CPUParticles2D.new()
-	debris.position = point
-	debris.emitting = false
-	debris.amount = 18
-	debris.one_shot = true
-	debris.lifetime = 0.55
-	debris.explosiveness = 1.0
-	debris.direction = Vector2.UP
-	debris.spread = 82.0
-	debris.gravity = Vector2(0.0, 430.0)
-	debris.initial_velocity_min = 45.0
-	debris.initial_velocity_max = 210.0
-	debris.scale_amount_min = 2.0
-	debris.scale_amount_max = 5.0
-	debris.color = Color("#756978")
-	debris.finished.connect(debris.queue_free)
-	add_child(debris)
-	debris.emitting = true
-
-
 func _on_floor_spikes_entered(body: Node2D) -> void:
 	if body == _player and not _finished:
 		_player.take_damage(2)
@@ -367,42 +285,20 @@ func _on_exit_entered(body: Node2D) -> void:
 func _on_player_died() -> void:
 	_finished = true
 	_hud.hide()
-	_death_screen.show()
 	if _void_music_fade != null:
 		_void_music_fade.kill()
 	_void_music.volume_db = -9.0
 	if not _void_music.playing:
 		_void_music.play()
-	var appearance: Tween = create_tween().set_ignore_time_scale(true)
-	appearance.tween_property(_death_screen, "modulate:a", 1.0, 0.28)
-	var wait: Tween = create_tween().set_ignore_time_scale(true)
-	wait.tween_method(_update_retry_countdown, DEATH_MUSIC_LEAD_IN, 0.0, DEATH_MUSIC_LEAD_IN)
-	wait.tween_callback(_enable_retry)
-
-
-func _update_retry_countdown(seconds: float) -> void:
-	_retry_button.text = "Retry in %d" % ceili(seconds)
-
-
-func _enable_retry() -> void:
-	_retry_button.text = "Retry · Jump"
-	_retry_button.disabled = false
-	_retry_button.grab_focus()
+	_death_screen.show_countdown()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _finished or not event.is_action_pressed(&"jump") or event.is_echo():
-		return
-	if _player.is_dead():
-		_retry_level()
-	elif _flow == null:
+	if _finished and not _player.is_dead() and _flow == null and event.is_action_pressed(&"jump"):
 		get_tree().reload_current_scene()
 
 
-func _retry_level() -> void:
-	if not _death_screen.visible or _retry_button.disabled:
-		return
-	_retry_button.disabled = true
+func _restart_level() -> void:
 	if _flow == null:
 		get_tree().reload_current_scene()
 	else:
@@ -425,11 +321,9 @@ func _build_death_screen() -> void:
 	layer.name = &"DeathOverlay"
 	layer.layer = 3
 	add_child(layer)
-	_death_screen = DEATH_SCREEN.instantiate() as ColorRect
+	_death_screen = DEATH_SCREEN.instantiate() as CaveDeathScreen
 	layer.add_child(_death_screen)
-	_retry_button = _death_screen.get_node(^"%Retry") as Button
-	_retry_button.text = "Retry in %d" % int(DEATH_MUSIC_LEAD_IN)
-	_retry_button.pressed.connect(_retry_level)
+	_death_screen.restart_requested.connect(_restart_level)
 
 
 func _draw() -> void:
@@ -438,11 +332,3 @@ func _draw() -> void:
 		Rect2(1995, 642, 267, 166), Rect2(2810, 656, 312, 133), Rect2(3178, 635, 222, 156),
 	]:
 		draw_texture_rect(CHASM_ROCK, bounds, false, Color("#414555", 0.55))
-	var crown: Vector2 = EXIT - Vector2(0, 34)
-	var glow: Color = Color("#b9aac9")
-	draw_rect(Rect2(crown - Vector2(18, 0), Vector2(36, 34)), Color("#22232e"))
-	draw_arc(crown, 18.0, PI, TAU, 24, glow, 2.5, true)
-	for side: float in [-1.0, 1.0]:
-		var offset: Vector2 = Vector2(side * 18.0, 0)
-		draw_line(crown + offset, EXIT + offset, glow, 2.5, true)
-	draw_circle(crown + Vector2(0, 9), 4.5, glow, true, -1.0, true)
