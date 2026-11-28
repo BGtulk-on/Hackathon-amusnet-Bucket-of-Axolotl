@@ -65,8 +65,7 @@ func _ready() -> void:
 	super()
 	# Hearts carried over from the earlier levels (full hearts when run alone).
 	HeartHud.attach(self, _player)
-	# Pitch black like the earlier levels: only the hero, the butterfly, the mushrooms
-	# and the hazards that glow can be seen.
+	# The guide lights the route through the dark shafts and past the ceiling seeps.
 	var darkness: CanvasModulate = CanvasModulate.new()
 	darkness.name = &"DarknessModulate"
 	darkness.color = Color.BLACK
@@ -77,6 +76,7 @@ func _ready() -> void:
 	_make_platform(&"ChasmShuttle", Vector2i(20, 32), Vector2i(2, 1), Vector2(56, 0), ^"NMushroom")
 	_make_platform(&"EastLift", Vector2i(27, 17), Vector2i(2, 1), Vector2(0, -48), ^"R2Mushroom")
 	_build_ceiling()
+	_add_cave_dressing()
 	_build_death_screen()
 	for spike: Node in find_children("*", "Node2D", true, false):
 		if spike.scene_file_path == "res://levels/obstacles/floor_spike.tscn":
@@ -161,6 +161,39 @@ func _style_backdrop() -> void:
 	var aspect: float = backdrop.size.aspect() / CaveDressing.CAVERN_PANORAMA.get_size().aspect()
 	material.set_shader_parameter(&"panorama_scale", Vector2(aspect, 1.0))
 	backdrop.material = material
+
+
+func _add_cave_dressing() -> void:
+	# These use the same level coordinates as the butterfly route and the ceiling.
+	var detail: CaveDressing = CaveDressing.new()
+	detail.roots = [
+		Rect2(76, 37, 90, 78), Rect2(260, 37, 101, 101),
+		Rect2(566, 37, 87, 82), Rect2(897, 37, 72, 80),
+		Rect2(1247, 37, 112, 108), Rect2(1035, 237, 107, 108),
+		Rect2(164, 397, 67, 105), Rect2(371, 517, 61, 67),
+		Rect2(267, 717, 108, 107), Rect2(460, 717, 50, 68),
+		Rect2(680, 677, 93, 123), Rect2(792, 677, 45, 74),
+		Rect2(1138, 957, 97, 116), Rect2(1289, 837, 61, 77),
+		Rect2(1127, 1197, 65, 94),
+	]
+	detail.moss = [
+		Rect2(498, 147, 75, 17), Rect2(970, 188, 88, 16),
+		Rect2(1106, 187, 74, 17), Rect2(1254, 307, 72, 17),
+		Rect2(169, 348, 61, 16), Rect2(370, 467, 64, 17),
+		Rect2(1290, 546, 61, 17),
+		Rect2(1290, 786, 64, 18), Rect2(1151, 904, 68, 20),
+		Rect2(55, 984, 66, 20), Rect2(157, 986, 72, 18),
+		Rect2(569, 1025, 66, 19), Rect2(1328, 1026, 61, 17),
+		Rect2(1129, 1146, 65, 17),
+	]
+	detail.plant_tint = Color("#b3c392", 0.86)
+	add_child(detail)
+	detail.material = null
+	var springs: Array[Vector2] = [
+		Vector2(312, 40), Vector2(1082, 240), Vector2(195, 400),
+		Vector2(328, 720), Vector2(728, 680), Vector2(1190, 960),
+	]
+	CaveSeepage.add_drips(detail, springs, -11, 0)
 
 
 func _build_ceiling() -> void:
