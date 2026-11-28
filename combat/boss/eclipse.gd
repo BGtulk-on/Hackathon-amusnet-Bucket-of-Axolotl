@@ -29,7 +29,17 @@ const WEAK_POINT_RADIUS: Array[float] = [0.0, 32.0, 24.0, 24.0, 22.0, 22.0, 24.0
 const WEAK_POINT_BONUS: Array[int] = [0, 2, 1, 1, 1, 1, 0, 0]
 const REACH: float = 618.0
 const LOCK_TIME: float = 0.48
-const JAB_ROOT: Vector2 = Vector2(-57, -92)
+# Where the arms meet the trunk on the armless painting (stretched arms/boss_body.png). Every
+# limb attack starts here, so the thrust, sweep and pincer leave from the painted shoulders.
+const LEFT_SHOULDER: Vector2 = Vector2(-58, -212)
+const RIGHT_SHOULDER: Vector2 = Vector2(66, -218)
+# Resting arm poses copied from the idle painting: the left arm reaches out to its blade, the
+# right arm is raised to the dripping hand.
+const LEFT_REST_JOINT: Vector2 = Vector2(-126, -200)
+const LEFT_REST_TIP: Vector2 = Vector2(-176, -214)
+const RIGHT_REST_JOINT: Vector2 = Vector2(122, -292)
+const RIGHT_REST_TIP: Vector2 = Vector2(128, -380)
+const JAB_ROOT: Vector2 = LEFT_SHOULDER
 const JAB_WIDTH: float = 34.0
 # The Fault column matches the painted floor arm's shaft (FloorArm node, 1.3x scale).
 const FAULT_HALF_WIDTH: float = 30.0
@@ -519,12 +529,9 @@ func _begin_pattern(attack: Attack) -> void:
 			_strikes.append(Rect2(center + offset - 32.0, -490.0, 64.0, 490.0))
 		_enter(Phase.RIFT_WINDUP, 0.72)
 	else:
-		var lower: Rect2 = Rect2(-640.0, -70.0, 1280.0, 70.0)
-		var upper: Rect2 = Rect2(-640.0, -250.0, 1280.0, 180.0)
-		if target.y >= -70.0:
-			_strikes.assign([lower, upper])
-		else:
-			_strikes.assign([upper, lower])
+		# One sweep through the middle band, whipped out from both shoulders. Standing on the
+		# floor stays under it.
+		_strikes.assign([Rect2(-640.0, -250.0, 1280.0, 180.0)])
 		_enter(Phase.SWEEP_WINDUP, 0.77)
 
 
@@ -536,7 +543,7 @@ func _aim_pincer() -> void:
 func _pincer_paths() -> Array[PackedVector2Array]:
 	var paths: Array[PackedVector2Array] = []
 	for side: float in [-1.0, 1.0]:
-		var root: Vector2 = Vector2(side * 50.0, -48.0)
+		var root: Vector2 = LEFT_SHOULDER if side < 0.0 else RIGHT_SHOULDER
 		var joint: Vector2 = root.lerp(_pincer_target, 0.48) + Vector2(side * 152.0, -100.0)
 		paths.append(_limb_points(root, joint, _pincer_target))
 	return paths
@@ -906,49 +913,45 @@ func _draw_weak_point() -> void:
 
 ## Returns the jab limb's root, joint and tip, then the magic limb's root, joint and tip.
 func _tentacle_pose() -> PackedVector2Array:
-	var jab_root: Vector2 = Vector2(-36, -42)
-	var jab_tip: Vector2 = Vector2(-133, -83.0 + sin(_clock * 3.0) * 8.0)
-	var jab_joint: Vector2 = Vector2(-109, -18)
-	var magic_tip: Vector2 = Vector2(119, -110.0 + cos(_clock * 3.0) * 9.0)
-	var magic_joint: Vector2 = Vector2(143, -24)
+	# Both limbs grow from the painted shoulders and rest in the idle painting's pose.
+	var jab_joint: Vector2 = LEFT_REST_JOINT + Vector2(0, sin(_clock * 3.0) * 4.0)
+	var jab_tip: Vector2 = LEFT_REST_TIP + Vector2(0, sin(_clock * 3.0) * 8.0)
+	var magic_joint: Vector2 = RIGHT_REST_JOINT + Vector2(cos(_clock * 3.0) * 4.0, 0)
+	var magic_tip: Vector2 = RIGHT_REST_TIP + Vector2(0, cos(_clock * 3.0) * 9.0)
 	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP]:
 		jab_tip = JAB_ROOT - _direction * 29.0 + Vector2(-83, -25)
-		jab_joint = Vector2(-164, -38)
+		jab_joint = JAB_ROOT + Vector2(-107, 54)
 	elif _phase == Phase.FEINT:
 		jab_tip = JAB_ROOT - _direction * 30.0 + Vector2(-78, -18)
-		jab_joint = Vector2(-164, -38)
+		jab_joint = JAB_ROOT + Vector2(-107, 54)
 	elif _phase == Phase.JAB:
 		jab_tip = JAB_ROOT + _direction * _jab_extension()
 		jab_joint = JAB_ROOT
 	elif _phase in [Phase.FAULT_WINDUP, Phase.FAULT]:
 		var locked: bool = _phase == Phase.FAULT or _remaining <= FAULT_LOCK_TIME
 		var entry: float = clampf(_fault_x, -156.0, 156.0)
-		jab_tip = Vector2(entry, -5) if locked else Vector2(-125, -119)
-		jab_joint = Vector2(-154, -52)
-	elif _phase in [Phase.RIFT_WINDUP, Phase.RIFT]:
-		magic_tip = _rift_cast_tip()
-		magic_joint = Vector2(186, -86)
+		jab_tip = Vector2(entry, -5) if locked else Vector2(-150, -262)
+		jab_joint = Vector2(-150, -120)
 	elif _phase in [Phase.SWEEP_WINDUP, Phase.SWEEP]:
-		jab_joint = Vector2(-152, -95)
-		jab_tip = Vector2(-127, -154)
-		magic_tip = Vector2(127, -154)
-		magic_joint = Vector2(152, -95)
+		# Both arms cocked overhead, ready to whip out through the middle band.
+		jab_joint = Vector2(-150, -250)
+		jab_tip = Vector2(-118, -300)
+		magic_joint = Vector2(150, -255)
+		magic_tip = Vector2(122, -305)
 	elif _phase == Phase.RECOVER and _attack in [Attack.JAB, Attack.DOUBLE_JAB]:
 		var recoil: float = maxf(1.0 - (_duration - _remaining) / 0.22, 0.0)
 		jab_tip = jab_tip.lerp(JAB_ROOT + _direction * REACH, recoil)
 		jab_joint = jab_joint.lerp(JAB_ROOT, recoil)
-	elif _phase == Phase.CAST:
-		magic_tip = _cast_tip()
 
 	if challenge_mode and _phase in [Phase.RECOVER, Phase.STAGGERED]:
 		match _weak_point:
 			WeakPoint.LEFT_ROOT, WeakPoint.LEFT_TIP:
 				jab_tip = WEAK_POINT_POSITIONS[_weak_point]
-				jab_joint = Vector2(-115, -9)
+				jab_joint = Vector2(-150, -150)
 			WeakPoint.RIGHT_ROOT, WeakPoint.RIGHT_TIP:
 				magic_tip = WEAK_POINT_POSITIONS[_weak_point]
-				magic_joint = Vector2(119, -9)
-	return PackedVector2Array([jab_root, jab_joint, jab_tip, Vector2(31, -35), magic_joint, magic_tip])
+				magic_joint = Vector2(150, -150)
+	return PackedVector2Array([LEFT_SHOULDER, jab_joint, jab_tip, RIGHT_SHOULDER, magic_joint, magic_tip])
 
 
 func _jab_color() -> Color:
@@ -1045,9 +1048,9 @@ func _pattern_paths(strike: Rect2, elapsed: float) -> Array[PackedVector2Array]:
 	else:
 		var reach: float = lerpf(0.88, 1.0, clampf(elapsed / 0.08, 0.0, 1.0))
 		for side: float in [-1.0, 1.0]:
-			var root: Vector2 = Vector2(54.0 * side, -59)
+			var root: Vector2 = LEFT_SHOULDER if side < 0.0 else RIGHT_SHOULDER
 			var lane: float = strike.get_center().y
-			var joint: Vector2 = Vector2(117.0 * side, lane + strike.size.y * 0.36)
+			var joint: Vector2 = Vector2(150.0 * side, lane + strike.size.y * 0.15)
 			var tip: Vector2 = Vector2(strike.size.x * 0.5 * reach * side, lane)
 			paths.append(_limb_points(root, joint, tip))
 	return paths

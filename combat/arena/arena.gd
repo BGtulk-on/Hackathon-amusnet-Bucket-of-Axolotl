@@ -559,7 +559,7 @@ func _on_phase_changed(phase: int) -> void:
 		Eclipse.Phase.RIFT_WINDUP, Eclipse.Phase.RIFT:
 			_status.text = "Rift Rain · dodge the summoned tentacles"
 		Eclipse.Phase.SWEEP_WINDUP, Eclipse.Phase.SWEEP:
-			_status.text = "Crosslash · change height between tentacle sweeps"
+			_status.text = "Crosslash · stay low under the sweep"
 		Eclipse.Phase.RECOVER:
 			_status.text = "%s exposed" % _boss.weak_point_name()
 		Eclipse.Phase.CAST, Eclipse.Phase.ORB:

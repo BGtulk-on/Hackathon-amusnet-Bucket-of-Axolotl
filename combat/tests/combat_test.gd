@@ -249,9 +249,9 @@ func _test_challenge() -> void:
 	_place(player, Vector2(332, 900))
 	await _frames(55)
 	boss._begin_attack(Eclipse.Attack.SWEEP)
-	await _jump_after(35)
+	_check(boss._strikes.size() == 1, "crosslash sweeps only the middle band")
 	await _wait_phase(Eclipse.Phase.RECOVER)
-	_check(_player_health == 5, "a timed jump clears both bands of the crosslash")
+	_check(_player_health == 5, "staying on the floor passes under the crosslash")
 
 	boss._begin_attack(Eclipse.Attack.RIFT)
 	await _wait_phase(Eclipse.Phase.RIFT)

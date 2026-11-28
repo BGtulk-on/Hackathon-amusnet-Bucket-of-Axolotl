@@ -8,7 +8,7 @@ Choose **II · Cataclysm** in the top-right corner of the practice arena, or ope
 
 **I · Eclipse** is the original challenge fight. Eclipse has 24 HP and most major attacks deal 3 HP. The rooted body’s marked lower sides deal 1 HP on contact. The upper islands give you a route to the crown and flanks above the contact zone. The inner gap beside either upper island leaves room to drop or retreat.
 
-In Rift Rain the casting tentacle summons three spectral tentacles that strike the marked columns in sequence. In Crosslash both tentacles whip across two height bands, starting with the one you occupy. When it starts low, jump early enough to land below the second sweep. To use the original practice tuning, disable **Challenge Mode** and set **Boss Health** to 12.
+In Rift Rain the casting tentacle summons three spectral tentacles that strike the marked columns in sequence. In Crosslash both arms whip out from the shoulders through the middle height band. Stay on the floor to pass under the sweep, and don't jump into it. To use the original practice tuning, disable **Challenge Mode** and set **Boss Health** to 12.
 
 Its amber tentacle tracks briefly, then commits to a straight line before the thrust. Jump or dash out of the line. Use the recovery to reach the glowing weak point. The cyan tentacle launches a cinder orb. Face the orb and strike it to return it to Eclipse for 3 damage (4 with the spear override) and a stagger that opens the marked weak point. The orb can hit terrain on the way out, so the low right flank gives you a clear angle to try the return.
 
@@ -51,7 +51,7 @@ Both difficulties use the imported painted terrain for the enclosed masonry cham
 Eclipse and its orbs use the painted art from `assets/characters/boss/`, scaled to fit the existing hitboxes:
 
 - **Idle and casting:** the 16-frame idle plays in the idle phases. The blue cast animation plays for normal orbs, and the purple one plays for delayed orbs and Rift Rain.
-- **Limb attacks:** jab, feint, Fault, Crosslash, Pincer, and exposed limb weak points swap to the armless body. The two arms are drawn as `Line2D` nodes textured with `arm_shaft.png` along the hit curves, with the spear tip on the jab arm and the claw tip on the magic arm.
+- **Limb attacks:** jab, feint, Fault, Crosslash, Pincer, and exposed limb weak points swap to the armless body. The two arms are drawn as `Line2D` nodes textured with `arm_shaft.png` along the hit curves, with the spear tip on the jab arm and the claw tip on the magic arm. Every limb attack starts at the painted shoulders (`LEFT_SHOULDER` and `RIGHT_SHOULDER`, where the arms meet the trunk), and the resting arm pose copies the idle painting.
 - **Orb throw:** at the end of a cast, the painted ball is thrown from the hand to the orb's launch point (`CastBall`), so orb gameplay is unchanged.
 - **Fault:** the floor claw (`FloorArm`) glows during the lock, rises while the column hits, and retracts in the recovery.
 - **Frames and tuning:** the frames are in `combat/boss/eclipse_frames.tres`, `combat/boss/floor_arm_frames.tres`, and `combat/attacks/cinder_orb_frames.tres`. The sprite fits (scale and offset) are set on the scene nodes and in the constants at the top of `eclipse.gd` and `cinder_orb.gd`. The procedural telegraphs draw on top of the art. Keep the windup, active hit, exposed weak point, and terrain-collapse warning visually distinct.
