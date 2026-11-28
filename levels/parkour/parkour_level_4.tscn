@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://levels/parkour/parkour_level_4.gd" id="1_level"]
 [ext_resource type="TileSet" path="res://levels/tilesets/stone_cave_47_tileset.tres" id="2_tileset"]
-[ext_resource type="PackedScene" path="res://levels/obstacles/falling_spike.tscn" id="3_falling"]
 [ext_resource type="PackedScene" path="res://core/player/player.tscn" id="4_player"]
 [ext_resource type="PackedScene" path="res://levels/obstacles/floor_spike.tscn" id="5_spike"]
 [ext_resource type="PackedScene" path="res://levels/obstacles/wall_turret.tscn" id="6_turret"]
@@ -197,17 +196,20 @@ rotation = 1.5707964
 
 [node name="FallingSpikes" type="Node2D" parent="World"]
 
-[node name="UnderShaftA" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
+[node name="UnderShaftA" type="Marker2D" parent="World/FallingSpikes"]
 position = Vector2(1120, 1360)
-trigger_depth = 720.0
+metadata/trigger_depth = 360.0
+metadata/size_factor = 1.16
 
-[node name="UnderShaftB" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
+[node name="UnderShaftB" type="Marker2D" parent="World/FallingSpikes"]
 position = Vector2(1280, 1360)
-trigger_depth = 720.0
+metadata/trigger_depth = 360.0
+metadata/size_factor = 0.93
 
-[node name="UnderBox" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
+[node name="UnderBox" type="Marker2D" parent="World/FallingSpikes"]
 position = Vector2(800, 1440)
-trigger_depth = 320.0
+metadata/trigger_depth = 160.0
+metadata/size_factor = 1.37
 
 [node name="Turrets" type="Node2D" parent="World"]
 
@@ -425,7 +427,6 @@ position = Vector2(560, 160)
 
 [node name="Camera" type="Camera2D" parent="."]
 position = Vector2(560, 120)
-zoom = Vector2(1.6, 1.6)
 limit_left = 0
 limit_top = 0
 limit_right = 1440

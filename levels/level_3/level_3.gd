@@ -56,7 +56,6 @@ var _retry_button: Button
 var _void_music: AudioStreamPlayer
 var _void_music_fade: Tween
 var _in_void: bool = false
-var _dust_texture: GradientTexture2D
 var _flow: Node
 var _finished: bool = false
 
@@ -205,8 +204,8 @@ func _build_hazards() -> void:
 		spike.player = _player
 		spike.void_y = VOID_DEATH_Y
 		CaveRoomEffects.keep_lit(spike)
-		spike.impacted.connect(_puff_dust)
-		spike.released.connect(_puff_dust.bind(true))
+		spike.impacted.connect(CaveSpikeDust.spawn.bind(self))
+		spike.released.connect(CaveSpikeDust.spawn.bind(self, true))
 		add_child(spike)
 	for point: Vector2 in POGO_CRYSTALS:
 		_add_pogo_crystal(point)
@@ -268,48 +267,6 @@ func _add_trigger(bounds: Rect2, callback: Callable) -> Area2D:
 	area.body_entered.connect(callback)
 	add_child(area)
 	return area
-
-
-func _puff_dust(point: Vector2, from_roof: bool = false) -> void:
-	if _dust_texture == null:
-		var falloff: Gradient = Gradient.new()
-		falloff.colors = PackedColorArray([Color.WHITE, Color(1.0, 1.0, 1.0, 0.0)])
-		_dust_texture = GradientTexture2D.new()
-		_dust_texture.width = 32
-		_dust_texture.height = 32
-		_dust_texture.gradient = falloff
-		_dust_texture.fill = GradientTexture2D.FILL_RADIAL
-		_dust_texture.fill_from = Vector2(0.5, 0.5)
-		_dust_texture.fill_to = Vector2(1.0, 0.5)
-	var fade: Gradient = Gradient.new()
-	var density: float = 0.46 if from_roof else 0.40
-	fade.colors = PackedColorArray([Color("#b3b3b3", density), Color("#838383", 0.0)])
-	var dust: CPUParticles2D = CPUParticles2D.new()
-	dust.name = &"RoofDust" if from_roof else &"ImpactDust"
-	dust.position = point + Vector2(0, 2 if from_roof else -3)
-	dust.z_index = 2
-	dust.texture = _dust_texture
-	dust.color_ramp = fade
-	dust.emitting = false
-	dust.amount = 44 if from_roof else 18
-	dust.one_shot = true
-	dust.lifetime = 1.24 if from_roof else 0.68
-	dust.explosiveness = 0.84 if from_roof else 0.90
-	dust.direction = Vector2.DOWN if from_roof else Vector2.UP
-	dust.spread = 56.0 if from_roof else 75.0
-	dust.gravity = Vector2(0, 85 if from_roof else -24)
-	dust.initial_velocity_min = 26.0 if from_roof else 38.0
-	dust.initial_velocity_max = 172.0 if from_roof else 108.0
-	dust.scale_amount_min = 0.82 if from_roof else 0.45
-	dust.scale_amount_max = 2.4 if from_roof else 1.15
-	var expansion: Curve = Curve.new()
-	expansion.add_point(Vector2(0, 0.48))
-	expansion.add_point(Vector2(1, 1.0))
-	dust.scale_amount_curve = expansion
-	dust.finished.connect(dust.queue_free)
-	CaveRoomEffects.keep_lit(dust)
-	add_child(dust)
-	dust.emitting = true
 
 
 func _scatter_stone(point: Vector2) -> void:

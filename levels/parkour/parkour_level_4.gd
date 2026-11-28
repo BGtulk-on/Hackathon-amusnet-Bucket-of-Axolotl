@@ -4,6 +4,8 @@ signal cleared
 
 const DEATH_SCREEN: PackedScene = preload("res://levels/level_3/death_screen.tscn")
 const VOID_MUSIC: AudioStream = preload("res://assets/music/three_note_descent.mp3")
+const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
+const CaveRoof = preload("res://levels/level_3/cave_roof.gd")
 const DEATH_LEAD_IN: float = 4.0
 const VOID_MIST_Y: float = 1400.0
 
@@ -17,22 +19,64 @@ var _void_music: AudioStreamPlayer
 
 func _ready() -> void:
 	super()
-	var backdrop: ColorRect = $Backdrop
-	CaveDressing.set_backdrop(backdrop)
 	CaveRoomEffects.add_ambient_light(self)
-	var material: ShaderMaterial = backdrop.material as ShaderMaterial
-	var aspect: float = backdrop.size.aspect() / CaveDressing.CAVERN_PANORAMA.get_size().aspect()
-	material.set_shader_parameter(&"panorama_scale", Vector2(aspect, 1.0))
+	_style_backdrop()
 	$World/Background/BackWall.modulate.a = 0.16
 	_make_platform(&"DescentShuttle", Vector2i(9, 22), Vector2i(2, 1), Vector2(44, 0), ^"L2Mushroom")
 	_make_platform(&"ChasmShuttle", Vector2i(20, 32), Vector2i(2, 1), Vector2(56, 0), ^"NMushroom")
 	_make_platform(&"EastLift", Vector2i(27, 17), Vector2i(2, 1), Vector2(0, -48), ^"R2Mushroom")
+	_build_ceiling()
 	_build_death_screen()
 	_void_music = AudioStreamPlayer.new()
 	_void_music.stream = VOID_MUSIC
 	_void_music.volume_db = -9.0
 	add_child(_void_music)
 	CaveRoomEffects.add_stage_overlay(self)
+
+
+func _style_backdrop() -> void:
+	var backdrop: ColorRect = $Backdrop
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = ABYSS_ATMOSPHERE
+	material.set_shader_parameter(&"panorama", CaveDressing.CAVERN_PANORAMA)
+	material.set_shader_parameter(&"cavern_tint", CaveDressing.CAVERN_TINT)
+	material.set_shader_parameter(&"void_height", VOID_MIST_Y / backdrop.size.y)
+	var aspect: float = backdrop.size.aspect() / CaveDressing.CAVERN_PANORAMA.get_size().aspect()
+	material.set_shader_parameter(&"panorama_scale", Vector2(aspect, 1.0))
+	backdrop.material = material
+
+
+func _build_ceiling() -> void:
+	var tile_width: int = roundi(float(_terrain.tile_set.tile_size.x) * _terrain.global_scale.x)
+	var occupied: Dictionary[Vector2i, bool] = {}
+	for cell: Vector2i in _terrain.get_used_cells():
+		occupied[cell] = true
+	var trap_mounts: Array[Vector3] = []
+	var mounts: Node2D = $World/FallingSpikes
+	var traps: Node2D = Node2D.new()
+	traps.name = &"CeilingTraps"
+	add_child(traps)
+	for child: Node in mounts.get_children():
+		var mount: Marker2D = child as Marker2D
+		var point: Vector2 = to_local(mount.global_position)
+		var spike: FallingSpike = FallingSpike.new()
+		spike.name = mount.name
+		spike.size_factor = float(mount.get_meta(&"size_factor"))
+		spike.trigger_depth = float(mount.get_meta(&"trigger_depth"))
+		spike.position = point + Vector2(0, FallingSpike.MOUNT_OFFSET * spike.size_factor)
+		spike.player = _player
+		spike.void_y = _kill_zone.global_position.y
+		spike.released.connect(CaveSpikeDust.spawn.bind(self, true))
+		spike.impacted.connect(CaveSpikeDust.spawn.bind(self))
+		CaveRoomEffects.keep_lit(spike)
+		traps.add_child(spike)
+		trap_mounts.append(Vector3(point.x / tile_width, point.y / tile_width, spike.size_factor))
+	var roof: CaveRoof = CaveRoof.new()
+	roof.name = &"CaveRoof"
+	roof.z_index = -4
+	roof.set_terrain(occupied, tile_width, _terrain.get_used_rect().size.x, trap_mounts)
+	CaveRoomEffects.keep_lit(roof)
+	add_child(roof)
 
 
 func _physics_process(_delta: float) -> void:
