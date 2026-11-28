@@ -3,11 +3,11 @@ extends Node2D
 signal cleared
 
 const ORI: PackedScene = preload("res://core/player/player.tscn")
-const SPORE_GROTTO: Texture2D = preload("res://levels/level_2/spore_grotto.webp")
-const ATLAS: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/terrain_atlas_47_256.png")
-const SELECTOR: Script = preload("res://assets/Flash_a_Back_Terrain_Expansion/terrain_selector.gd")
-const PLATFORM_ART: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/terrain/pieces/platform_short.png")
-const SPIKE_ART: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/spikes/stalagmites_12.png")
+const SPORE_GROTTO: Texture2D = preload("res://assets/environments/backdrops/spore_grotto.webp")
+const ATLAS: Texture2D = preload("res://assets/environments/modular/terrain_expansion/terrain_atlas_47_256.png")
+const SELECTOR: Script = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
+const PLATFORM_ART: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_short.png")
+const SPIKE_ART: Texture2D = preload("res://assets/environments/modular/details/spikes/stalagmites_12.png")
 const CELL: float = 50.0
 const ORIGIN: Vector2 = Vector2(40.0, 10.0)
 const EXIT: Vector2 = Vector2(142.0, 210.0)

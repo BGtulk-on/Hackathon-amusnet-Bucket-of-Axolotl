@@ -3,7 +3,7 @@ extends Node2D
 signal cleared
 
 const ORI: PackedScene = preload("res://core/player/player.tscn")
-const CAVE_PANORAMA: Texture2D = preload("res://levels/level_3/abyss_cavern.webp")
+const CAVE_PANORAMA: Texture2D = preload("res://assets/environments/backdrops/abyss_cavern.webp")
 const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
 const ATLAS: Texture2D = preload("res://assets/environments/modular/terrain_expansion/terrain_atlas_47_256.png")
 const SELECTOR: Script = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
@@ -14,7 +14,7 @@ const LARGE_SLAB: Texture2D = preload("res://assets/environments/modular/terrain
 const MOSS: Texture2D = preload("res://assets/environments/modular/details/foliage/moss_patch_25.png")
 const ROOTS: Texture2D = preload("res://assets/environments/modular/details/foliage/hanging_vine_06.png")
 const CHASM_ROCK: Texture2D = preload("res://assets/environments/modular/details/rocks/rocks_09.png")
-const CRYSTAL: Texture2D = preload("res://levels/level_3/mineral_stalactite.webp")
+const CRYSTAL: Texture2D = preload("res://assets/environments/props/mineral_stalactite.webp")
 const CELL: int = 32
 const ROOM_WIDTH: int = 109
 const SIZE: Vector2 = Vector2(ROOM_WIDTH * CELL, 720)

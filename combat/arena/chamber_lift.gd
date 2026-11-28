@@ -1,8 +1,8 @@
 class_name ChamberLift
 extends AnimatableBody2D
 
-const LEFT_CAP: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/platform_cap_left.png")
-const RIGHT_CAP: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/platform_cap_right.png")
+const LEFT_CAP: Texture2D = preload("res://assets/environments/modular/terrain_expansion/tiles/platform_cap_left.png")
+const RIGHT_CAP: Texture2D = preload("res://assets/environments/modular/terrain_expansion/tiles/platform_cap_right.png")
 const WIDTH: float = 64.0
 const TRAVEL: float = 172.0
 

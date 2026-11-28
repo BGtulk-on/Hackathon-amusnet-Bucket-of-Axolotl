@@ -1,7 +1,7 @@
 class_name StairSporeMushroom
 extends Node2D
 
-const CAP: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/mushrooms/glowing_mushroom_45.png")
+const CAP: Texture2D = preload("res://assets/environments/modular/details/mushrooms/glowing_mushroom_45.png")
 const MUZZLE: Vector2 = Vector2(0.0, -34.0)
 
 var player: Player

@@ -3,7 +3,7 @@ extends StaticBody2D
 
 signal shattered(point: Vector2)
 
-const CRYSTAL: Texture2D = preload("res://levels/level_3/mineral_stalactite.webp")
+const CRYSTAL: Texture2D = preload("res://assets/environments/props/mineral_stalactite.webp")
 const SIZE: Vector2 = Vector2(52, 96)
 
 var _health: Health

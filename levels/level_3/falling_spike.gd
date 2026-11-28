@@ -3,7 +3,7 @@ extends CharacterBody2D
 
 signal impacted(surface: StaticBody2D, point: Vector2)
 
-const ART: Texture2D = preload("res://levels/level_3/mineral_stalactite.webp")
+const ART: Texture2D = preload("res://assets/environments/props/mineral_stalactite.webp")
 const DETECTION_RANGE: float = 58.0
 const WARNING_TIME: float = 0.54
 const FALL_GRAVITY: float = 2600.0

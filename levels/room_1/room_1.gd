@@ -5,7 +5,7 @@ extends Node2D
 signal goal_reached
 
 const TerrainSelector = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
-const CAVE_GALLERY: Texture2D = preload("res://levels/room_1/cave_gallery.webp")
+const CAVE_GALLERY: Texture2D = preload("res://assets/environments/backdrops/cave_gallery.webp")
 const ATLAS_SOURCE_ID: int = 0
 const ROOM_BOUNDS: Rect2i = Rect2i(0, 0, 1344, 816)
 
