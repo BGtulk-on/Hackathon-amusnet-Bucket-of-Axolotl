@@ -224,8 +224,8 @@ func _verify_route() -> void:
 	var room: Node2D = LEVEL.instantiate() as Node2D
 	add_child(room)
 	var ori: Player = room.get("_player")
-	# Keep accelerated tests deterministic without changing real-time gameplay.
-	if OS.get_cmdline_user_args().has("--skip-hit-stop"):
+	# Hit-stop uses wall time, so accelerated route tests can opt out of that timing.
+	if not OS.get_cmdline_user_args().has("--with-hit-stop"):
 		ori.hit_stop_duration = 0.0
 	await _frames(4)
 	_check(ori.position.x > 3300.0 and ori.is_on_floor(), "Ori begins in the new eastern chamber")
@@ -235,10 +235,10 @@ func _verify_route() -> void:
 	await _cross(ori, 2896, 2781, 416)
 	await _cross(ori, 2630, 2460, 416)
 	await _cross(ori, 2420, 2260, 384)
-	await _pogo_cross(ori, 2225, 2004, 1777)
-	await _cross(ori, 1773, 1640, 352)
+	await _pogo_cross(ori, 2225, 2004, 1777, Vector2(1696, 1792))
+	await _cross(ori, 1710, 1640, 352)
 	await _cross(ori, 1558, 1455, 384)
-	await _pogo_cross(ori, 1455, 1228, 1009, true)
+	await _pogo_cross(ori, 1455, 1228, 1009, Vector2(928, 1024), true)
 	await _cross(ori, 887, 755, 384)
 	await _cross(ori, 694, 585, 416)
 	await _cross(ori, 560, 451, 384)
@@ -263,7 +263,8 @@ func _cross(ori: Player, launch: float, target: float, floor: float, dash: bool 
 		"the route lands on the ledge near x=%d" % target)
 
 
-func _pogo_cross(ori: Player, launch: float, crystal: float, target: float, dash_in: bool = false) -> void:
+func _pogo_cross(ori: Player, launch: float, crystal: float, target: float,
+		landing_edges: Vector2, dash_in: bool = false) -> void:
 	await _walk_to(ori, launch)
 	Input.action_press(&"jump")
 	if dash_in:
@@ -279,14 +280,21 @@ func _pogo_cross(ori: Player, launch: float, crystal: float, target: float, dash
 		if ori.position.y >= 315.0 or ori.is_dead():
 			break
 		await _frames(1)
+	var takeoff_speeds: Array[float] = []
+	var record_bounce: Callable = func() -> void:
+		takeoff_speeds.append(ori.velocity.y)
+	ori.pogoed.connect(record_bounce, CONNECT_ONE_SHOT)
 	Input.action_press(&"attack_down")
 	await _walk_to(ori, crystal + 22)
 	Input.action_release(&"attack_down")
 	for frame: int in range(12):
-		if ori.velocity.y < -500.0 or ori.is_dead():
+		if not takeoff_speeds.is_empty() or ori.is_dead():
 			break
 		await _frames(1)
-	_check(ori.velocity.y < -500.0, "the down slash bounces Ori off the crystal near x=%d" % crystal)
+	if ori.pogoed.is_connected(record_bounce):
+		ori.pogoed.disconnect(record_bounce)
+	_check(not takeoff_speeds.is_empty() and takeoff_speeds[0] < -500.0,
+		"the down slash bounces Ori off the crystal near x=%d" % crystal)
 	_check(ori.get("_air_dashes_left") == ori.air_dashes, "a crystal bounce replenishes Ori's air dash")
 	Input.action_press(&"move_left")
 	var states: StateMachine = ori.get_node("StateMachine") as StateMachine
@@ -300,7 +308,8 @@ func _pogo_cross(ori: Player, launch: float, crystal: float, target: float, dash
 	await _walk_to(ori, target)
 	await _wait_for_floor(ori)
 	Input.action_release(&"jump")
-	_check(ori.is_on_floor() and absf(ori.position.y - 384.0) < 2.0,
+	_check(ori.is_on_floor() and absf(ori.position.y - 384.0) < 2.0
+		and ori.position.x >= landing_edges.x and ori.position.x <= landing_edges.y,
 		"the bounce and air dash reach the far ledge near x=%d" % target)
 
 
@@ -334,7 +343,10 @@ func _climb_exit(ori: Player, seal: CrystalSeal) -> void:
 		Input.action_press(&"attack")
 		await _frames(2)
 		Input.action_release(&"attack")
-		await _frames(25)
+		await get_tree().create_timer(ori.attack_cooldown, false, true).timeout
+		if strike == 0:
+			var seal_health: Health = seal.get("_health") if is_instance_valid(seal) else null
+			_check(seal_health != null and seal_health.current == 1, "the first strike cracks the seal")
 	_check(not is_instance_valid(seal), "two strikes shatter the seal")
 	await _walk_to(ori, 76)
 

@@ -34,7 +34,7 @@ const STONE: Array[Rect2i] = [
 const PLATFORMS: Array[Rect2i] = [
 	Rect2i(11, 11, 1, 1), Rect2i(13, 12, 2, 1), Rect2i(17, 13, 2, 1),
 	Rect2i(21, 12, 4, 1), Rect2i(25, 12, 4, 1), Rect2i(29, 12, 3, 1),
-	Rect2i(45, 12, 2, 1), Rect2i(48, 11, 4, 1), Rect2i(55, 12, 1, 1),
+	Rect2i(45, 12, 2, 1), Rect2i(48, 11, 4, 1), Rect2i(53, 12, 3, 1),
 	Rect2i(69, 12, 3, 1), Rect2i(75, 13, 3, 1), Rect2i(81, 13, 7, 1),
 	Rect2i(90, 13, 2, 1), Rect2i(94, 11, 3, 1), Rect2i(99, 12, 3, 1),
 ]
