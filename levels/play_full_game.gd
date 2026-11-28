@@ -13,15 +13,23 @@ const ROOMS: Array[String] = [
 ]
 
 var _won_opening_trial: bool = false
+var _soundtrack: CampaignSoundtrack
 
 
 func _initialize() -> void:
 	scene_changed.connect(_on_scene_changed)
-	_open_scene.call_deferred(MENU)
+	_start.call_deferred()
+
+
+func _start() -> void:
+	_soundtrack = CampaignSoundtrack.new()
+	root.add_child(_soundtrack)
+	_open_scene(MENU)
 
 
 func _on_scene_changed() -> void:
 	var path: String = current_scene.scene_file_path
+	_soundtrack.play_cue(_cue_for_scene(path))
 	if path == MENU:
 		current_scene.connect(&"new_game_requested", _start_new_run, CONNECT_ONE_SHOT)
 	elif path == ECLIPSE:
@@ -40,6 +48,16 @@ func _on_scene_changed() -> void:
 				var altar: Node2D = BLESSING_ALTAR.new()
 				altar.position = Vector2(268, 768)
 				current_scene.add_child(altar)
+
+
+func _cue_for_scene(path: String) -> CampaignSoundtrack.Cue:
+	if path == ECLIPSE or path == CATACLYSM:
+		return CampaignSoundtrack.Cue.RITUAL_BELL
+	if path == ROOMS[1]:
+		return CampaignSoundtrack.Cue.THREE_NOTE_DESCENT
+	if path == ROOMS[2]:
+		return CampaignSoundtrack.Cue.STALACTITE_PULSE
+	return CampaignSoundtrack.Cue.DESCENDING_MOTIF
 
 
 func _start_new_run() -> void:
