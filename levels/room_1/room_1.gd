@@ -331,6 +331,8 @@ func _setup_guide_mushrooms() -> void:
 		holder.position = entry["pos"] as Vector2
 		holder.rotation = float(entry["rot"])
 		holder.z_index = -1
+		if not is_zero_approx(holder.rotation):
+			WallMushroomRock.attach(holder, signf(holder.rotation))
 
 		var scale_mul: float = float(entry["scale_mul"])
 		var main_scale: float = base_scale * scale_mul

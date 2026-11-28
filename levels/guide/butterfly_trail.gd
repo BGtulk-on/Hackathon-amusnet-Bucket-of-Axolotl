@@ -163,6 +163,8 @@ func _build_mushrooms() -> void:
 		holder.position = entry["pos"] as Vector2
 		holder.rotation = float(entry.get("rot", 0.0))
 		holder.z_index = -1
+		if not is_zero_approx(holder.rotation):
+			WallMushroomRock.attach(holder, signf(holder.rotation))
 		var main_scale: float = base_scale * float(entry.get("scale_mul", 1.0))
 		var unshaded: CanvasItemMaterial = CanvasItemMaterial.new()
 		unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
