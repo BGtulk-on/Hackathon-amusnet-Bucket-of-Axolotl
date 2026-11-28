@@ -124,16 +124,10 @@ rotation = 3.1415927
 first_shot_delay = 0.7
 
 [node name="RightTurretHigh" parent="Turrets" instance=ExtResource("6_turret")]
-position = Vector2(2800, 530)
+position = Vector2(2800, 760)
 rotation = 3.1415927
 fire_interval = 2.0
 first_shot_delay = 0.3
-
-[node name="AimedTurret" parent="Turrets" instance=ExtResource("6_turret")]
-position = Vector2(1680, 600)
-fire_interval = 3.0
-bolt_speed = 300.0
-aim_at_player = true
 
 [node name="KillZone" type="Area2D" parent="."]
 position = Vector2(1440, 3300)
