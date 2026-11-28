@@ -8,7 +8,9 @@ In Rift Rain the casting tentacle summons three spectral tentacles that strike t
 
 Its amber tentacle tracks briefly, then commits to a straight line before the thrust. Jump or dash out of the line. Use the recovery to reach the glowing weak point. The cyan tentacle launches a cinder orb. Face the orb and strike it to return it to Eclipse for 3 damage (4 with the spear override) and a stagger that opens the marked weak point. The orb can hit terrain on the way out, so the low right flank gives you a clear angle to try the return.
 
-After the opening jab and cast, Eclipse varies its attacks with your position and avoids repeating the same attack family. On the ground, watch for a red fault line that tracks briefly and locks before the burrowing tentacle erupts. Clear the marked area or jump over it before it fires. At half health, a violet double arrow warns that a second thrust will re-aim after the first. A violet orb with a shrinking ring hangs in place before firing at your current position. You can strike it during the countdown or on approach.
+In Challenge Mode, Eclipse can open with several different attacks. It varies the attack choice and timing, and Rift Rain can change direction and reorder its follow-up columns. In standard practice, Eclipse opens with a jab and cast. On the ground, watch for a red fault line that tracks briefly and locks before the burrowing tentacle erupts. Clear the marked area or jump over it before it fires. At half health, a violet double arrow warns that a second thrust will re-aim after the first. A violet orb with a shrinking ring hangs in place before firing at your current position. You can strike it during the countdown or on approach.
+
+A violet feint can turn into a real jab aimed at your new position. React when the real line locks. Pincer sends both tentacles along curved paths toward your position, then locks the paths before striking. Clear either side of the convergence point. Injuring a tentacle blocks Pincer for the next attack.
 
 Enable **Practice Enemy** on the arena root to add an Ash Crawler on the right. It patrols, marks its lunge direction, and recovers after each lunge. It takes two practice sword hits to defeat. The enemy prefab is at `combat/enemy/ash_crawler.tscn`.
 
@@ -30,7 +32,7 @@ A point seals after one clean hit. With the first practice sword strike, a tip h
 
 ## Collision and visuals
 
-Crosslash, Rift Rain, and Fault use collision capsules along the same sampled curves as their tentacle drawings. A warning band shows the upcoming attack region. Damage requires touching the active tentacle. The sword uses a convex shape matching its visible fan, and the body contact zone follows the tapered lower silhouette.
+Crosslash, Rift Rain, Fault, and Pincer use collision capsules along the same sampled curves as their tentacle drawings. A warning band shows the upcoming attack region. Damage requires touching the active tentacle. The sword uses a convex shape matching its visible fan, and the body contact zone follows the tapered lower silhouette.
 
 The arena uses procedural layered armor, tentacle highlights, carved island surfaces, and distant arches. These combat-owned visuals remain placeholders for the team's painted assets.
 

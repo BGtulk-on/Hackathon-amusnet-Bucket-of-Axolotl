@@ -116,6 +116,8 @@ func _run() -> void:
 	await _test_precise_tentacles()
 	await _frames(2)
 	await _test_attack_direction()
+	await _frames(2)
+	await _test_unpredictable_attacks()
 	if _failures == 0:
 		print("Combat test passed.")
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -518,6 +520,54 @@ func _test_attack_direction() -> void:
 		var tip: Vector2 = player.to_local(attack.to_global(Vector2(80, 0)))
 		_check(player.get(&"_swing") > 0.0 and tip.normalized().dot(aim.normalized()) > 0.99,
 			"the strike rotates to point at the clicked cursor position")
+	arena.queue_free()
+
+
+func _test_unpredictable_attacks() -> void:
+	var arena: Node2D = ARENA.instantiate() as Node2D
+	add_child(arena)
+	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
+	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
+	boss.phase_changed.connect(func(phase: int) -> void: _phase = phase)
+	await _frames(6)
+	boss._random.seed = 83
+	var openers: Array[Eclipse.Attack] = []
+	for sample: int in range(30):
+		var choice: Eclipse.Attack = boss._choose_attack()
+		if not openers.has(choice):
+			openers.append(choice)
+	_check(openers.size() >= 4 and openers.has(Eclipse.Attack.FEINT),
+		"challenge openings vary before Eclipse has taken damage")
+
+	_place(player, Vector2(360, 900))
+	await _frames(1)
+	boss._begin_attack(Eclipse.Attack.FEINT)
+	var false_aim: Vector2 = boss._direction
+	_place(player, Vector2(1500, 900))
+	await _wait_phase(Eclipse.Phase.JAB_WINDUP)
+	_check(false_aim.dot(boss._direction) < 0.0 and player.get(&"_health") == 6,
+		"the feint does no damage and can retarget across the arena")
+	_check(boss._remaining >= Eclipse.LOCK_TIME, "the real jab has a full lock warning")
+
+	_place(player, Vector2(1250, 900))
+	boss._begin_attack(Eclipse.Attack.PINCER)
+	var initial: Vector2 = boss._pincer_target
+	_place(player, Vector2(1420, 900))
+	await _frames(8)
+	_check(boss._pincer_target.x > initial.x, "Pincer tracks during the first part of its tell")
+	while boss._remaining > Eclipse.PINCER_LOCK_TIME:
+		await _frames(1)
+	var locked: Vector2 = boss._pincer_target
+	_place(player, Vector2(1570, 900))
+	await _wait_phase(Eclipse.Phase.PINCER)
+	_check(boss._pincer_target == locked, "Pincer keeps its marked convergence point after locking")
+	await _wait_phase(Eclipse.Phase.RECOVER)
+	_check(player.get(&"_health") == 6 and boss.is_weak_point_open(),
+		"clearing the Pincer paths avoids damage and opens the weak point")
+	_place(player, Vector2(1375, 900))
+	boss._begin_attack(Eclipse.Attack.PINCER)
+	await _wait_phase(Eclipse.Phase.RECOVER)
+	_check(player.get(&"_health") == 3, "standing at Pincer's convergence takes one hit")
 	arena.queue_free()
 
 

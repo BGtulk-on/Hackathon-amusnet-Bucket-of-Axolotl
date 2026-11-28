@@ -9,8 +9,9 @@ signal weak_point_sealed
 enum Phase {
 	INTRO, REST, JAB_WINDUP, JAB, CAST, ORB, RECOVER, STAGGERED, DEFEATED,
 	ECHO_WINDUP, FAULT_WINDUP, FAULT, RIFT_WINDUP, RIFT, SWEEP_WINDUP, SWEEP,
+	FEINT, PINCER_WINDUP, PINCER,
 }
-enum Attack { JAB, ORB, FAULT, DOUBLE_JAB, DELAYED_ORB, RIFT, SWEEP }
+enum Attack { JAB, ORB, FAULT, DOUBLE_JAB, DELAYED_ORB, RIFT, SWEEP, FEINT, PINCER }
 enum WeakPoint { NONE, CROWN, LEFT_FLANK, RIGHT_FLANK, LEFT_ROOT, RIGHT_ROOT, LEFT_TIP, RIGHT_TIP }
 
 const ORB_SCENE: PackedScene = preload("res://combat/attacks/cinder_orb.tscn")
@@ -44,6 +45,8 @@ const SWEEP_COLOR: Color = Color("#ff9f5f")
 const RIFT_BEAT: float = 0.57
 const SWEEP_BEAT: float = 0.85
 const PATTERN_ACTIVE: float = 0.19
+const PINCER_WIDTH: float = 29.0
+const PINCER_LOCK_TIME: float = 0.47
 const BODY_OUTLINE: Array[Vector2] = [
 	Vector2(-67, 0), Vector2(-76, -42), Vector2(-64, -205), Vector2(-48, -300),
 	Vector2(-30, -331), Vector2(30, -331), Vector2(48, -300), Vector2(64, -205),
@@ -82,6 +85,7 @@ var _strained_limb: int = 0
 var _weak_point_shape: CircleShape2D
 var _strikes: Array[Rect2] = []
 var _strike_index: int = 0
+var _pincer_target: Vector2
 var _has_spear: bool = false
 var _orb: CinderOrb
 var _clock: float = 0.0
@@ -271,6 +275,11 @@ func _physics_process(delta: float) -> void:
 			_check_limb_paths(_fault_paths(), 9.0)
 		Phase.RIFT, Phase.SWEEP:
 			_check_pattern()
+		Phase.PINCER_WINDUP:
+			if _remaining > PINCER_LOCK_TIME:
+				_aim_pincer()
+		Phase.PINCER:
+			_check_limb_paths(_pincer_paths(), PINCER_WIDTH)
 	if _started and _remaining <= 0.0:
 		_advance_phase()
 
@@ -278,9 +287,17 @@ func _physics_process(delta: float) -> void:
 func _advance_phase() -> void:
 	match _phase:
 		Phase.INTRO, Phase.STAGGERED:
-			_enter(Phase.REST, 0.52 if challenge_mode else 1.3)
+			_enter(Phase.REST, _random.randf_range(0.40, 0.79) if challenge_mode else 1.3)
 		Phase.REST:
 			_begin_attack(_choose_attack())
+		Phase.FEINT:
+			_aim_jab()
+			_enter(Phase.JAB_WINDUP, _random.randf_range(0.66, 0.97))
+		Phase.PINCER_WINDUP:
+			_landed_hit = false
+			_enter(Phase.PINCER, 0.22)
+		Phase.PINCER:
+			_expose_weak_point(Phase.RECOVER, 1.20)
 		Phase.JAB_WINDUP, Phase.ECHO_WINDUP:
 			_landed_hit = false
 			_enter(Phase.JAB, 0.19)
@@ -314,7 +331,7 @@ func _advance_phase() -> void:
 				else:
 					_enter(Phase.REST, 1.3)
 		Phase.RECOVER:
-			_enter(Phase.REST, 0.40 if challenge_mode else 1.05)
+			_enter(Phase.REST, _random.randf_range(0.30, 0.80) if challenge_mode else 1.05)
 
 
 func _choose_attack() -> Attack:
@@ -323,23 +340,21 @@ func _choose_attack() -> Attack:
 		if _strained_limb < 0:
 			available = [Attack.ORB, Attack.DELAYED_ORB, Attack.RIFT]
 		else:
-			available = [Attack.JAB, Attack.DOUBLE_JAB, Attack.FAULT]
+			available = [Attack.JAB, Attack.DOUBLE_JAB, Attack.FAULT, Attack.FEINT]
 		if not is_desperate():
 			available.erase(Attack.DELAYED_ORB)
 			available.erase(Attack.DOUBLE_JAB)
 		available.erase(_attack)
 		return available[_random.randi_range(0, available.size() - 1)]
-	if _opening_attacks < 2:
+	if not challenge_mode and _opening_attacks < 2:
 		_opening_attacks += 1
 		return Attack.JAB if _opening_attacks == 1 else Attack.ORB
 
 	var target_position: Vector2 = to_local(_target.global_position)
-	if challenge_mode and _opening_attacks == 2:
-		_opening_attacks += 1
-		return Attack.RIFT if target_position.y < -130.0 else Attack.SWEEP
-	var can_jab: bool = _attack != Attack.JAB and _attack != Attack.DOUBLE_JAB
+	var can_jab: bool = (challenge_mode and _opening_attacks == 0) or \
+		not _attack in [Attack.JAB, Attack.DOUBLE_JAB, Attack.FEINT]
 	var can_cast: bool = _attack != Attack.ORB and _attack != Attack.DELAYED_ORB
-	if is_desperate() and not _late_pattern_shown:
+	if not challenge_mode and is_desperate() and not _late_pattern_shown:
 		_late_pattern_shown = true
 		if can_jab and (not can_cast or absf(target_position.x) < 385.0):
 			return Attack.DOUBLE_JAB
@@ -362,6 +377,10 @@ func _choose_attack() -> Attack:
 	if _attack != Attack.FAULT and target_position.y >= -80.0:
 		candidates.append_array([Attack.FAULT, Attack.FAULT])
 	if challenge_mode:
+		if can_jab:
+			candidates.append(Attack.FEINT)
+		if _attack != Attack.PINCER and absf(target_position.x) < 485.0:
+			candidates.append(Attack.PINCER)
 		if _attack != Attack.RIFT:
 			candidates.append(Attack.RIFT)
 			if target_position.y < -130.0:
@@ -376,13 +395,21 @@ func _begin_attack(attack: Attack) -> void:
 	if challenge_mode:
 		_pick_weak_point(to_local(_target.global_position))
 	_attack = attack
+	if challenge_mode:
+		_opening_attacks += 1
 	_echo_pending = attack == Attack.DOUBLE_JAB
 	match attack:
+		Attack.FEINT:
+			_aim_jab()
+			_enter(Phase.FEINT, _random.randf_range(0.30, 0.58))
+		Attack.PINCER:
+			_aim_pincer()
+			_enter(Phase.PINCER_WINDUP, _random.randf_range(0.80, 1.06))
 		Attack.JAB, Attack.DOUBLE_JAB:
 			_aim_jab()
-			_enter(Phase.JAB_WINDUP, 0.82 if challenge_mode else 0.94)
+			_enter(Phase.JAB_WINDUP, _random.randf_range(0.75, 1.04) if challenge_mode else 0.94)
 		Attack.ORB, Attack.DELAYED_ORB:
-			_enter(Phase.CAST, 0.82 if challenge_mode else 1.02)
+			_enter(Phase.CAST, _random.randf_range(0.73, 1.17) if challenge_mode else 1.02)
 		Attack.FAULT:
 			_aim_fault()
 			_enter(Phase.FAULT_WINDUP, 0.96 if challenge_mode else 1.05)
@@ -398,7 +425,10 @@ func _begin_pattern(attack: Attack) -> void:
 	if attack == Attack.RIFT:
 		var center: float = clampf(target.x, -606.0, 606.0)
 		var flank: float = -1.0 if center > 0.0 else 1.0
-		for offset: float in [0.0, flank * 142.0, flank * 276.0]:
+		if absf(center) < 325.0 and _random.randf() < 0.5:
+			flank *= -1.0
+		var first_offset: float = 142.0 if _random.randf() < 0.5 else 276.0
+		for offset: float in [0.0, flank * first_offset, flank * (418.0 - first_offset)]:
 			_strikes.append(Rect2(center + offset - 32.0, -490.0, 64.0, 490.0))
 		_enter(Phase.RIFT_WINDUP, 0.72)
 	else:
@@ -409,6 +439,20 @@ func _begin_pattern(attack: Attack) -> void:
 		else:
 			_strikes.assign([upper, lower])
 		_enter(Phase.SWEEP_WINDUP, 0.77)
+
+
+func _aim_pincer() -> void:
+	var target: Vector2 = to_local(_target.global_position)
+	_pincer_target = Vector2(clampf(target.x, -480.0, 480.0), clampf(target.y, -420.0, -15.0))
+
+
+func _pincer_paths() -> Array[PackedVector2Array]:
+	var paths: Array[PackedVector2Array] = []
+	for side: float in [-1.0, 1.0]:
+		var root: Vector2 = Vector2(side * 50.0, -48.0)
+		var joint: Vector2 = root.lerp(_pincer_target, 0.48) + Vector2(side * 152.0, -100.0)
+		paths.append(_limb_points(root, joint, _pincer_target))
+	return paths
 
 
 func _check_pattern() -> void:
@@ -604,8 +648,17 @@ func _draw() -> void:
 	draw_line(CROWN + Vector2(0, -9), CROWN + Vector2(0, 9), INK, 4.0, true)
 	if front_limbs:
 		_draw_tentacles(fallen)
-	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP]:
+	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP, Phase.FEINT]:
 		_draw_jab_tell()
+	elif _phase == Phase.PINCER_WINDUP:
+		var locked: bool = _remaining <= PINCER_LOCK_TIME
+		var tint: Color = Color(VIOLET, 0.85 if locked else 0.38)
+		for path: PackedVector2Array in _pincer_paths():
+			draw_polyline(path, Color(VIOLET, 0.15), PINCER_WIDTH, true)
+			draw_polyline(path, tint, 2.5, true)
+		draw_arc(_pincer_target, PINCER_WIDTH * 0.5, 0.0, TAU, 28, tint, 2.5, true)
+	elif _phase == Phase.PINCER:
+		_draw_attack_paths(_pincer_paths(), VIOLET, PINCER_WIDTH)
 	elif _phase in [Phase.FAULT_WINDUP, Phase.FAULT]:
 		_draw_fault()
 	elif _phase in [Phase.RIFT_WINDUP, Phase.RIFT, Phase.SWEEP_WINDUP, Phase.SWEEP]:
@@ -649,6 +702,8 @@ func _draw_weak_point() -> void:
 
 
 func _draw_tentacles(fallen: bool) -> void:
+	if _phase == Phase.PINCER:
+		return
 	if _phase == Phase.SWEEP and _strike_index >= 0:
 		var elapsed: float = _duration - _remaining - _strike_index * SWEEP_BEAT
 		if elapsed < PATTERN_ACTIVE:
@@ -660,6 +715,9 @@ func _draw_tentacles(fallen: bool) -> void:
 	var magic_joint: Vector2 = Vector2(143, -24)
 	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP]:
 		jab_tip = JAB_ROOT - _direction * 29.0 + Vector2(-83, -25)
+		jab_joint = Vector2(-164, -38)
+	elif _phase == Phase.FEINT:
+		jab_tip = JAB_ROOT - _direction * 30.0 + Vector2(-78, -18)
 		jab_joint = Vector2(-164, -38)
 	elif _phase == Phase.JAB:
 		jab_tip = JAB_ROOT + _direction * _jab_extension()
@@ -726,6 +784,8 @@ func _jab_color() -> Color:
 
 func _draw_jab_tell() -> void:
 	var color: Color = Color(_jab_color(), 0.92 if _remaining <= LOCK_TIME else 0.43)
+	if _phase == Phase.FEINT:
+		color = Color(VIOLET, 0.40)
 	var endpoint: Vector2 = JAB_ROOT + _direction * REACH
 	var wing: Vector2 = _direction.orthogonal() * 11.0
 	draw_line(JAB_ROOT, endpoint, Color(_jab_color(), 0.17), JAB_WIDTH, true)
