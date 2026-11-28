@@ -23,8 +23,18 @@ void fragment() {
 }
 """
 
-@export var heart_count: int = 2
+const HEARTS: int = 3
+
+@export var heart_count: int = HEARTS
 @export var heart_size: Vector2 = Vector2(24.0, 24.0)
+
+## Health is carried from level to level for the whole run (2 points per heart).
+## -1 means no run has started (a scene run alone with F6 starts at full health).
+static var _carried_hp: int = -1
+## The level the player is in, and the health they entered it with: dying and
+## retrying the same level restores that, not full health.
+static var _level_path: String = ""
+static var _entry_hp: int = -1
 
 var _slots: Array[Dictionary] = []
 var _frames: Array[Texture2D] = []
@@ -32,17 +42,39 @@ var _last_hp: int = -1
 var _anim_time: float = 0.0
 
 
-static func attach(parent: Node, player: Node, hearts: int = 2) -> HeartHud:
+## Adds the heart HUD and gives the player the run's carried health.
+## Pass new_run = true in the first level of the campaign to start at full hearts.
+static func attach(parent: Node, player: Node, hearts: int = HEARTS, new_run: bool = false) -> HeartHud:
 	var hud: HeartHud = HeartHud.new()
 	hud.heart_count = hearts
 	parent.add_child(hud)
-	if player != null:
-		var health: Health = player.get_node_or_null(^"Health") as Health
-		if health != null:
-			health.max_health = hearts * 2
-			health.reset()
-			hud.update_hearts(health.current, health.max_health)
+	var health: Health = player.get_node_or_null(^"Health") as Health if player != null else null
+	if health == null:
+		return hud
+	health.max_health = hearts * 2
+	if new_run:
+		_carried_hp = -1
+		_level_path = ""
+	var path: String = parent.scene_file_path
+	if path != _level_path or _entry_hp <= 0:
+		_level_path = path
+		_entry_hp = _carried_hp if _carried_hp > 0 else health.max_health
+	health.reset()
+	health.current = mini(_entry_hp, health.max_health)
+	_carried_hp = health.current
+	health.changed.connect(_remember)
+	hud.update_hearts(health.current, health.max_health)
 	return hud
+
+
+## Health the run carries into the next fight, or -1 if no run is going.
+static func carried_health() -> int:
+	return _carried_hp
+
+
+static func _remember(current: int, _maximum: int) -> void:
+	if current > 0:
+		_carried_hp = current
 
 
 func _ready() -> void:

@@ -98,17 +98,17 @@ func _ready() -> void:
 	_player.position = spawn_position
 	_player.died.connect(_on_player_died)
 	add_child(_player)
-	HeartHud.attach(self, _player, 2)
+	HeartHud.attach(self, _player)
 	_add_trigger(GOAL, _on_exit_entered)
 	_add_spikes()
-	_add_wall_arms()
-	if spawn_shooters:
-		_add_shooters()
 	_trail = ButterflyTrail.new()
 	_trail.name = &"ButterflyTrail"
 	_trail.route = BUTTERFLY_ROUTE
 	_trail.mushrooms = GLOW_MUSHROOMS
 	add_child(_trail)
+	_add_wall_arms()
+	if spawn_shooters:
+		_add_shooters()
 	CaveRoomEffects.add_stage_overlay(self)
 
 
@@ -117,8 +117,10 @@ func _add_wall_arms() -> void:
 		var arm: WallArm = WallArm.new()
 		arm.position = entry[0]
 		arm.scale.x = 1.0 if entry[1] else -1.0
-		# A short grace period: the arm by the spawn would otherwise throw at once.
-		arm.first_shot_delay = 1.2 + float(entry[2])
+		arm.first_shot_delay = entry[2]
+		# The level starts when the butterfly reaches the end: until then arms only idle.
+		arm.armed = false
+		_trail.arrived.connect(func() -> void: arm.armed = true)
 		add_child(arm)
 
 

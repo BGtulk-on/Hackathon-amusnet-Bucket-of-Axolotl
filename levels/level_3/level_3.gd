@@ -83,10 +83,10 @@ func _ready() -> void:
 	_player.position = spawn_position
 	_player.dash_invulnerable = true
 	_player.pogo_velocity = -710.0
-	var health: Health = _player.get_node("Health") as Health
-	health.max_health = 3
 	_player.died.connect(_on_player_died)
 	add_child(_player)
+	# Hearts carried over from the earlier levels (full hearts when run alone).
+	HeartHud.attach(self, _player)
 	_add_camera()
 	_build_hazards()
 	var seal: CrystalSeal = CrystalSeal.new()

@@ -5,6 +5,9 @@ extends Node2D
 ## play_flash() runs Room 1's white flashback from the butterfly.
 ## Set route and mushrooms before adding the node to the tree.
 
+## The butterfly reached the end of its route; the level's hazards may start.
+signal arrived
+
 const BUTTERFLY_FRAMES: SpriteFrames = preload("res://presentation/menu/butterfly_frames.tres")
 const WHITE_FLASHBACK_SHADER: Shader = preload("res://presentation/menu/white_flashback.gdshader")
 const GUBA_GLOW_TEX: Texture2D = preload("res://assets/environments/gubi_glow/guba_glow.png")
@@ -39,6 +42,7 @@ func _ready() -> void:
 		_waiting = true
 		_butterfly.global_position = route[route.size() - 1]
 		_sprite.rotation = 0.0
+		arrived.emit()
 	)
 
 

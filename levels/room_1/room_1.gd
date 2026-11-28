@@ -82,7 +82,7 @@ func _ready() -> void:
 
 	_configure_camera()
 	_spawn_or_place_player()
-	HeartHud.attach(self, _player, 2)
+	HeartHud.attach(self, _player, HeartHud.HEARTS, true)
 	_setup_prompt_hover()
 	_setup_guide_mushrooms()
 	_start_butterfly_guide()

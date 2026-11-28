@@ -151,6 +151,9 @@ func _ready() -> void:
 	add_child(_player)
 	if _player is ArenaOri:
 		var hp: Health = _player.get_node("Health")
+		# The campaign carries the player's hearts from the levels into the final fight.
+		if not opening_trial and HeartHud.carried_health() > 0:
+			hp.current = mini(HeartHud.carried_health(), hp.max_health)
 		_on_player_health(hp.current, hp.max_health)
 
 	_boss = boss_scene.instantiate() as Eclipse

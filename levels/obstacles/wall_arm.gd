@@ -22,9 +22,13 @@ static var _ball_frames: SpriteFrames
 @export var first_shot_delay: float = 0.0
 @export var ball_speed: float = 250.0
 @export var art_scale: float = 0.36
+## While false the arm only idles (for example until the level's guide has finished).
+@export var armed: bool = true
 
 var _cooldown: float = 0.0
+var _glow_time: float = 0.0
 var _sprite: AnimatedSprite2D
+var _glow: PointLight2D
 var _player: Node2D
 var _target: Vector2
 
@@ -43,9 +47,39 @@ func _ready() -> void:
 	_sprite.frame_changed.connect(_on_frame_changed)
 	_sprite.animation_finished.connect(_sprite.play.bind(&"idle"))
 	add_child(_sprite)
+	_add_glow()
+
+
+## A very faint red glow on the wall, so the arm's spot can be found in the dark.
+func _add_glow() -> void:
+	var gradient: Gradient = Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	gradient.colors = PackedColorArray([
+		Color(1.0, 0.45, 0.5, 1.0), Color(0.7, 0.15, 0.3, 0.35), Color(0.0, 0.0, 0.0, 0.0),
+	])
+	var texture: GradientTexture2D = GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.width = 128
+	texture.height = 128
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	_glow = PointLight2D.new()
+	_glow.texture = texture
+	_glow.texture_scale = 0.9
+	_glow.position = Vector2(22.0, 0.0)
+	_glow.color = Color(0.95, 0.3, 0.4)
+	_glow.energy = 0.4
+	_glow.range_z_max = 0
+	add_child(_glow)
+	_glow_time = randf() * TAU
 
 
 func _physics_process(delta: float) -> void:
+	_glow_time += delta
+	_glow.energy = 0.4 + sin(_glow_time * 1.6) * 0.1
+	if not armed:
+		return
 	_cooldown -= delta
 	if _cooldown > 0.0 or _sprite.animation == &"throw":
 		return
