@@ -51,7 +51,6 @@ var _debris_time: float = 0.0
 
 @onready var _layout: Node2D = $Layout
 @onready var _backdrop: TextureRect = $Layout/Backdrop
-@onready var _bell: RitualBell = $Layout/RitualBell
 @onready var _spawn: Marker2D = $Layout/PlayerSpawn
 @onready var _boss_anchor: Marker2D = $Layout/BossAnchor
 
@@ -95,8 +94,6 @@ func _ready() -> void:
 	_boss.health_changed.connect(_on_boss_health)
 	_boss.died.connect(_on_boss_died)
 	_boss.phase_changed.connect(_on_phase_changed)
-	_boss.weak_point_sealed.connect(_on_weak_point_sealed)
-	_boss.weak_point_reopened.connect(_on_weak_point_reopened)
 	_apply_consequences()
 	add_child(_boss)
 	if cinematic_intro:
@@ -121,31 +118,35 @@ func _setup_backdrop() -> void:
 	_backdrop.material = shader_material
 
 
-## Keeps the ledges, lifts and bell that belong to this mode and collects what Cataclysm can break.
+## Keeps the ledges and lifts that belong to this mode and collects what Cataclysm can break. Any
+## of Ledges, Floor or the lifts may be missing; Cataclysm then has less (or nothing) to collapse.
 func _setup_terrain() -> void:
 	var mode: int = ArenaLedge.Mode.STANDARD
 	if difficulty == Difficulty.CATACLYSM:
 		mode = ArenaLedge.Mode.CATACLYSM
 	elif challenge_mode:
 		mode = ArenaLedge.Mode.ECLIPSE
-	for child: Node in _layout.get_node("Ledges").get_children():
-		var ledge: ArenaLedge = child as ArenaLedge
-		if ledge != null and ledge.includes(mode):
-			_island_bodies.append(ledge)
-		else:
-			_discard(child)
-	for child: Node in _layout.get_node("Floor").get_children():
-		if child is FloorSection:
-			_floor_bodies.append(child as FloorSection)
+	var ledges: Node = _layout.get_node_or_null("Ledges")
+	if ledges != null:
+		for child: Node in ledges.get_children():
+			var ledge: ArenaLedge = child as ArenaLedge
+			if ledge == null:
+				continue
+			if ledge.includes(mode):
+				_island_bodies.append(ledge)
+			else:
+				_discard(ledge)
+	var ground: Node = _layout.get_node_or_null("Floor")
+	if ground != null:
+		for child: Node in ground.get_children():
+			if child is FloorSection:
+				_floor_bodies.append(child as FloorSection)
 	for child: Node in _layout.get_children():
 		if child is ChamberLift:
 			if challenge_mode:
 				_lifts.append(child as ChamberLift)
 			else:
 				_discard(child)
-	if not challenge_mode:
-		_discard(_bell)
-		_bell = null
 	if difficulty != Difficulty.CATACLYSM:
 		return
 	for index: int in range(_island_bodies.size()):
@@ -224,13 +225,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			lift.depart()
 			get_viewport().set_input_as_handled()
 			return
-	if _can_ring_bell() and _boss.arm_bell_opening():
-		_bell.ring()
-		get_viewport().set_input_as_handled()
-
-
-func _can_ring_bell() -> bool:
-	return _bell != null and _bell.can_ring(_layout.to_local(_player_center()))
 
 
 func _update_interaction_hint() -> void:
@@ -241,12 +235,7 @@ func _update_interaction_hint() -> void:
 		if is_instance_valid(lift) and lift.can_board(_player_center()):
 			_interaction_hint.text = "R   Move the lift" if player_scene == null else "G   Move the lift"
 			return
-	if _can_ring_bell():
-		_interaction_hint.text = "R   Ring the ritual bell" if player_scene == null else "G   Ring the ritual bell"
-	elif _boss.has_bell_opening():
-		_interaction_hint.text = "Ritual bell · next opening lasts longer"
-	else:
-		_interaction_hint.text = ""
+	_interaction_hint.text = ""
 
 
 func _apply_consequences() -> void:
@@ -485,26 +474,9 @@ func _on_phase_changed(phase: int) -> void:
 
 func _on_echo_changed(charged: bool) -> void:
 	if _echo_status != null:
-		var guide: String = "Echo · S + click to rupture · W + Shift to rise" if player_scene == null \
-			else "Echo · Down + %s to rupture · Up + %s to rise" % [
-				CaveRoomEffects.bindings(&"attack"), CaveRoomEffects.bindings(&"dash"),
-			]
+		var guide: String = "Echo · W + Shift to rise" if player_scene == null \
+			else "Echo · Up + %s to rise" % CaveRoomEffects.bindings(&"dash")
 		_echo_status.text = guide if charged else "Dash through a hit to charge Echo"
-
-
-func _on_weak_point_reopened() -> void:
-	if not _finished:
-		_status.text = "Echo rupture · %s exposed" % _boss.weak_point_name().to_lower()
-		CombatBurst.spawn(self, _boss.weak_point_position(), Color("#9be6ef"), 57.0 * _layout_scale, 0.56)
-
-
-func _on_weak_point_sealed() -> void:
-	if not _finished:
-		_status.text = "%s sealed" % _boss.weak_point_name()
-		CombatBurst.spawn(self, _boss.weak_point_position(), Color("#ffcf89"), 52.0 * _layout_scale, 0.40)
-		var strained: String = _boss.strained_limb_name()
-		if not strained.is_empty():
-			_status.text += " · " + strained
 
 
 func _on_player_died() -> void:

@@ -4,8 +4,6 @@ extends Node2D
 signal health_changed(current: int, maximum: int)
 signal died
 signal phase_changed(phase: int)
-signal weak_point_sealed
-signal weak_point_reopened
 
 enum Phase {
 	INTRO, REST, JAB_WINDUP, JAB, CAST, ORB, RECOVER, STAGGERED, DEFEATED,
@@ -13,20 +11,9 @@ enum Phase {
 	FEINT,
 }
 enum Attack { JAB, ORB, FAULT, DOUBLE_JAB, DELAYED_ORB, RIFT, SWEEP, FEINT }
-enum WeakPoint { NONE, CROWN, LEFT_FLANK, RIGHT_FLANK, LEFT_ROOT, RIGHT_ROOT, LEFT_TIP, RIGHT_TIP }
 
 const ORB_SCENE: PackedScene = preload("res://combat/attacks/cinder_orb.tscn")
 const CROWN: Vector2 = Vector2(0, -287)
-const WEAK_POINT_POSITIONS: Array[Vector2] = [
-	Vector2.ZERO, CROWN, Vector2(-105, -166), Vector2(105, -166),
-	Vector2(-152, -39), Vector2(152, -39), Vector2(-207, -79), Vector2(207, -79),
-]
-const WEAK_POINT_NAMES: Array[String] = [
-	"", "Crown", "Left flank", "Right flank", "Left tentacle root", "Right tentacle root",
-	"Left tentacle tip", "Right tentacle tip",
-]
-const WEAK_POINT_RADIUS: Array[float] = [0.0, 32.0, 24.0, 24.0, 22.0, 22.0, 24.0, 24.0]
-const WEAK_POINT_BONUS: Array[int] = [0, 2, 1, 1, 1, 1, 0, 0]
 const REACH: float = 618.0
 const LOCK_TIME: float = 0.48
 # The whip arm grows from the shoulder stub of the no-left-arm painting
@@ -69,6 +56,8 @@ const WHIP_MAX_WIDTH: float = 242.0
 const WHIP_RISE: Array[int] = [1, 2, 3, 4, 5]
 const WHIP_HOLD: Array[int] = [5, 6, 7, 8]
 const WHIP_RETRACTED: int = 10
+# Each arm's part of the hurtbox: capsules laid along the curve the arm is drawn on.
+const ARM_HURT_SEGMENTS: int = 5
 const FALLEN_TINT: Color = Color(0.42, 0.38, 0.47)
 const INK: Color = Color("#181424")
 const RIFT_COLOR: Color = Color("#eea7fb")
@@ -89,6 +78,8 @@ const CONTACT_OUTLINE: Array[Vector2] = [
 @export var start_automatically: bool = true
 @export var challenge_mode: bool = false
 @export var cataclysm: bool = false
+## Damage of every hit that lands while Eclipse is open, whatever part of it is struck.
+@export_range(1, 20) var hit_damage: int = 2
 
 var current_health: int
 var direct_damage_scale: float = 1.0
@@ -109,14 +100,10 @@ var _late_pattern_shown: bool = false
 var _fault_x: float
 var _landed_hit: bool = false
 var _contact_remaining: float = 0.0
-var _weak_point: WeakPoint = WeakPoint.NONE
-var _previous_weak_point: WeakPoint = WeakPoint.NONE
-var _weak_point_spent: bool = false
-var _follow_up_opening: bool = false
-var _bell_opening: bool = false
-var _flank_strained: bool = false
-var _strained_limb: int = 0
-var _weak_point_shape: CircleShape2D
+# Eclipse takes one hit per opening (RECOVER or STAGGERED).
+var _window_spent: bool = false
+var _whip_hurt: Array[CollisionShape2D] = []
+var _magic_hurt: Array[CollisionShape2D] = []
 var _strikes: Array[Rect2] = []
 var _strike_index: int = 0
 var _has_spear: bool = false
@@ -128,7 +115,7 @@ var _started: bool = false
 # The spike frames rotated so each frame's base (bottom edge) starts the WhipArm line.
 static var _whip_textures: Array[Texture2D] = []
 
-@onready var _weak_point_hurtbox: Area2D = $CrownHurtbox
+@onready var _hurtbox: Area2D = $Hurtbox
 @onready var _body: AnimatedSprite2D = $Body
 @onready var _whip_arm: Line2D = $WhipArm
 @onready var _magic_arm: Line2D = $MagicArm
@@ -143,11 +130,9 @@ func _ready() -> void:
 	for art: CanvasItem in [_whip_arm, _magic_arm, _body, _floor_arm, _cast_ball]:
 		art.show_behind_parent = true
 	_load_whip_textures()
+	_build_arm_hurt_shapes()
 	if challenge_mode:
 		_fit_rooted_body()
-		var collider: CollisionShape2D = _weak_point_hurtbox.get_node("CollisionShape2D")
-		_weak_point_shape = collider.shape.duplicate() as CircleShape2D
-		collider.shape = _weak_point_shape
 	current_health = max_health
 	_report_health()
 	if start_automatically:
@@ -166,6 +151,36 @@ func _fit_rooted_body() -> void:
 	_contact_shape.points = contact_points
 
 
+func _build_arm_hurt_shapes() -> void:
+	for arm: Array[CollisionShape2D] in [_whip_hurt, _magic_hurt]:
+		for index: int in range(ARM_HURT_SEGMENTS):
+			var piece: CollisionShape2D = CollisionShape2D.new()
+			piece.shape = CapsuleShape2D.new()
+			piece.disabled = true
+			_hurtbox.add_child(piece)
+			arm.append(piece)
+
+
+## Lays the arm's capsules along the painted part of its line so the arm itself can be struck.
+func _fit_arm_hurt(pieces: Array[CollisionShape2D], arm: Line2D, shown: bool) -> void:
+	var points: PackedVector2Array = arm.get_meta(&"hurt_points", PackedVector2Array())
+	var active: bool = shown and points.size() >= 2
+	var radius: float = arm.get_meta(&"hurt_radius", 12.0)
+	for index: int in range(pieces.size()):
+		var piece: CollisionShape2D = pieces[index]
+		piece.set_deferred(&"disabled", not active)
+		if not active:
+			continue
+		var last: int = points.size() - 1
+		var start: Vector2 = points[roundi(float(index) / pieces.size() * last)]
+		var end: Vector2 = points[roundi(float(index + 1) / pieces.size() * last)]
+		var capsule: CapsuleShape2D = piece.shape as CapsuleShape2D
+		capsule.radius = radius
+		capsule.height = start.distance_to(end) + radius * 2.0
+		piece.position = (start + end) * 0.5
+		piece.rotation = start.angle_to_point(end) + PI * 0.5
+
+
 func configure(has_spear: bool, maximum: int) -> void:
 	_has_spear = has_spear
 	max_health = maxi(maximum, 1)
@@ -181,9 +196,6 @@ func start_intro() -> void:
 	_started = true
 	_opening_attacks = 0
 	_late_pattern_shown = false
-	_previous_weak_point = WeakPoint.NONE
-	_strained_limb = 0
-	_flank_strained = false
 	_enter(Phase.INTRO, 1.15)
 
 
@@ -196,121 +208,31 @@ func stop_attacks() -> void:
 		_enter(Phase.REST, 0.0)
 
 
+## Any part of Eclipse (trunk, head, whip or right arm) can be hit once per opening, and every hit
+## deals hit_damage whatever struck it.
 func take_damage(amount: int) -> void:
-	_strike_weak_point(amount, false)
-
-
-func take_echo_damage(amount: int) -> void:
-	_strike_weak_point(amount, true)
-
-
-func _strike_weak_point(amount: int, empowered: bool) -> void:
-	if amount <= 0 or not is_weak_point_open():
+	if amount <= 0 or not is_vulnerable():
 		return
-	if challenge_mode:
-		_weak_point_spent = true
-		_weak_point_hurtbox.set_deferred(&"monitorable", false)
-		amount += WEAK_POINT_BONUS[_weak_point]
-		match _weak_point:
-			WeakPoint.LEFT_ROOT, WeakPoint.LEFT_TIP:
-				_strained_limb = -1
-			WeakPoint.RIGHT_ROOT, WeakPoint.RIGHT_TIP:
-				_strained_limb = 1
-			WeakPoint.LEFT_FLANK, WeakPoint.RIGHT_FLANK:
-				_flank_strained = true
-		weak_point_sealed.emit()
-	var scaled_damage: float = float(amount) * direct_damage_scale + _direct_damage_remainder
+	_window_spent = true
+	_hurtbox.set_deferred(&"monitorable", false)
+	var scaled_damage: float = float(hit_damage) * direct_damage_scale + _direct_damage_remainder
 	var whole_damage: int = floori(scaled_damage)
 	_direct_damage_remainder = scaled_damage - float(whole_damage)
 	_apply_damage(whole_damage)
-	if challenge_mode and empowered and not _follow_up_opening and current_health > 0:
-		_open_echo_follow_up()
 
 
-func _open_echo_follow_up() -> void:
-	_follow_up_opening = true
-	var hit_point: WeakPoint = _weak_point
-	var on_left: bool = WEAK_POINT_POSITIONS[hit_point].x < 0.0
-	if hit_point == WeakPoint.CROWN and is_instance_valid(_target):
-		on_left = to_local(_target_center()).x < 0.0
-	var root: WeakPoint = WeakPoint.LEFT_ROOT if on_left else WeakPoint.RIGHT_ROOT
-	var flank: WeakPoint = WeakPoint.LEFT_FLANK if on_left else WeakPoint.RIGHT_FLANK
-	_weak_point = flank if hit_point == root or hit_point == WeakPoint.CROWN else root
-	_previous_weak_point = _weak_point
-	_weak_point_spent = false
-	_enter(_phase, 1.34 if cataclysm else 1.72)
-	weak_point_reopened.emit()
+## Open after an attack (RECOVER) or a reflected orb (STAGGERED), until hit once.
+func is_vulnerable() -> bool:
+	return _phase in [Phase.RECOVER, Phase.STAGGERED] and not _window_spent
 
 
-func is_weak_point_open() -> bool:
-	if _phase != Phase.RECOVER and _phase != Phase.STAGGERED:
-		return false
-	return not challenge_mode or (_weak_point != WeakPoint.NONE and not _weak_point_spent)
-
-
-func is_crown_open() -> bool:
-	return is_weak_point_open() and (not challenge_mode or _weak_point == WeakPoint.CROWN)
-
-
-func strained_limb_name() -> String:
-	if _strained_limb < 0:
-		return "Jab tentacle strained"
-	if _strained_limb > 0:
-		return "Magic tentacle strained"
-	return "Next windup slowed" if _flank_strained else ""
-
-
-func weak_point_name() -> String:
-	if not challenge_mode:
-		return WEAK_POINT_NAMES[WeakPoint.CROWN]
-	return WEAK_POINT_NAMES[_weak_point]
-
-
-func _pick_weak_point(target_position: Vector2) -> void:
-	var on_left: bool = target_position.x < 0.0
-	var near_root: WeakPoint = WeakPoint.LEFT_ROOT if on_left else WeakPoint.RIGHT_ROOT
-	var near_flank: WeakPoint = WeakPoint.LEFT_FLANK if on_left else WeakPoint.RIGHT_FLANK
-	var near_tip: WeakPoint = WeakPoint.LEFT_TIP if on_left else WeakPoint.RIGHT_TIP
-	var options: Array[WeakPoint] = [near_root, near_flank, near_tip]
-	if absf(target_position.x) < 315.0 and target_position.y <= -115.0:
-		options.append(WeakPoint.CROWN)
-	if absf(target_position.x) < 110.0 and target_position.y <= -230.0:
-		options.append(WeakPoint.RIGHT_FLANK if on_left else WeakPoint.LEFT_FLANK)
-	options.erase(_previous_weak_point)
-	for point: WeakPoint in options.duplicate():
-		if absf(WEAK_POINT_POSITIONS[point].y - target_position.y) < 115.0:
-			options.append(point)
-	_weak_point = options[_random.randi_range(0, options.size() - 1)]
-	_previous_weak_point = _weak_point
-	_weak_point_spent = false
-
-
-func arm_bell_opening() -> bool:
-	if not _started or _phase == Phase.DEFEATED:
-		return false
-	_bell_opening = true
-	return true
-
-
-func has_bell_opening() -> bool:
-	return _bell_opening
-
-
-func _expose_weak_point(phase: Phase, normal_seconds: float) -> void:
-	if not challenge_mode:
-		_enter(phase, normal_seconds)
-		return
-	if _weak_point == WeakPoint.NONE:
-		_pick_weak_point(to_local(_target_center()))
-	var distance: float = to_local(_target_center()).distance_to(
-		WEAK_POINT_POSITIONS[_weak_point])
-	var minimum: float = 1.22 if phase == Phase.RECOVER else 1.52
-	if cataclysm:
-		minimum -= 0.30
-	var seconds: float = clampf(minimum + maxf(distance - 105.0, 0.0) / 335.0, minimum, 2.55)
-	if _bell_opening:
-		seconds += 0.85
-		_bell_opening = false
+## Opens Eclipse for one hit. Challenge modes use one fixed window length for every attack.
+func _open_window(phase: Phase, normal_seconds: float) -> void:
+	var seconds: float = normal_seconds
+	if challenge_mode:
+		seconds = 1.45 if phase == Phase.RECOVER else 1.75
+		if cataclysm:
+			seconds -= 0.30
 	_enter(phase, seconds)
 
 
@@ -326,12 +248,6 @@ func is_delayed_cast() -> bool:
 	return _attack == Attack.DELAYED_ORB
 
 
-func weak_point_position() -> Vector2:
-	if challenge_mode and _weak_point != WeakPoint.NONE:
-		return to_global(WEAK_POINT_POSITIONS[_weak_point])
-	return crown_position()
-
-
 func crown_position() -> Vector2:
 	return to_global(CROWN)
 
@@ -340,7 +256,7 @@ func receive_return(orb: CinderOrb) -> void:
 	if orb != _orb or _phase == Phase.DEFEATED:
 		return
 	_orb = null
-	_expose_weak_point(Phase.STAGGERED, 2.25)
+	_open_window(Phase.STAGGERED, 2.25)
 	_apply_damage(4 if _has_spear else 3)
 	_emit_event(&"camera_shake_requested", [7.0, 0.2])
 
@@ -401,26 +317,26 @@ func _advance_phase() -> void:
 				_aim_jab()
 				_enter(Phase.ECHO_WINDUP, 0.72 if challenge_mode else 0.83)
 			else:
-				_expose_weak_point(Phase.RECOVER, 1.95)
+				_open_window(Phase.RECOVER, 1.95)
 		Phase.FAULT_WINDUP:
 			_landed_hit = false
 			_enter(Phase.FAULT, 0.26)
 			_emit_event(&"camera_shake_requested", [5.0, 0.18])
 		Phase.FAULT:
-			_expose_weak_point(Phase.RECOVER, 2.05)
+			_open_window(Phase.RECOVER, 2.05)
 		Phase.RIFT_WINDUP:
 			_enter(Phase.RIFT, _strikes.size() * RIFT_BEAT)
 		Phase.SWEEP_WINDUP:
 			_enter(Phase.SWEEP, _strikes.size() * SWEEP_BEAT)
 		Phase.RIFT, Phase.SWEEP:
-			_expose_weak_point(Phase.RECOVER, 1.20)
+			_open_window(Phase.RECOVER, 1.20)
 		Phase.CAST:
 			_launch_orb()
 			_enter(Phase.ORB, 0.0)
 		Phase.ORB:
 			if not is_instance_valid(_orb):
 				if challenge_mode:
-					_expose_weak_point(Phase.RECOVER, 1.20)
+					_open_window(Phase.RECOVER, 1.20)
 				else:
 					_enter(Phase.REST, 1.3)
 		Phase.RECOVER:
@@ -431,17 +347,6 @@ func _advance_phase() -> void:
 
 
 func _choose_attack() -> Attack:
-	if challenge_mode and _strained_limb != 0:
-		var available: Array[Attack]
-		if _strained_limb < 0:
-			available = [Attack.ORB, Attack.DELAYED_ORB, Attack.RIFT]
-		else:
-			available = [Attack.JAB, Attack.DOUBLE_JAB, Attack.FAULT, Attack.FEINT]
-		if not is_desperate():
-			available.erase(Attack.DELAYED_ORB)
-			available.erase(Attack.DOUBLE_JAB)
-		available.erase(_attack)
-		return available[_random.randi_range(0, available.size() - 1)]
 	if not challenge_mode and _opening_attacks < 2:
 		_opening_attacks += 1
 		return Attack.JAB if _opening_attacks == 1 else Attack.ORB
@@ -485,10 +390,6 @@ func _choose_attack() -> Attack:
 
 
 func _begin_attack(attack: Attack) -> void:
-	_strained_limb = 0
-	_follow_up_opening = false
-	if challenge_mode:
-		_pick_weak_point(to_local(_target_center()))
 	_attack = attack
 	if challenge_mode:
 		_opening_attacks += 1
@@ -590,22 +491,12 @@ func _check_contact(delta: float) -> void:
 
 
 func _enter(phase: Phase, seconds: float) -> void:
-	if _flank_strained and phase in [
-		Phase.JAB_WINDUP, Phase.CAST, Phase.FAULT_WINDUP, Phase.RIFT_WINDUP,
-		Phase.SWEEP_WINDUP, Phase.FEINT,
-	]:
-		seconds += 0.32
-		_flank_strained = false
 	_phase = phase
 	_duration = seconds
 	_remaining = seconds
-	if challenge_mode:
-		if phase in [Phase.INTRO, Phase.REST, Phase.DEFEATED]:
-			_weak_point = WeakPoint.NONE
-		if _weak_point != WeakPoint.NONE:
-			_weak_point_hurtbox.set_deferred(&"position", WEAK_POINT_POSITIONS[_weak_point])
-			_weak_point_shape.set_deferred(&"radius", WEAK_POINT_RADIUS[_weak_point])
-	_weak_point_hurtbox.set_deferred(&"monitorable", is_weak_point_open())
+	if phase in [Phase.RECOVER, Phase.STAGGERED]:
+		_window_spent = false
+	_hurtbox.set_deferred(&"monitorable", is_vulnerable())
 	phase_changed.emit(phase)
 	_emit_event(&"boss_phase_changed", [phase])
 
@@ -719,6 +610,9 @@ func _update_visuals() -> void:
 		art.modulate = tint
 	_update_whip()
 	_update_magic_arm(armless)
+	_fit_arm_hurt(_whip_hurt, _whip_arm, _whip_arm.visible)
+	# The right arm is either drawn (Crosslash) or painted raised on the body; both can be struck.
+	_fit_arm_hurt(_magic_hurt, _magic_arm, true)
 	_update_floor_arm()
 	_update_cast_ball()
 
@@ -749,12 +643,9 @@ func _show_body_frame(animation: StringName, frame: int) -> void:
 
 
 ## The no-left-arm painting carries the raised right arm. Only when the right arm acts too (the
-## sweep and the right weak points) does Eclipse switch to the fully armless painting.
+## sweep) does Eclipse switch to the fully armless painting.
 func _armless_body() -> bool:
-	if _phase in [Phase.SWEEP_WINDUP, Phase.SWEEP]:
-		return true
-	return challenge_mode and _phase in [Phase.RECOVER, Phase.STAGGERED] \
-		and _weak_point in [WeakPoint.RIGHT_ROOT, WeakPoint.RIGHT_TIP]
+	return _phase in [Phase.SWEEP_WINDUP, Phase.SWEEP]
 
 
 static func _load_whip_textures() -> void:
@@ -807,15 +698,21 @@ func _set_whip(points: PackedVector2Array, frame: int) -> void:
 	for index: int in range(1, points.size()):
 		length += points[index - 1].distance_to(points[index])
 	var overshoot: float = length * (1.0 / WHIP_PAINTED_FRACTION - 1.0)
+	_whip_arm.set_meta(&"hurt_points", points.duplicate())
 	points.append(points[-1] + points[-2].direction_to(points[-1]) * overshoot)
 	_whip_arm.points = points
 	_whip_arm.width = clampf((length + overshoot) * 0.5, WHIP_MIN_WIDTH, WHIP_MAX_WIDTH)
+	# The painted shaft is 18 of the frame's 128 px.
+	_whip_arm.set_meta(&"hurt_radius", _whip_arm.width * 9.0 / 128.0 + 4.0)
 	_whip_arm.texture = _whip_textures[clampi(frame, 0, _whip_textures.size() - 1)]
 
 
 func _update_magic_arm(armless: bool) -> void:
 	if not armless:
 		_magic_arm.visible = false
+		# The paintings carry the right arm raised; its hurt shape follows that curve.
+		_magic_arm.set_meta(&"hurt_points", _limb_points(RIGHT_SHOULDER, RIGHT_REST_JOINT, RIGHT_REST_TIP))
+		_magic_arm.set_meta(&"hurt_radius", 15.0)
 		return
 	var points: PackedVector2Array
 	var width: float = 17.0
@@ -835,6 +732,8 @@ func _set_arm(arm: Line2D, points: PackedVector2Array, hit_width: float) -> void
 		return
 	arm.points = points
 	arm.width = hit_width * ARM_ART_RATIO
+	arm.set_meta(&"hurt_points", points)
+	arm.set_meta(&"hurt_radius", hit_width * 0.5 + 2.0)
 	var tip: Sprite2D = arm.get_node("Tip")
 	var heading: Vector2 = points[-2].direction_to(points[-1])
 	tip.position = points[-1]
@@ -907,14 +806,6 @@ func _tentacle_pose() -> PackedVector2Array:
 		jab_tip = jab_tip.lerp(JAB_ROOT + _direction * REACH, recoil)
 		jab_joint = jab_joint.lerp(JAB_ROOT, recoil)
 
-	if challenge_mode and _phase in [Phase.RECOVER, Phase.STAGGERED]:
-		match _weak_point:
-			WeakPoint.LEFT_ROOT, WeakPoint.LEFT_TIP:
-				jab_tip = WEAK_POINT_POSITIONS[_weak_point]
-				jab_joint = Vector2(-150, -150)
-			WeakPoint.RIGHT_ROOT, WeakPoint.RIGHT_TIP:
-				magic_tip = WEAK_POINT_POSITIONS[_weak_point]
-				magic_joint = Vector2(150, -150)
 	return PackedVector2Array([left_root, jab_joint, jab_tip, RIGHT_SHOULDER, magic_joint, magic_tip])
 
 

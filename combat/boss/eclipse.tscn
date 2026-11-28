@@ -11,9 +11,6 @@
 [sub_resource type="RectangleShape2D" id="BodyShape"]
 size = Vector2(112, 318)
 
-[sub_resource type="CircleShape2D" id="CrownShape"]
-radius = 32.0
-
 [node name="Eclipse" type="Node2D" unique_id=1821001669 groups=["boss"]]
 script = ExtResource("1")
 
@@ -25,16 +22,15 @@ collision_mask = 0
 position = Vector2(0, -159)
 shape = SubResource("BodyShape")
 
-[node name="CrownHurtbox" type="Area2D" parent="." unique_id=1562272455 groups=["combat_hurtbox"]]
-position = Vector2(0, -287)
+[node name="Hurtbox" type="Area2D" parent="." unique_id=1562272455 groups=["combat_hurtbox"]]
 collision_layer = 4
 collision_mask = 0
 monitoring = false
 monitorable = false
 script = ExtResource("2")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="CrownHurtbox" unique_id=550774623]
-shape = SubResource("CrownShape")
+[node name="Body" type="CollisionPolygon2D" parent="Hurtbox" unique_id=1755965805]
+polygon = PackedVector2Array(-67, 0, -76, -42, -64, -205, -48, -300, -30, -331, 30, -331, 48, -300, 64, -205, 76, -42, 67, 0)
 
 [node name="WhipArm" type="Line2D" parent="." unique_id=655811241]
 visible = false

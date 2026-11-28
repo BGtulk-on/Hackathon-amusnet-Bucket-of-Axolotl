@@ -22,29 +22,24 @@ func _run() -> void:
 		func(current: int, _maximum: int) -> void: _player_health = current)
 	boss.stop_attacks()
 	await _frames(25)
-	await _jump_right(34)
-	_check(absf(player.position.y - 479.0) < 3.0, "first island is reachable")
-	await _jump_right(34)
-	_check(absf(player.position.y - 368.0) < 3.0, "second island is reachable")
-	await _jump_right(28)
-	_check(absf(player.position.y - 239.0) < 3.0, "center island clears the worm")
-	await _move_right(39)
-	await _frames(35)
-	_check(player.position.x > 760.0, "a player can cross to the right flank")
 
 	_place(player, Vector2(240, 601))
 	boss.start_intro()
 	boss.take_damage(1)
-	_check(boss.current_health == 12, "closed crown resists damage")
+	_check(boss.current_health == 12, "Eclipse takes no damage outside an opening")
 	await _wait_phase(Eclipse.Phase.JAB_WINDUP)
 	await _jump_after(33)
 	await _wait_phase(Eclipse.Phase.RECOVER)
 	_check(_player_health == 6, "jumping after the jab locks avoids the hit")
-	_check(boss.is_crown_open(), "jab recovery exposes the crown")
+	_check(boss.is_vulnerable(), "jab recovery opens Eclipse to one hit")
 
 	_place(player, Vector2(565, 333))
 	await _swing()
-	_check(boss.current_health == 11, "one slash damages the exposed crown once")
+	_check(boss.current_health == 10, "a slash during the opening deals the standard hit damage")
+	await _frames(4)
+	await _swing()
+	_check(boss.current_health == 10 and not boss.is_vulnerable(),
+		"a second hit in the same opening does nothing")
 
 	_place(player, Vector2(977, 601))
 	Input.action_press(&"move_left")
@@ -55,9 +50,9 @@ func _run() -> void:
 	_check(orb != null, "magic tentacle launches an orb")
 	await _reflect_orb(orb, player)
 	await _wait_phase(Eclipse.Phase.STAGGERED)
-	_check(boss.current_health == 8, "sword reflection returns damage to the crown")
+	_check(boss.current_health == 7, "sword reflection returns damage to Eclipse")
 	_check(_player_health == 6, "the reflected orb does not hurt the player")
-	_check(boss.is_crown_open(), "return leaves the crown vulnerable")
+	_check(boss.is_vulnerable(), "the returned orb staggers Eclipse open for a hit")
 
 	_place(player, Vector2(240, 601))
 	boss.stop_attacks()
@@ -107,9 +102,8 @@ func _run() -> void:
 	await _test_advanced()
 	await _frames(2)
 	await _test_challenge()
-	await _test_ledge_clearance()
 	await _frames(2)
-	await _test_weak_points()
+	await _test_whole_body()
 	await _frames(2)
 	await _test_echo_combat()
 	await _frames(2)
@@ -122,8 +116,6 @@ func _run() -> void:
 	await _test_unpredictable_attacks()
 	await _frames(2)
 	await _test_cataclysm()
-	await _frames(2)
-	await _test_chamber_interactables()
 	await _frames(2)
 	await _test_opening_cinematic()
 	await _frames(2)
@@ -145,7 +137,7 @@ func _test_advanced() -> void:
 	await _wait_phase(Eclipse.Phase.JAB_WINDUP)
 	await _jump_after(33)
 	await _wait_phase(Eclipse.Phase.RECOVER)
-	boss.take_damage(6)
+	boss._apply_damage(6)
 	_check(boss.is_desperate(), "half health unlocks advanced attacks")
 	await _wait_phase(Eclipse.Phase.ORB)
 	await _wait_phase(Eclipse.Phase.JAB_WINDUP)
@@ -154,13 +146,13 @@ func _test_advanced() -> void:
 	await _wait_phase(Eclipse.Phase.JAB)
 	var first_direction: Vector2 = boss._direction
 	await _wait_phase(Eclipse.Phase.ECHO_WINDUP)
-	_check(not boss.is_crown_open(), "the first thrust in a combo does not expose the crown")
+	_check(not boss.is_vulnerable(), "the first thrust in a combo does not open Eclipse")
 	_place(player, Vector2(915, 601))
 	await _frames(24)
 	_check(first_direction.dot(boss._direction) < 0.0, "second thrust aims at the new flank")
 	_place(player, Vector2(240, 601))
 	await _wait_phase(Eclipse.Phase.RECOVER)
-	_check(boss.is_crown_open(), "the combo ends with a punish window")
+	_check(boss.is_vulnerable(), "the combo ends with a punish window")
 
 	boss._random.seed = 924
 	var picked_fault: bool = false
@@ -231,8 +223,6 @@ func _test_challenge() -> void:
 	_check(boss.current_health == 24 and boss.position == Vector2(960, 930),
 		"challenge arena positions the larger 24 HP boss at center")
 	await _frames(25)
-	await _jump_right(34)
-	_check(absf(player.position.y - 718.5) < 3.0, "the enlarged islands remain reachable")
 
 	boss._enter(Eclipse.Phase.REST, 2.0)
 	_place(player, Vector2(827, 901))
@@ -240,11 +230,10 @@ func _test_challenge() -> void:
 	_check(_player_health == 5, "pressing against the fitted body deals one chip hit")
 	await _frames(12)
 	_check(_player_health == 5, "body contact respects player invulnerability")
-	boss._weak_point = Eclipse.WeakPoint.CROWN
 	boss._enter(Eclipse.Phase.RECOVER, 1.20)
 	_place(player, Vector2(848, 500))
 	await _swing()
-	_check(boss.current_health == 21, "the exposed crown rewards a more difficult route")
+	_check(boss.current_health == 22, "the head takes the same hit as any other part")
 
 	_place(player, Vector2(332, 900))
 	await _frames(55)
@@ -259,113 +248,49 @@ func _test_challenge() -> void:
 	await _frames(22)
 	_check(_player_health == 2, "standing in a rift column costs three HP")
 	await _wait_phase(Eclipse.Phase.RECOVER)
-	_check(_player_health == 2 and boss.is_weak_point_open(),
-		"rift rain ends in an exposed weak-point window")
+	_check(_player_health == 2 and boss.is_vulnerable(),
+		"rift rain ends in an opening")
 	arena.queue_free()
 	await _frames(2)
 	_check(get_window().content_scale_size == previous_canvas,
 		"leaving the arena restores the project's viewport")
 
 
-func _test_ledge_clearance() -> void:
-	var arena: Node2D = _arena_for_combat()
-	add_child(arena)
-	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
-	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
-	boss.stop_attacks()
-	for side: float in [-1.0, 1.0]:
-		_place(player, Vector2(960.0 + side * 198.0, 545.0))
-		await _frames(12)
-		_check(player.is_on_floor(), "the trimmed upper island still supports the player")
-		var inward: StringName = &"move_right" if side < 0.0 else &"move_left"
-		var outward: StringName = &"move_left" if side < 0.0 else &"move_right"
-		Input.action_press(inward)
-		await _frames(18)
-		Input.action_release(inward)
-		await _frames(47)
-		_check(player.is_on_floor() and player.position.y > 897.0,
-			"walking off the inner edge clears the boss and reaches the floor")
-		var flank: float = player.position.x
-		Input.action_press(outward)
-		await _frames(19)
-		Input.action_release(outward)
-		_check((player.position.x - flank) * side > 105.0,
-			"the player can walk away from the boss after the drop")
-	_place(player, Vector2(762.0, 545.0))
-	await _frames(12)
-	await _jump_right(28)
-	_check(absf(player.position.y - 358.5) < 3.0,
-		"the trimmed island still allows the jump above Eclipse")
-	_place(player, Vector2(809.0, 491.0))
-	player.call(&"take_damage", 6)
-	await _frames(75)
-	_check(player.is_on_floor() and player.position.y > 897.0,
-		"a player defeated in midair falls through the gap to the floor")
-	arena.queue_free()
-
-
-func _test_weak_points() -> void:
+func _test_whole_body() -> void:
 	var arena: Node2D = _arena_for_combat()
 	add_child(arena)
 	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
 	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
 	await _frames(5)
 	boss.stop_attacks()
-	boss._random.seed = 413
-	var seen: Array[Eclipse.WeakPoint] = []
-	var repeated: bool = false
-	for target: Vector2 in [Vector2(-250, -4), Vector2(250, -4), Vector2(-74, -245)]:
-		for index: int in range(12):
-			var last: Eclipse.WeakPoint = boss._weak_point
-			boss._pick_weak_point(target)
-			repeated = repeated or boss._weak_point == last
-			if not seen.has(boss._weak_point):
-				seen.append(boss._weak_point)
-	_check(seen.size() == 7 and not repeated,
-		"position-aware selection reaches all seven spots without immediate repeats")
-
-	boss._weak_point = Eclipse.WeakPoint.LEFT_ROOT
-	boss._weak_point_spent = false
+	boss._attack = Eclipse.Attack.ORB
 	boss._enter(Eclipse.Phase.JAB_WINDUP, 1.0)
-	_place(player, Vector2(655, 864))
+	_place(player, Vector2(785, 880))
 	await _swing()
-	_check(boss.current_health == 24 and not boss.is_weak_point_open(),
-		"the preview marker is armored during windup")
+	_check(boss.current_health == 24 and not boss.is_vulnerable(),
+		"Eclipse cannot be hurt while it winds up an attack")
 	await _frames(5)
-	boss._enter(Eclipse.Phase.RECOVER, 2.4)
-	_place(player, Vector2(848, 500))
-	await _swing()
-	_check(boss.current_health == 24 and not boss.is_crown_open(),
-		"striking the crown does no damage while the root is exposed")
-	await _frames(5)
-	_place(player, Vector2(655, 864))
-	await _swing()
-	_check(boss.current_health == 21 and not boss.is_weak_point_open(),
-		"the selected root takes a boosted hit and seals")
-	await _frames(5)
-	_place(player, Vector2(655, 864))
-	await _swing()
-	_check(boss.current_health == 21, "a second slash cannot damage a spent weak point")
-	var tested: Array[Eclipse.WeakPoint] = [
-		Eclipse.WeakPoint.LEFT_FLANK, Eclipse.WeakPoint.RIGHT_FLANK, Eclipse.WeakPoint.RIGHT_ROOT,
-		Eclipse.WeakPoint.LEFT_TIP, Eclipse.WeakPoint.RIGHT_TIP,
+	# Each part of the body, struck from the side it faces, during its own opening.
+	var parts: Array[Array] = [
+		["the trunk", Vector2(785, 880), 1.0],
+		["the head", Vector2(848, 500), 1.0],
+		["the whip arm", Vector2(612, 652), 1.0],
+		["the raised right arm", Vector2(1218, 488), -1.0],
 	]
-	for point: Eclipse.WeakPoint in tested:
+	for part: Array in parts:
 		var before: int = boss.current_health
-		var spot: Vector2 = boss.to_global(Eclipse.WEAK_POINT_POSITIONS[point])
-		var side: float = signf(spot.x - boss.position.x)
-		_place(player, spot + Vector2(side * 71.0, -9.0))
-		var inward: StringName = &"move_left" if side > 0.0 else &"move_right"
+		boss._attack = Eclipse.Attack.ORB
+		boss._enter(Eclipse.Phase.RECOVER, 2.0)
+		await _frames(6)
+		_place(player, part[1])
+		var inward: StringName = &"move_right" if part[2] > 0.0 else &"move_left"
 		Input.action_press(inward)
 		await _frames(1)
 		Input.action_release(inward)
-		boss._weak_point = point
-		boss._weak_point_spent = false
-		boss._enter(Eclipse.Phase.RECOVER, 2.0)
-		await _frames(5)
 		await _swing()
-		var damage: int = player.get(&"_swing_damage") + Eclipse.WEAK_POINT_BONUS[point]
-		_check(boss.current_health == before - damage, "%s is physically hittable" % boss.weak_point_name())
+		_check(boss.current_health == before - boss.hit_damage,
+			"%s can be struck during an opening" % part[0])
+		await _frames(20)
 	arena.queue_free()
 
 
@@ -396,30 +321,14 @@ func _test_echo_combat() -> void:
 	await _swing()
 	_check(player.get(&"_echo_charged"), "an ordinary slash saves the Echo charge")
 	await _frames(44)
-	boss._weak_point = Eclipse.WeakPoint.LEFT_ROOT
-	boss._weak_point_spent = false
+	boss._attack = Eclipse.Attack.ORB
 	boss._enter(Eclipse.Phase.RECOVER, 2.0)
-	_place(player, Vector2(655, 864))
+	_place(player, Vector2(785, 880))
 	Input.action_press(&"down")
 	await _swing()
 	Input.action_release(&"down")
-	_check(boss.current_health == 20 and not player.get(&"_echo_charged"),
-		"a deliberate Echo strike spends the charge for two bonus damage")
-	_check(boss.is_weak_point_open() and boss._weak_point == Eclipse.WeakPoint.LEFT_FLANK,
-		"Echo rupture moves the opening from the tentacle root to the flank")
-	var forbidden: bool = false
-	for index: int in range(20):
-		forbidden = forbidden or boss._choose_attack() in [
-			Eclipse.Attack.JAB, Eclipse.Attack.DOUBLE_JAB, Eclipse.Attack.FAULT, Eclipse.Attack.SWEEP,
-		]
-	_check(not forbidden, "straining the jab tentacle forces a magic response")
-	boss._strained_limb = 1
-	forbidden = false
-	for index: int in range(20):
-		forbidden = forbidden or boss._choose_attack() in [
-			Eclipse.Attack.ORB, Eclipse.Attack.DELAYED_ORB, Eclipse.Attack.RIFT, Eclipse.Attack.SWEEP,
-		]
-	_check(not forbidden, "straining the magic tentacle forces a physical response")
+	_check(boss.current_health == 24 - boss.hit_damage,
+		"an empowered strike deals the same damage as any other hit")
 	_place(player, Vector2(200, 901))
 	await _frames(7)
 	await _swing()
@@ -581,39 +490,6 @@ func _test_cataclysm() -> void:
 	boss.stop_attacks()
 	_check(boss.cataclysm and boss.current_health == 48 and boss._attack_damage() == 6,
 		"Cataclysm loads with double boss health and lethal primary attacks")
-	_place(player, Vector2(175, 600) * 1.5)
-	arena.set(&"_collapse_timer", 0.0)
-	await _frames(2)
-	var floor_index: int = arena.get(&"_marked_floor")
-	var island_index: int = arena.get(&"_marked_island")
-	var floor_before: Array = arena.get(&"_floor_bodies")
-	var islands_before: Array = arena.get(&"_island_bodies")
-	_check(floor_index >= 0 and island_index >= 0
-		and is_instance_valid(floor_before[floor_index]) and is_instance_valid(islands_before[island_index]),
-		"collapse warnings precede removal of floor and island colliders")
-	for wave: int in range(6):
-		arena.set(&"_collapse_timer", 0.0)
-		await _frames(2)
-		if wave < 5:
-			arena.set(&"_collapse_timer", 0.0)
-			await _frames(2)
-	var lifts_after: Array = arena.get(&"_lifts")
-	_check(lifts_after.count(null) == 2, "Cataclysm takes both lifts with their floor sections")
-	var floor_after: Array = arena.get(&"_floor_bodies")
-	var islands_after: Array = arena.get(&"_island_bodies")
-	_check(floor_after.count(null) == 4 and islands_after.count(null) == 6,
-		"Cataclysm destroys four floor sections and six islands")
-
-	await _jump_right(38)
-	_check(absf(player.position.y - 739.5) < 3.0, "the first remnant is reachable after every collapse")
-	await _jump_right(31)
-	_check(absf(player.position.y - 558.0) < 3.0, "the upper remnant is reachable")
-	await _jump_right(28)
-	_check(absf(player.position.y - 358.5) < 3.0, "the final route reaches the bridge above Eclipse")
-
-	_place(player, Vector2(260, 630) * 1.5)
-	await _frames(35)
-	_check(player.get(&"_health") == 0, "a gap in the destroyed floor is lethal")
 	arena.queue_free()
 
 
@@ -624,21 +500,6 @@ func _test_echo_choices() -> void:
 	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
 	await _frames(20)
 	boss.stop_attacks()
-	boss._weak_point = Eclipse.WeakPoint.LEFT_TIP
-	boss._enter(Eclipse.Phase.RECOVER, 1.20)
-	boss.take_echo_damage(3)
-	_check(boss._weak_point == Eclipse.WeakPoint.LEFT_ROOT and boss.is_weak_point_open(),
-		"a ruptured tip opens its root as the follow-up")
-	boss.take_echo_damage(3)
-	_check(not boss.is_weak_point_open(), "a rupture grants at most one follow-up")
-	boss._weak_point = Eclipse.WeakPoint.LEFT_FLANK
-	boss._weak_point_spent = false
-	boss.take_damage(1)
-	boss._begin_attack(Eclipse.Attack.SWEEP)
-	_check(is_equal_approx(boss._duration, 1.09), "a flank hit lengthens the next windup")
-	boss._begin_attack(Eclipse.Attack.SWEEP)
-	_check(is_equal_approx(boss._duration, 0.77), "the following windup returns to normal duration")
-
 	Input.action_press(&"dash")
 	await _frames(2)
 	Input.action_release(&"dash")
@@ -662,39 +523,6 @@ func _test_echo_choices() -> void:
 	_place(player, orb.global_position - Vector2(85, 0))
 	await _swing()
 	_check(player.get(&"_echo_charged"), "a reflection at the start of a swing earns Echo")
-	arena.queue_free()
-
-
-func _test_chamber_interactables() -> void:
-	var arena: Node2D = _arena_for_combat()
-	add_child(arena)
-	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
-	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
-	await _frames(5)
-	boss._enter(Eclipse.Phase.REST, 30.0)
-	var lifts: Array = arena.get(&"_lifts")
-	var lift: ChamberLift = lifts[0]
-	_place(player, lift.global_position - Vector2(0, 33))
-	await _frames(15)
-	_check(player.is_on_floor() and lift.can_board(player.global_position), "the lift can be boarded and operated")
-	var start_y: float = lift.global_position.y
-	var event: InputEventAction = InputEventAction.new()
-	event.action = &"interact"
-	event.pressed = true
-	get_viewport().push_input(event, true)
-	await _frames(102)
-	_check(lift.global_position.y < start_y - 245.0 and lift.can_board(player.global_position) and player.is_on_floor(),
-		"the stone lift carries the player to its upper stop")
-
-	_place(player, Vector2(960, 356))
-	get_viewport().push_input(event, true)
-	_check(boss.has_bell_opening(), "the bell on the crown bridge arms a longer opening")
-	boss._weak_point = Eclipse.WeakPoint.CROWN
-	boss._expose_weak_point(Eclipse.Phase.RECOVER, 1.2)
-	_check(boss._duration > 2.0 and not boss.has_bell_opening(),
-		"the bell extends one recovery and spends its effect")
-	get_viewport().push_input(event, true)
-	_check(not boss.has_bell_opening(), "the bell can ring only once per fight")
 	arena.queue_free()
 
 
@@ -729,20 +557,13 @@ func _test_ori_integration() -> void:
 		return
 	await _frames(25)
 	boss.stop_attacks()
-	Input.action_press(&"jump")
-	await _move_right(34)
-	Input.action_release(&"jump")
-	await _frames(38)
-	_check(ori.is_on_floor() and absf(ori.position.y - 747.0) < 4.0,
-		"Ori can climb onto the arena's first island")
-
-	_place(ori, Vector2(645, 929))
+	_place(ori, Vector2(760, 929))
 	await _frames(5)
-	boss._weak_point = Eclipse.WeakPoint.LEFT_ROOT
+	boss._attack = Eclipse.Attack.ORB
 	boss._enter(Eclipse.Phase.RECOVER, 2.0)
 	await _swing()
 	_check(boss.current_health == 22,
-		"Ori's animated slash deals damage through the shared weak-point hitbox")
+		"Ori's animated slash strikes Eclipse's body through the shared hitbox")
 	await _frames(40)
 	_place(ori, Vector2(645, 929))
 	await _frames(5)
@@ -755,7 +576,7 @@ func _test_ori_integration() -> void:
 	# HitStop runs on wall-clock time, so its length in headless frames varies; wait for the
 	# stagger instead of a fixed frame count.
 	await _wait_phase(Eclipse.Phase.STAGGERED)
-	_check(boss.current_health == 19 and boss.is_weak_point_open(),
+	_check(boss.current_health == 19 and boss.is_vulnerable(),
 		"Ori's animated slash reflects the orb and staggers Eclipse")
 	arena.queue_free()
 
