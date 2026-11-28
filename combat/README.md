@@ -36,6 +36,12 @@ In Challenge Mode, a broken ring previews the next weak point during windup. Cho
 
 A point seals after one clean hit. An Echo rupture can open a different point for a follow-up. With the first practice sword strike, a tip hit deals 1 HP, a root or flank hit deals 2 HP, and a crown hit deals 3 HP. The outer ring shows the time left, and farther openings give you extra time to reach them. A reflected orb still deals direct damage and opens the marked point for a follow-up.
 
+## Chamber interactions
+
+Stand on either bronze-trimmed stone lift and press **R** when the prompt appears. The lift carries you between two stops. Cataclysm warns you before a lift falls with its floor section.
+
+Reach the bridge above the crown and press **R** at the ritual bell. You can ring it once per fight to add 0.85 seconds to the next weak-point opening.
+
 ## Collision and visuals
 
 Crosslash, Rift Rain, Fault, and Pincer use collision capsules along the same sampled curves as their tentacle drawings. A warning band shows the upcoming attack region. Damage requires touching the active tentacle. The sword uses a convex shape matching its visible fan, and the body contact zone follows the tapered lower silhouette.

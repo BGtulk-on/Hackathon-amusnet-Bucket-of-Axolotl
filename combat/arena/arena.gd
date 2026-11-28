@@ -35,6 +35,8 @@ const FLOOR_EDGES: Array[float] = [0.0, 185.0, 339.0, 493.0, 787.0, 941.0, 1095.
 const BREAKABLE_FLOOR: Array[int] = [1, 2, 4, 5]
 const BREAKABLE_ISLANDS: Array[int] = [0, 1, 3, 4, 5, 6]
 const COLLAPSE_WARNING: float = 1.20
+const LIFT_POSITIONS: Array[Vector2] = [Vector2(235, 573), Vector2(1045, 573)]
+const BELL_POSITION: Vector2 = Vector2(640, 224)
 const UPPER_ISLAND_TRIM: float = 37.0
 const ISLANDS: Array[Rect2] = [
 	Rect2(272, 498, 148, 16), Rect2(445, 387, 112, 16),
@@ -72,6 +74,10 @@ var _marked_floor: int = -1
 var _collapse_timer: float = 4.0
 var _collapse_warning: bool = false
 var _collapse_status: Label
+var _interaction_hint: Label
+var _lifts: Array[ChamberLift] = []
+var _bell_rung: bool = false
+var _bell_pulse: float = 0.0
 var _debris: Array[Rect2] = []
 var _debris_time: float = 0.0
 
@@ -109,6 +115,13 @@ func _ready() -> void:
 	else:
 		_add_surface(_scale_rect(SOLIDS[0]), false)
 		_add_foreground(_scale_rect(SOLIDS[0]))
+	if challenge_mode:
+		for anchor: Vector2 in LIFT_POSITIONS:
+			var lift: ChamberLift = ChamberLift.new()
+			lift.layout_scale = _layout_scale
+			lift.position = anchor * _layout_scale
+			add_child(lift)
+			_lifts.append(lift)
 	for x: float in [402.0, 878.0]:
 		var sconce: Node2D = SCONCE.new()
 		sconce.position = Vector2(x, 298.0) * _layout_scale
@@ -158,8 +171,47 @@ func _scale_rect(rect: Rect2) -> Rect2:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if player_scene == null and _finished and event.is_action_pressed(&"interact"):
-		get_tree().reload_current_scene()
+	if not event.is_action_pressed(&"interact"):
+		return
+	if _finished:
+		if player_scene == null:
+			get_tree().reload_current_scene()
+		return
+	if not challenge_mode:
+		return
+	for lift: ChamberLift in _lifts:
+		if is_instance_valid(lift) and lift.can_board(_player):
+			lift.depart()
+			get_viewport().set_input_as_handled()
+			return
+	if _can_ring_bell() and _boss.arm_bell_opening():
+		_bell_rung = true
+		var pulse: Tween = create_tween()
+		pulse.tween_method(func(strength: float) -> void:
+			_bell_pulse = strength
+			queue_redraw(), 1.0, 0.0, 0.72)
+		get_viewport().set_input_as_handled()
+
+
+func _can_ring_bell() -> bool:
+	var offset: Vector2 = _player.position / _layout_scale - BELL_POSITION
+	return not _bell_rung and absf(offset.x) < 30.0 and absf(offset.y) < 25.0
+
+
+func _update_interaction_hint() -> void:
+	if _finished:
+		_interaction_hint.text = ""
+		return
+	for lift: ChamberLift in _lifts:
+		if is_instance_valid(lift) and lift.can_board(_player):
+			_interaction_hint.text = "R   Move the lift" if player_scene == null else "Interact   Move the lift"
+			return
+	if _can_ring_bell():
+		_interaction_hint.text = "R   Ring the ritual bell" if player_scene == null else "Interact   Ring the ritual bell"
+	elif _boss.has_bell_opening():
+		_interaction_hint.text = "Ritual bell · next opening lasts longer"
+	else:
+		_interaction_hint.text = ""
 
 
 func _apply_consequences() -> void:
@@ -167,6 +219,8 @@ func _apply_consequences() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _interaction_hint != null:
+		_update_interaction_hint()
 	if difficulty != Difficulty.CATACLYSM:
 		return
 	if _debris_time > 0.0:
@@ -195,6 +249,9 @@ func _warn_terrain_break() -> void:
 	_marked_island = _remaining_islands.pop_back()
 	if not _remaining_floor.is_empty():
 		_marked_floor = _remaining_floor.pop_back()
+		if _marked_floor in [1, 5]:
+			var lift_index: int = 0 if _marked_floor == 1 else 1
+			_lifts[lift_index].modulate = Color(1.45, 0.63, 0.57)
 	_collapse_warning = true
 	_collapse_timer = COLLAPSE_WARNING
 	_collapse_status.text = "Marked terrain is collapsing"
@@ -212,6 +269,13 @@ func _break_marked_terrain() -> void:
 		_floor_bodies[_marked_floor] = null
 		_floor_art[_marked_floor].queue_free()
 		_floor_art[_marked_floor] = null
+		if _marked_floor in [1, 5]:
+			var lift_index: int = 0 if _marked_floor == 1 else 1
+			var lift: ChamberLift = _lifts[lift_index]
+			var stone: Rect2 = Rect2(lift.position / _layout_scale - Vector2(32, 0), Vector2(64, 13))
+			_debris.append(stone)
+			lift.queue_free()
+			_lifts[lift_index] = null
 	_marked_island = -1
 	_marked_floor = -1
 	_collapse_warning = false
@@ -318,6 +382,9 @@ func _setup_hud() -> void:
 		var path: String = "res://combat/arena/arena.tscn" if cataclysm else "res://combat/arena/cataclysm.tscn"
 		button.pressed.connect(_switch_difficulty.bind(path))
 		overlay.add_child(button)
+	if challenge_mode:
+		_interaction_hint = _add_label(overlay, Vector2(395, 625), Vector2(490, 29), "", 16)
+		_interaction_hint.add_theme_color_override(&"font_color", Color("#ffe2a8"))
 	if player_scene == null:
 		_echo_status = _add_label(overlay, Vector2(44, 70), Vector2(290, 46),
 			"Dash through a hit to charge Echo", 13)
@@ -454,6 +521,8 @@ func _draw() -> void:
 	_draw_chamber_details()
 	_draw_eclipse_relief()
 	_draw_chamber_frame()
+	if challenge_mode:
+		_draw_chamber_interactables()
 	for index: int in range(_islands.size()):
 		if not is_instance_valid(_island_bodies[index]):
 			continue
@@ -527,6 +596,36 @@ func _draw_eclipse_relief() -> void:
 		var direction: Vector2 = Vector2.from_angle(PI * (1.17 + index * 0.0825))
 		draw_line(center + direction * 202.0, center + direction * 210.0,
 			Color("#ad7b86", 0.25), 2.0, true)
+
+
+func _draw_chamber_interactables() -> void:
+	for index: int in range(LIFT_POSITIONS.size()):
+		if not is_instance_valid(_lifts[index]):
+			continue
+		var anchor: Vector2 = LIFT_POSITIONS[index]
+		var crown: Vector2 = anchor - Vector2(0, ChamberLift.TRAVEL + 12.0)
+		for offset: float in [-26.0, 26.0]:
+			draw_line(crown + Vector2(offset, 0), anchor + Vector2(offset, 13),
+				Color("#897066", 0.42), 2.0, true)
+			for y: int in range(8):
+				var link: Vector2 = crown + Vector2(offset, 8 + y * 23)
+				draw_arc(link, 3.5, 0.0, TAU, 12, Color("#9f8073", 0.36), 1.0, true)
+		draw_line(crown + Vector2(-32, 0), crown + Vector2(32, 0),
+			Color("#a98568", 0.65), 4.0, true)
+
+	if _bell_pulse > 0.0:
+		var radius: float = lerpf(63.0, 12.0, _bell_pulse)
+		draw_arc(BELL_POSITION, radius, 0.0, TAU, 40,
+			Color("#e4b981", _bell_pulse * 0.75), 2.0, true)
+	var bronze: Color = Color("#68524a") if _bell_rung else Color("#b68c65")
+	draw_line(BELL_POSITION + Vector2(0, -23), BELL_POSITION + Vector2(0, -12),
+		bronze, 2.0, true)
+	draw_colored_polygon(PackedVector2Array([
+		BELL_POSITION + Vector2(-6, -10), BELL_POSITION + Vector2(6, -10),
+		BELL_POSITION + Vector2(9, 2), BELL_POSITION + Vector2(13, 7),
+		BELL_POSITION + Vector2(-13, 7), BELL_POSITION + Vector2(-9, 2),
+	]), bronze)
+	draw_circle(BELL_POSITION + Vector2(0, 9), 2.5, bronze.lightened(0.22), true, -1.0, true)
 
 
 func _draw_chamber_frame() -> void:

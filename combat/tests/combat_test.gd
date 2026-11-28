@@ -122,6 +122,8 @@ func _run() -> void:
 	await _test_unpredictable_attacks()
 	await _frames(2)
 	await _test_cataclysm()
+	await _frames(2)
+	await _test_chamber_interactables()
 	if _failures == 0:
 		print("Combat test passed.")
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -608,6 +610,8 @@ func _test_cataclysm() -> void:
 		if wave < 5:
 			arena.set(&"_collapse_timer", 0.0)
 			await _frames(2)
+	var lifts_after: Array = arena.get(&"_lifts")
+	_check(lifts_after.count(null) == 2, "Cataclysm takes both lifts with their floor sections")
 	var floor_after: Array = arena.get(&"_floor_bodies")
 	var islands_after: Array = arena.get(&"_island_bodies")
 	_check(floor_after.count(null) == 4 and islands_after.count(null) == 6,
@@ -671,6 +675,39 @@ func _test_echo_choices() -> void:
 	_place(player, orb.global_position - Vector2(85, 0))
 	await _swing()
 	_check(player.get(&"_echo_charged"), "a reflection at the start of a swing earns Echo")
+	arena.queue_free()
+
+
+func _test_chamber_interactables() -> void:
+	var arena: Node2D = ARENA.instantiate() as Node2D
+	add_child(arena)
+	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
+	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
+	await _frames(5)
+	boss._enter(Eclipse.Phase.REST, 30.0)
+	var lifts: Array = arena.get(&"_lifts")
+	var lift: ChamberLift = lifts[0]
+	_place(player, lift.position - Vector2(0, 33))
+	await _frames(15)
+	_check(player.is_on_floor() and lift.can_board(player), "the lift can be boarded and operated")
+	var start_y: float = lift.position.y
+	var event: InputEventAction = InputEventAction.new()
+	event.action = &"interact"
+	event.pressed = true
+	get_viewport().push_input(event, true)
+	await _frames(102)
+	_check(lift.position.y < start_y - 245.0 and lift.can_board(player) and player.is_on_floor(),
+		"the stone lift carries the player to its upper stop")
+
+	_place(player, Vector2(960, 356))
+	get_viewport().push_input(event, true)
+	_check(boss.has_bell_opening(), "the bell on the crown bridge arms a longer opening")
+	boss._weak_point = Eclipse.WeakPoint.CROWN
+	boss._expose_weak_point(Eclipse.Phase.RECOVER, 1.2)
+	_check(boss._duration > 2.0 and not boss.has_bell_opening(),
+		"the bell extends one recovery and spends its effect")
+	get_viewport().push_input(event, true)
+	_check(not boss.has_bell_opening(), "the bell can ring only once per fight")
 	arena.queue_free()
 
 

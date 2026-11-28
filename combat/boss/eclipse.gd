@@ -84,6 +84,7 @@ var _weak_point: WeakPoint = WeakPoint.NONE
 var _previous_weak_point: WeakPoint = WeakPoint.NONE
 var _weak_point_spent: bool = false
 var _follow_up_opening: bool = false
+var _bell_opening: bool = false
 var _flank_strained: bool = false
 var _strained_limb: int = 0
 var _weak_point_shape: CircleShape2D
@@ -239,6 +240,17 @@ func _pick_weak_point(target_position: Vector2) -> void:
 	_weak_point_spent = false
 
 
+func arm_bell_opening() -> bool:
+	if not _started or _phase == Phase.DEFEATED:
+		return false
+	_bell_opening = true
+	return true
+
+
+func has_bell_opening() -> bool:
+	return _bell_opening
+
+
 func _expose_weak_point(phase: Phase, normal_seconds: float) -> void:
 	if not challenge_mode:
 		_enter(phase, normal_seconds)
@@ -251,6 +263,9 @@ func _expose_weak_point(phase: Phase, normal_seconds: float) -> void:
 	if cataclysm:
 		minimum -= 0.30
 	var seconds: float = clampf(minimum + maxf(distance - 105.0, 0.0) / 335.0, minimum, 2.55)
+	if _bell_opening:
+		seconds += 0.85
+		_bell_opening = false
 	_enter(phase, seconds)
 
 
