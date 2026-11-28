@@ -8,8 +8,10 @@ var player: Player
 var facing: float = 1.0
 var reach: float = 250.0
 var perch: bool = false
+var paired: bool = false
 var _cooldown: float = 0.0
 var _bloom: StairSporeBloom
+var _echo: StairSporeBloom
 
 
 func _physics_process(delta: float) -> void:
@@ -22,23 +24,35 @@ func _physics_process(delta: float) -> void:
 	if distance < 12.0 or distance > reach + 28.0:
 		return
 	if perch:
-		if absf(offset.y) > 54.0:
+		if offset.y < -48.0 or offset.y > 94.0:
 			return
 	elif not player.is_on_floor() or absf(offset.y) > 12.0:
 		return
 
-	_bloom = StairSporeBloom.new()
-	_bloom.origin = position + MUZZLE
-	_bloom.position = position + Vector2(facing * clampf(distance, 18.0, reach),
-		-24.0 if perch else -6.0)
-	get_parent().add_child(_bloom)
-	_cooldown = 2.75
+	var strike: float = clampf(distance, 18.0, reach)
+	var height: float = clampf(offset.y - 18.0, -45.0, 76.0) if perch else -6.0
+	_bloom = _spawn_bloom(Vector2(facing * strike, height), 0.0)
+	if paired:
+		var follow_up: float = strike - 80.0 if strike >= 98.0 else strike + 80.0
+		_echo = _spawn_bloom(Vector2(facing * follow_up, height), 0.32)
+	_cooldown = 2.35
+
+
+func _spawn_bloom(target: Vector2, extra_warning: float) -> StairSporeBloom:
+	var bloom: StairSporeBloom = StairSporeBloom.new()
+	bloom.origin = position + MUZZLE
+	bloom.position = position + target
+	bloom.extra_warning = extra_warning
+	get_parent().add_child(bloom)
+	return bloom
 
 
 func stop() -> void:
 	set_physics_process(false)
 	if is_instance_valid(_bloom):
 		_bloom.queue_free()
+	if is_instance_valid(_echo):
+		_echo.queue_free()
 	queue_redraw()
 
 

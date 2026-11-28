@@ -8,6 +8,7 @@ const RADIUS: float = 34.0
 const SPORE_COLOR: Color = Color("#eab1fa")
 
 var origin: Vector2
+var extra_warning: float = 0.0
 var _age: float = 0.0
 
 
@@ -16,11 +17,11 @@ func windup_progress() -> float:
 
 
 func _physics_process(delta: float) -> void:
-	var was_in_flight: bool = _age < WINDUP + FLIGHT
+	var was_in_flight: bool = _age < WINDUP + extra_warning + FLIGHT
 	_age += delta
-	if was_in_flight and _age >= WINDUP + FLIGHT:
+	if was_in_flight and _age >= WINDUP + extra_warning + FLIGHT:
 		_burst()
-	if _age >= WINDUP + FLIGHT + AFTERGLOW:
+	if _age >= WINDUP + extra_warning + FLIGHT + AFTERGLOW:
 		queue_free()
 	queue_redraw()
 
@@ -40,7 +41,7 @@ func _burst() -> void:
 
 
 func _draw() -> void:
-	var progress: float = clampf((_age - WINDUP) / FLIGHT, 0.0, 1.0)
+	var progress: float = clampf((_age - WINDUP - extra_warning) / FLIGHT, 0.0, 1.0)
 	if progress >= 1.0:
 		var fade: float = clampf(1.0 - (_age - WINDUP - FLIGHT) / AFTERGLOW, 0.0, 1.0)
 		draw_circle(Vector2.ZERO, RADIUS, Color(SPORE_COLOR, 0.41 * fade), true, -1.0, true)
@@ -53,9 +54,9 @@ func _draw() -> void:
 
 	draw_circle(Vector2.ZERO, RADIUS, Color(SPORE_COLOR, 0.13), true, -1.0, true)
 	draw_arc(Vector2.ZERO, RADIUS, 0.0, TAU, 40, Color(SPORE_COLOR, 0.66), 1.5, true)
-	draw_arc(Vector2.ZERO, RADIUS, -PI / 2.0, -PI / 2.0 + TAU * _age / (WINDUP + FLIGHT),
+	draw_arc(Vector2.ZERO, RADIUS, -PI / 2.0, -PI / 2.0 + TAU * _age / (WINDUP + extra_warning + FLIGHT),
 		40, Color("#ffe1a3"), 3.0, true)
-	if _age >= WINDUP:
+	if _age >= WINDUP + extra_warning:
 		for index: int in range(5, -1, -1):
 			var t: float = maxf(progress - 0.043 * float(index), 0.0)
 			var point: Vector2 = (origin - position).lerp(Vector2.ZERO, t)

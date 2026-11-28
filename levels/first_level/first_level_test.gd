@@ -2,6 +2,17 @@ extends Node
 
 const LEVEL: PackedScene = preload("res://levels/first_level/first_level.tscn")
 
+class FlowProbe extends Node:
+	var advances: int = 0
+	var retries: int = 0
+
+	func advance() -> void:
+		advances += 1
+
+	func retry_current() -> void:
+		retries += 1
+
+
 var _failures: int = 0
 
 
@@ -34,6 +45,9 @@ func _run() -> void:
 	var bloom: StairSporeBloom = mushroom.get("_bloom")
 	_check(is_instance_valid(bloom) and absf(bloom.position.x - 500.0) < 1.0,
 		"approaching the mushroom marks Ori's position before launch")
+	var echo: StairSporeBloom = mushroom.get("_echo")
+	_check(is_instance_valid(echo) and is_equal_approx(echo.position.x, 420.0)
+		and echo.extra_warning > 0.0, "upper mushrooms mark a staggered second blast toward the exit")
 	await _frames(57)
 	_check(health.current == health.max_health, "the warning and traveling spore do not damage Ori")
 	await _frames(13)
@@ -62,8 +76,21 @@ func _run() -> void:
 	ori.respawn_at(Vector2(1100, 385))
 	await _frames(3)
 	bloom = perch.get("_bloom")
-	_check(is_instance_valid(bloom) and bloom.position.is_equal_approx(Vector2(1100, 336)),
+	_check(is_instance_valid(bloom) and bloom.position.is_equal_approx(Vector2(1100, 367)),
 		"the shelf mushroom marks an aerial burst in the gap")
+
+	perch.stop()
+	ori.respawn_at(Vector2(230, 660))
+	await _frames(5)
+	Input.action_press(&"jump")
+	await _frames(12)
+	Input.action_release(&"jump")
+	await _frames(2)
+	Input.action_press(&"jump")
+	await _frames(3)
+	_check(ori.velocity.y > -390.0 and ori.get("_last_wall") == 0.0,
+		"a second press out in the open cannot launch Ori")
+	Input.action_release(&"jump")
 
 	room.queue_free()
 	await _frames(2)
@@ -77,29 +104,70 @@ func _run() -> void:
 		await _walk_to(ori, step.x)
 		await _jump_to(ori, step.y)
 	_check(absf(ori.position.y - 510.0) < 3.0, "Ori can climb the three lower stairs")
-	await _walk_to(ori, 1028)
-	Input.action_press(&"move_left")
+	await _walk_to(ori, 1004)
+
+	Input.action_press(&"move_right")
 	Input.action_press(&"jump")
-	await _frames(23)
+	for frame: int in range(45):
+		await _frames(1)
+		if ori.is_on_wall_only():
+			break
+	_check(ori.is_on_wall_only() and ori.get_wall_normal().x < -0.9,
+		"Ori can reach the marked wall with a ground jump")
 	Input.action_release(&"jump")
+	await _frames(7)
+	_check(ori.is_on_wall_only() and ori.velocity.y <= 125.0,
+		"holding toward the wall slows the descent before takeoff")
+	Input.action_press(&"jump")
 	await _frames(2)
-	Input.action_press(&"jump")
-	await _frames(3)
-	_check(not ori.get("_air_jump_available") and ori.velocity.y < -490.0,
-		"the second jump gives Ori one new burst of height")
-	await _frames(33)
-	Input.action_release(&"move_left")
-	await _frames(38)
+	_check(ori.velocity.x < -300.0 and ori.velocity.y < -550.0,
+		"jumping against the wall kicks Ori up and left")
+	Input.action_release(&"move_right")
+	Input.action_press(&"move_left")
+	await _walk_to(ori, 840.0)
+	await _frames(34)
 	Input.action_release(&"jump")
-	_check(absf(ori.position.y - 310.0) < 3.0, "double jump clears the gap to the upper stairs without stepping stones")
+	_check(absf(ori.position.y - 310.0) < 3.0, "the wall kick clears the gap to the upper stairs")
 	for step: Vector2 in [Vector2(628, 541), Vector2(378, 286)]:
 		await _walk_to(ori, step.x)
 		await _jump_to(ori, step.y)
 	await _walk_to(ori, 163)
 	_check(room.get("_finished") and not ori.is_dead(), "the climb ends at the upper-left exit")
+	room.free()
+	await _check_flow()
 	if _failures == 0:
 		print("First level checks passed.")
 	get_tree().quit(_failures)
+
+
+func _check_flow() -> void:
+	var flow: FlowProbe = FlowProbe.new()
+	add_child(flow)
+	var room: Node2D = LEVEL.instantiate() as Node2D
+	add_child(room)
+	room.set("_active_flow", flow)
+	var ori: Player = room.get("_player")
+	ori.respawn_at(Vector2(161, 210))
+	await _frames(4)
+	var jump: InputEventAction = InputEventAction.new()
+	jump.action = &"jump"
+	jump.pressed = true
+	room.call(&"_unhandled_input", jump)
+	await _frames(2)
+	_check(flow.advances == 1 and flow.retries == 0, "the gate advances GameFlow once and ignores replay input")
+	room.free()
+
+	room = LEVEL.instantiate() as Node2D
+	add_child(room)
+	room.set("_active_flow", flow)
+	ori = room.get("_player")
+	ori.force_death()
+	await _frames(2)
+	room.call(&"_unhandled_input", jump)
+	await _frames(2)
+	_check(flow.advances == 1 and flow.retries == 1, "dying retries the active stairs through GameFlow")
+	room.free()
+	flow.queue_free()
 
 
 func _walk_to(ori: Player, x: float) -> void:

@@ -15,6 +15,7 @@ const STONE: Array[Rect2i] = [
 	Rect2i(1, 4, 5, 3), Rect2i(6, 5, 5, 2), Rect2i(11, 6, 6, 1),
 	Rect2i(22, 7, 1, 1),
 	Rect2i(1, 13, 6, 1), Rect2i(7, 12, 6, 2), Rect2i(13, 11, 6, 3), Rect2i(19, 10, 4, 4),
+	Rect2i(22, 8, 1, 1),
 ]
 const PERCH_TREAD: int = 6
 const MUSHROOM_TREADS: Array[int] = [3, 4, 5, PERCH_TREAD, 10, 9, 8]
@@ -25,10 +26,15 @@ var _vitality: Label
 var _hint: Label
 var _mushrooms: Array[StairSporeMushroom] = []
 var _finished: bool = false
+var _active_flow: Node
 
 
 func _ready() -> void:
+	var flow: Node = get_node_or_null("/root/GameFlow")
+	if flow != null and flow.get("current_step") != null:
+		_active_flow = flow
 	_build_stone()
+	_mark_kick_wall()
 	_build_hud()
 	_player = ORI.instantiate() as Player
 	_player.set_script(StairPlayer)
@@ -49,6 +55,7 @@ func _plant_mushrooms() -> void:
 		mushroom.player = _player
 		mushroom.facing = 1.0 if tread_index < PERCH_TREAD else -1.0
 		mushroom.perch = tread_index == PERCH_TREAD
+		mushroom.paired = tread_index < PERCH_TREAD
 		var back_x: float = float(tread.position.x if mushroom.facing > 0.0 else tread.end.x)
 		mushroom.position = ORIGIN + Vector2(back_x, float(tread.position.y)) * CELL
 		mushroom.position.x += mushroom.facing * MUSHROOM_INSET
@@ -78,6 +85,17 @@ func _build_stone() -> void:
 	masonry.scale = Vector2.ONE * CELL / 256.0
 	add_child(masonry)
 	SELECTOR.paint(masonry, occupied, source)
+
+
+func _mark_kick_wall() -> void:
+	for y: float in [395.0, 417.0, 439.0]:
+		var mark: Line2D = Line2D.new()
+		mark.points = PackedVector2Array([Vector2(1143, y + 5.0), Vector2(1152, y),
+			Vector2(1143, y - 5.0)])
+		mark.width = 2.0
+		mark.default_color = Color("#9ebdbe")
+		mark.antialiased = true
+		add_child(mark)
 
 
 func _add_surface(bounds: Rect2) -> void:
@@ -110,10 +128,11 @@ func _add_exit() -> void:
 func _on_exit_entered(body: Node2D) -> void:
 	if body != _player or _finished:
 		return
-	_finish("Stairs cleared · Press Space to replay")
-	var flow: Node = get_node_or_null("/root/GameFlow")
-	if flow != null and flow.get("current_step") != null:
-		flow.call_deferred(&"advance")
+	if _active_flow != null:
+		_finish("Eclipse stirs beyond the gate")
+		_active_flow.call_deferred(&"advance")
+	else:
+		_finish("Stairs cleared · Press Space to replay")
 
 
 func _on_player_died() -> void:
@@ -129,8 +148,12 @@ func _finish(message: String) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _finished and event.is_action_pressed(&"jump"):
+	if not _finished or not event.is_action_pressed(&"jump"):
+		return
+	if _active_flow == null:
 		get_tree().reload_current_scene()
+	elif _player.is_dead():
+		_active_flow.call_deferred(&"retry_current")
 
 
 func _on_health_changed(current: int, maximum: int) -> void:
@@ -148,7 +171,7 @@ func _build_hud() -> void:
 	_hint.position = Vector2(345, 26)
 	_hint.size = Vector2(590, 30)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.text = "Space twice to double jump · Dodge the spore rings"
+	_hint.text = "Jump against the marked wall · Jump again to kick off"
 	_hint.add_theme_color_override(&"font_color", Color("#f3ddd0"))
 	ui.add_child(_hint)
 

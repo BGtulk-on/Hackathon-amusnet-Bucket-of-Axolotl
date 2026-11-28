@@ -1,48 +1,68 @@
 class_name StairPlayer
 extends Player
 
-const AIR_JUMP_SPEED: float = -575.0
-const JUMP_PULSE_TIME: float = 0.28
+const WALL_FALL_SPEED: float = 125.0
+const WALL_KICK: Vector2 = Vector2(380.0, -675.0)
+const KICK_LOCK: float = 0.18
 
-var _air_jump_available: bool = true
-var _jump_pulse: float = 0.0
+var _last_wall: float = 0.0
+var _kick_left: float = 0.0
+var _wall_direction: float = 0.0
 
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
+	_kick_left = maxf(_kick_left - delta, 0.0)
 	if is_on_floor():
-		_air_jump_available = true
+		_last_wall = 0.0
+		_kick_left = 0.0
 	if _state_machine.get_state_name() == &"Jump":
 		try_jump()
-	if _jump_pulse > 0.0:
-		_jump_pulse = maxf(0.0, _jump_pulse - delta)
-		queue_redraw()
+	queue_redraw()
+
+
+func apply_gravity(delta: float) -> void:
+	super.apply_gravity(delta)
+	if _controls_enabled and is_on_wall_only() and get_move_axis() * get_wall_normal().x < 0.0:
+		velocity.y = minf(velocity.y, WALL_FALL_SPEED)
+
+
+func apply_horizontal(multiplier: float = 1.0) -> void:
+	if _kick_left > 0.0:
+		velocity.x = WALL_KICK.x * _wall_direction
+		return
+	super.apply_horizontal(multiplier)
 
 
 func try_jump() -> bool:
 	if super.try_jump():
 		return true
-	if is_dead() or not _controls_enabled or not _air_jump_available or is_on_floor() \
-			or _jump_buffer_left <= 0.0:
+	if is_dead() or not _controls_enabled or not is_on_wall_only() or _jump_buffer_left <= 0.0:
 		return false
-	_air_jump_available = false
+	var wall: float = signf(get_wall_normal().x)
+	if wall == 0.0 or wall == _last_wall:
+		return false
+	_last_wall = wall
+	_wall_direction = wall
+	_kick_left = KICK_LOCK
 	_jump_buffer_left = 0.0
-	velocity.y = AIR_JUMP_SPEED
+	velocity = Vector2(WALL_KICK.x * wall, WALL_KICK.y)
 	jump_cut_enabled = true
 	play_visual(&"jump", true)
-	_jump_pulse = JUMP_PULSE_TIME
-	queue_redraw()
 	return true
 
 
 func respawn_at(spawn_position: Vector2) -> void:
-	_air_jump_available = true
+	_last_wall = 0.0
+	_kick_left = 0.0
 	super.respawn_at(spawn_position)
 
 
 func _draw() -> void:
-	if _jump_pulse <= 0.0:
+	if _kick_left <= 0.0:
 		return
-	var fade: float = _jump_pulse / JUMP_PULSE_TIME
-	draw_arc(Vector2(0, 6), lerpf(31.0, 6.0, fade), PI * 0.10, PI * 0.90, 24,
-		Color("#ade7e7", fade * 0.8), 2.0, true)
+	var fade: float = _kick_left / KICK_LOCK
+	for index: int in range(3):
+		var start: Vector2 = Vector2(-_wall_direction * (12.0 + 3.0 * index), -9.0 - 8.0 * index)
+		draw_line(start, start + Vector2(-_wall_direction * (19.0 - 8.0 * fade), 6.0),
+			Color("#ade7e7", fade * 0.78), 2.0, true)
