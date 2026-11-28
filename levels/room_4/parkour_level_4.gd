@@ -84,7 +84,10 @@ func _ready() -> void:
 	add_child(_void_music)
 	for spike: Node in find_children("*", "Node2D", true, false):
 		if spike.scene_file_path == "res://levels/obstacles/floor_spike.tscn":
-			CaveRoomEffects.keep_lit(spike.get_node(^"Sprite") as CanvasItem)
+			# Hidden in the dark: only the purple glow on its tips shows where it is.
+			spike.get_node(^"Sprite").visible = false
+			# The spike lives in the World node (scaled 0.5), so its glow is drawn larger.
+			SpikeGlow.add(spike as Node2D, Vector2(0, -52), 1.4)
 	_replace_guide()
 	_replace_turrets_with_arms()
 	CaveRoomEffects.add_stage_overlay(self)
@@ -261,12 +264,13 @@ func _on_kill_zone_body_entered(body: Node2D) -> void:
 	LevelDeath.flash_to_rescue(self, _player, VOID_RESCUE_SCENE_PATH)
 
 
-## Out of hearts: the white flash and Vesper's rescue, back to Level 1 (as for the void).
+## Out of hearts: the white flash and Vesper's rescue (its own lines for being struck
+## down), back to Level 1.
 func _on_player_died() -> void:
 	if _completed:
 		return
 	_completed = true
-	LevelDeath.flash_to_rescue(self, _player, VOID_RESCUE_SCENE_PATH)
+	LevelDeath.flash_to_rescue(self, _player, "res://levels/room_4/hit_rescue.tscn")
 
 
 func _on_goal_body_entered(body: Node2D) -> void:

@@ -146,9 +146,10 @@ func _add_spikes() -> void:
 		tips.centered = false
 		tips.position = SPIKES.position + Vector2(cluster_width * index, 0)
 		tips.scale = Vector2(cluster_width, SPIKES.size.y) / SPIKE_ART.get_size()
-		tips.modulate = Color("#9d9eab")
-		CaveRoomEffects.keep_lit(tips)
+		# Hidden in the dark: only the purple glow on its tips shows where it is.
+		tips.visible = false
 		add_child(tips)
+		SpikeGlow.add(self, tips.position + Vector2(cluster_width * 0.5, 8.0), 0.9)
 	_add_trigger(Rect2(SPIKES.position + Vector2(3, 22), Vector2(SPIKES.size.x - 6, 20)),
 		_on_spikes_entered)
 
@@ -259,10 +260,11 @@ func _on_exit_entered(body: Node2D) -> void:
 		cleared.emit()
 
 
-## Out of hearts: the white flash and Vesper's rescue, back to Level 1.
+## Out of hearts: the white flash and Vesper's rescue (its own lines for being struck
+## down), back to Level 1.
 func _on_player_died() -> void:
 	_finish("")
-	LevelDeath.flash_to_rescue(self, _player, LevelDeath.LEVEL_3_RESCUE)
+	LevelDeath.flash_to_rescue(self, _player, "res://levels/level_2/hit_rescue.tscn")
 
 
 func _finish(message: String) -> void:

@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="DialogueData" format=3]
+
+[ext_resource type="Script" path="res://narrative/dialogue_box/dialogue_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://narrative/dialogue_box/dialogue_line.gd" id="2_line"]
+
+[sub_resource type="Resource" id="Line_01"]
+script = ExtResource("2_line")
+speaker = "Anima"
+text = "The spikes... I saw them glowing, and still I ran into them."
+cue = &"startle"
+
+[sub_resource type="Resource" id="Line_02"]
+script = ExtResource("2_line")
+speaker = "Vesper"
+text = "They glow so you can see them, not so you can trust them. I caught you as you fell."
+cue = &"glow"
+
+[sub_resource type="Resource" id="Line_03"]
+script = ExtResource("2_line")
+speaker = "Anima"
+text = "How many times will you have to save me?"
+
+[sub_resource type="Resource" id="Line_04"]
+script = ExtResource("2_line")
+speaker = "Vesper"
+text = "As many as it takes. But every rescue costs us time the Eclipse does not lose."
+cue = &"dim"
+
+[sub_resource type="Resource" id="Line_05"]
+script = ExtResource("2_line")
+speaker = "Anima"
+text = "Then send me back. I'll be faster, and more careful."
+
+[sub_resource type="Resource" id="Line_06"]
+script = ExtResource("2_line")
+speaker = "Vesper"
+text = "Back to the first cave. Mind every stone and every spike."
+cue = &"lead"
+
+[resource]
+script = ExtResource("1_data")
+lines = Array[ExtResource("2_line")]([SubResource("Line_01"), SubResource("Line_02"), SubResource("Line_03"), SubResource("Line_04"), SubResource("Line_05"), SubResource("Line_06")])
+speaker_colors = Dictionary[String, Color]({
+"Anima": Color(0.95, 0.83, 0.74, 1),
+"Vesper": Color(0.55, 1, 0.88, 1)
+})

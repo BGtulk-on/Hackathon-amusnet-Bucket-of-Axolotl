@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="DialogueData" format=3]
+
+[ext_resource type="Script" path="res://narrative/dialogue_box/dialogue_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://narrative/dialogue_box/dialogue_line.gd" id="2_line"]
+
+[sub_resource type="Resource" id="Line_01"]
+script = ExtResource("2_line")
+speaker = "Anima"
+text = "I was nearly through... and they tore me down off the ledges."
+cue = &"startle"
+
+[sub_resource type="Resource" id="Line_02"]
+script = ExtResource("2_line")
+speaker = "Vesper"
+text = "You came further than ever before. That is why I could still reach you."
+cue = &"glow"
+
+[sub_resource type="Resource" id="Line_03"]
+script = ExtResource("2_line")
+speaker = "Anima"
+text = "How long can you keep doing this, Vesper?"
+
+[sub_resource type="Resource" id="Line_04"]
+script = ExtResource("2_line")
+speaker = "Vesper"
+text = "Not long. Each time I pull you back, my own light grows dimmer."
+cue = &"dim"
+
+[sub_resource type="Resource" id="Line_05"]
+script = ExtResource("2_line")
+speaker = "Anima"
+text = "Then this has to be the last time."
+
+[sub_resource type="Resource" id="Line_06"]
+script = ExtResource("2_line")
+speaker = "Vesper"
+text = "Back to the beginning. Run it all again, and do not let them touch you."
+cue = &"lead"
+
+[sub_resource type="Resource" id="Line_07"]
+script = ExtResource("2_line")
+speaker = "Anima"
+text = "They won't."
+
+[resource]
+script = ExtResource("1_data")
+lines = Array[ExtResource("2_line")]([SubResource("Line_01"), SubResource("Line_02"), SubResource("Line_03"), SubResource("Line_04"), SubResource("Line_05"), SubResource("Line_06"), SubResource("Line_07")])
+speaker_colors = Dictionary[String, Color]({
+"Anima": Color(0.95, 0.83, 0.74, 1),
+"Vesper": Color(0.55, 1, 0.88, 1)
+})

@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://narrative/cutscenes/butterfly_meeting.tscn" id="1_meeting"]
+[ext_resource type="Resource" path="res://levels/level_2/hit_rescue_dialogue.tres" id="2_dialogue"]
+
+[node name="HitRescue" instance=ExtResource("1_meeting")]
+dialogue = ExtResource("2_dialogue")
+next_scene_path = "res://levels/room_1/room_1.tscn"

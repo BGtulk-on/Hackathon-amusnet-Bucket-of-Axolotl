@@ -4,10 +4,8 @@ extends RefCounted
 ## the white flash spreads from him, then Vesper's rescue scene plays and sends him
 ## back to Level 1.
 
-## Level 3's rescue (also used by Level 2, which has no rescue of its own).
-const LEVEL_3_RESCUE: String = "res://levels/level_3/void_rescue.tscn"
-## Level 4's rescue: its dialogue carries on from Level 3's.
-const LEVEL_4_RESCUE: String = "res://levels/room_4/void_rescue.tscn"
+## Each level passes its rescue scene: void_rescue.tscn for a fall into the void,
+## hit_rescue.tscn for running out of hearts (in the level's folder).
 
 
 ## Call from the level when its player died or fell into the void.

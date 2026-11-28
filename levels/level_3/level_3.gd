@@ -286,49 +286,10 @@ func _build_hazards() -> void:
 		art.texture = FLOOR_SPIKES
 		art.position.y = -5
 		art.scale = Vector2(29, 25) / FLOOR_SPIKES.get_size()
-		art.modulate = Color("#9d9eab")
-		CaveRoomEffects.keep_lit(art)
+		# Hidden in the dark: only the purple glow on its tips shows where it is.
+		art.visible = false
 		trap.add_child(art)
-		_add_tip_glow(trap, Vector2(0, -16), 0.7)
-
-
-## A faint purple glow (the glow mushrooms' colour) on a spike tip, so the hard
-## spikes on the floor can be seen in the dark.
-func _add_tip_glow(parent: Node2D, tip: Vector2, size: float) -> void:
-	var gradient: Gradient = Gradient.new()
-	gradient.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
-	gradient.colors = PackedColorArray([
-		Color(1.0, 0.86, 1.0, 1.0), Color(0.82, 0.54, 1.0, 0.5), Color(0.52, 0.26, 0.88, 0.0),
-	])
-	var texture: GradientTexture2D = GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.width = 64
-	texture.height = 64
-	texture.fill = GradientTexture2D.FILL_RADIAL
-	texture.fill_from = Vector2(0.5, 0.5)
-	texture.fill_to = Vector2(1.0, 0.5)
-	var glow: Sprite2D = Sprite2D.new()
-	glow.texture = texture
-	glow.position = tip
-	glow.scale = Vector2.ONE * size
-	glow.modulate = Color(1.0, 1.0, 1.0, 0.55)
-	var additive: CanvasItemMaterial = CanvasItemMaterial.new()
-	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	additive.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	glow.material = additive
-	parent.add_child(glow)
-	var light: PointLight2D = PointLight2D.new()
-	light.texture = texture
-	light.position = tip
-	light.texture_scale = size * 1.6
-	light.color = Color(0.88, 0.68, 1.0)
-	light.energy = 0.5
-	light.range_z_max = 0
-	parent.add_child(light)
-	# A slow breath, like the lit mushrooms.
-	var pulse: Tween = glow.create_tween().set_loops()
-	pulse.tween_property(glow, "modulate:a", 0.35, 1.3).set_trans(Tween.TRANS_SINE)
-	pulse.tween_property(glow, "modulate:a", 0.6, 1.3).set_trans(Tween.TRANS_SINE)
+		SpikeGlow.add(trap, Vector2(0, -16), 0.7)
 
 
 func _add_pogo_crystal(point: Vector2) -> void:
@@ -352,9 +313,9 @@ func _add_pogo_crystal(point: Vector2) -> void:
 	crystal.draw.connect(_draw_pogo_stone.bind(crystal))
 	add_child(crystal)
 	# The three stalagmite tips (see _draw_pogo_stone).
-	_add_tip_glow(crystal, Vector2(0, -21), 0.9)
-	_add_tip_glow(crystal, Vector2(-28, 107), 0.6)
-	_add_tip_glow(crystal, Vector2(36, 144), 0.6)
+	SpikeGlow.add(crystal, Vector2(0, -21), 0.9)
+	SpikeGlow.add(crystal, Vector2(-28, 107), 0.6)
+	SpikeGlow.add(crystal, Vector2(36, 144), 0.6)
 
 
 func _draw_pogo_stone(crystal: Hitbox) -> void:
@@ -411,12 +372,13 @@ func _rescue_from_void() -> void:
 	LevelDeath.flash_to_rescue(self, _player, VOID_RESCUE_SCENE_PATH)
 
 
-## Out of hearts: the white flash and Vesper's rescue, back to Level 1 (as for the void).
+## Out of hearts: the white flash and Vesper's rescue (its own lines for being struck
+## down), back to Level 1.
 func _on_player_died() -> void:
 	_finished = true
 	_hud.hide()
 	_update_void_music(false)
-	LevelDeath.flash_to_rescue(self, _player, VOID_RESCUE_SCENE_PATH)
+	LevelDeath.flash_to_rescue(self, _player, "res://levels/level_3/hit_rescue.tscn")
 
 
 func _restart_level() -> void:
