@@ -8,8 +8,9 @@ const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.
 const CaveRoof = preload("res://levels/level_3/cave_roof.gd")
 const VOID_MIST_Y: float = 1400.0
 const BOSS_SCENE_PATH: String = "res://combat/arena/cataclysm.tscn"
-## Falling into the void: Vesper catches the hero and sends him back to Level 1.
-const VOID_RESCUE_SCENE_PATH: String = "res://levels/level_3/void_rescue.tscn"
+## Falling into the void: Vesper catches the hero and sends him back to Level 1. Its
+## dialogue carries on from Level 3's rescue.
+const VOID_RESCUE_SCENE_PATH: String = "res://levels/room_4/void_rescue.tscn"
 ## The butterfly's route (Room 1 guide), in this node's units (the World node is
 ## scaled 0.5): from beside the spawn round the left shafts, across the bottom, a
 ## loop over the chasm, up the right side, then back to the exit above the goal.
