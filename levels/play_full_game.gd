@@ -1,5 +1,5 @@
 extends SceneTree
-## Play Eclipse, the three rooms, and Cataclysm before GameFlow is integrated.
+## Play Eclipse, the four rooms, and Cataclysm before GameFlow is integrated.
 ## Story cutscenes lead into the Eclipse prologue and out of it into Room 1.
 ## Run with godot --path . --script res://levels/play_full_game.gd.
 
@@ -12,6 +12,7 @@ const ROOMS: Array[String] = [
 	"res://levels/room_1/room_1.tscn",
 	"res://levels/level_2/level_2.tscn",
 	"res://levels/level_3/level_3.tscn",
+	"res://levels/parkour/parkour_level_4.tscn",
 ]
 
 var _won_opening_trial: bool = false

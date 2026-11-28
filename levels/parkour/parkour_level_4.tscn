@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://levels/common/platform_level.gd" id="1_level"]
+[ext_resource type="Script" path="res://levels/parkour/parkour_level_4.gd" id="1_level"]
 [ext_resource type="TileSet" path="res://levels/tilesets/stone_cave_47_tileset.tres" id="2_tileset"]
 [ext_resource type="PackedScene" path="res://levels/obstacles/falling_spike.tscn" id="3_falling"]
 [ext_resource type="PackedScene" path="res://core/player/player.tscn" id="4_player"]
@@ -50,10 +50,8 @@ script = ExtResource("1_level")
 
 [node name="Backdrop" type="ColorRect" parent="."]
 z_index = -11
-offset_left = -400.0
-offset_top = -400.0
-offset_right = 3280.0
-offset_bottom = 3600.0
+offset_right = 1440.0
+offset_bottom = 1650.0
 mouse_filter = 2
 color = Color(0.035, 0.035, 0.04, 1)
 
@@ -432,18 +430,6 @@ trigger_depth = 720.0
 [node name="UnderBox" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
 position = Vector2(800, 1440)
 trigger_depth = 320.0
-
-[node name="OverP" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
-position = Vector2(2280, 1440)
-trigger_depth = 400.0
-
-[node name="OverR2" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
-position = Vector2(2240, 960)
-trigger_depth = 400.0
-
-[node name="OverR4" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
-position = Vector2(2240, 480)
-trigger_depth = 400.0
 
 [node name="Turrets" type="Node2D" parent="World"]
 
