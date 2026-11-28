@@ -18,7 +18,7 @@ const REACH: float = 618.0
 const LOCK_TIME: float = 0.48
 # The whip arm grows from the shoulder stub of the no-left-arm painting
 # (whip_arm/boss_body_no_left_arm*.png). The thrust leaves from here.
-const LEFT_SHOULDER: Vector2 = Vector2(-50, -178)
+const LEFT_SHOULDER: Vector2 = Vector2(-55, -178)
 # Shoulder stubs of the fully armless painting (stretched arms/boss_body.png), used while both
 # arms act: the sweep and the right weak points.
 const ARMLESS_LEFT_SHOULDER: Vector2 = Vector2(-58, -212)
@@ -58,6 +58,13 @@ const WHIP_HOLD: Array[int] = [5, 6, 7, 8]
 const WHIP_RETRACTED: int = 10
 # Each arm's part of the hurtbox: capsules laid along the curve the arm is drawn on.
 const ARM_HURT_SEGMENTS: int = 5
+# Arms ease toward each new pose instead of snapping (about 0.12 s to settle); the jab and its
+# recoil stay instant. The bend point may not bulge more than this share of the arm's chord.
+const POSE_EASE: float = 25.0
+const ELBOW_REACH: float = 0.6
+# The claw tip's painted base: 12 px thick, centred 60.5 px down its left edge.
+const CLAW_BASE: Vector2 = Vector2(0, 60.5)
+const CLAW_BASE_THICKNESS: float = 12.0
 const FALLEN_TINT: Color = Color(0.42, 0.38, 0.47)
 const INK: Color = Color("#181424")
 const RIFT_COLOR: Color = Color("#eea7fb")
@@ -103,6 +110,14 @@ var _contact_remaining: float = 0.0
 # Eclipse takes one hit per opening (RECOVER or STAGGERED).
 var _window_spent: bool = false
 var _whip_hurt: Array[CollisionShape2D] = []
+# Eased (joint, tip) of each arm; the roots stay pinned to the painted shoulder stubs.
+var _left_pose: PackedVector2Array = PackedVector2Array()
+var _right_pose: PackedVector2Array = PackedVector2Array()
+var _pose_target: PackedVector2Array = PackedVector2Array()
+var _armless: bool = false
+var _right_returning: bool = false
+var _left_cap: JointCap
+var _right_cap: JointCap
 var _magic_hurt: Array[CollisionShape2D] = []
 var _strikes: Array[Rect2] = []
 var _strike_index: int = 0
@@ -125,12 +140,12 @@ static var _whip_textures: Array[Texture2D] = []
 
 func _ready() -> void:
 	_random.randomize()
-	# The painted art draws behind this node so the telegraphs in _draw() stay on top. WhipArm
-	# sits before Body in the tree, so the spike's base tucks under the shoulder stub.
+	# The painted art draws behind this node so the attacks drawn in _draw() stay on top.
 	for art: CanvasItem in [_whip_arm, _magic_arm, _body, _floor_arm, _cast_ball]:
 		art.show_behind_parent = true
 	_load_whip_textures()
 	_build_arm_hurt_shapes()
+	_build_joints()
 	if challenge_mode:
 		_fit_rooted_body()
 	current_health = max_health
@@ -265,7 +280,7 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	_hurt_flash = maxf(0.0, _hurt_flash - delta)
 	queue_redraw()
-	_update_visuals()
+	_update_visuals(delta)
 	if not _started or _phase == Phase.DEFEATED:
 		return
 	if not is_instance_valid(_target):
@@ -583,9 +598,18 @@ func _emit_event(event: StringName, arguments: Array) -> void:
 		events.callv(&"emit_signal", [event] + arguments)
 
 
-func _update_visuals() -> void:
+func _update_visuals(delta: float) -> void:
 	var fallen: bool = _phase == Phase.DEFEATED
-	var armless: bool = not fallen and _armless_body()
+	var sweeping: bool = _phase in [Phase.SWEEP_WINDUP, Phase.SWEEP]
+	if sweeping:
+		_right_returning = true
+	# After Crosslash the drawn right arm eases back to the painted pose before the body swaps.
+	_armless = not fallen and (sweeping or _right_returning)
+	_pose_target = _tentacle_pose()
+	_ease_poses(delta)
+	if _right_returning and not sweeping and _right_settled():
+		_right_returning = false
+	var armless: bool = _armless
 	if fallen:
 		_show_body_frame(&"body_no_left", 0)
 	elif _phase == Phase.CAST and _remaining <= CAST_DROP:
@@ -642,10 +666,67 @@ func _show_body_frame(animation: StringName, frame: int) -> void:
 	_body.frame = clampi(frame, 0, _body.sprite_frames.get_frame_count(animation) - 1)
 
 
-## The no-left-arm painting carries the raised right arm. Only when the right arm acts too (the
-## sweep) does Eclipse switch to the fully armless painting.
-func _armless_body() -> bool:
-	return _phase in [Phase.SWEEP_WINDUP, Phase.SWEEP]
+func _build_joints() -> void:
+	# The whip grows out over the shoulder stub, with a cap over its straight-cut base; the
+	# right cap sits over the body but under the drawn right arm. Draw order:
+	# Body, WhipArm, LeftShoulderCap, RightShoulderCap, MagicArm.
+	move_child(_whip_arm, _body.get_index())
+	_left_cap = JointCap.new()
+	_left_cap.name = &"LeftShoulderCap"
+	add_child(_left_cap)
+	move_child(_left_cap, _whip_arm.get_index() + 1)
+	_right_cap = JointCap.new()
+	_right_cap.name = &"RightShoulderCap"
+	_right_cap.color = Color(0.11, 0.12, 0.15)
+	add_child(_right_cap)
+	move_child(_right_cap, _magic_arm.get_index())
+	for cap: CanvasItem in [_left_cap, _right_cap]:
+		cap.show_behind_parent = true
+	# The claw grows to the shaft's painted thickness and its base tucks over the shaft's end.
+	var claw: Sprite2D = _magic_arm.get_node("Tip")
+	claw.centered = false
+	claw.scale = Vector2.ONE * (17.0 / CLAW_BASE_THICKNESS)
+	claw.offset = Vector2(-6.0, -CLAW_BASE.y)
+
+
+func _ease_poses(delta: float) -> void:
+	var target_left: PackedVector2Array = PackedVector2Array([_pose_target[1], _pose_target[2]])
+	var target_right: PackedVector2Array = PackedVector2Array([_pose_target[4], _pose_target[5]])
+	var weight: float = 1.0 - exp(-POSE_EASE * delta)
+	var strike: bool = _phase == Phase.JAB or (_phase == Phase.RECOVER
+		and _attack in [Attack.JAB, Attack.DOUBLE_JAB] and _duration - _remaining < 0.22)
+	_left_pose = _blend_pose(_left_pose, target_left, 1.0 if strike else weight)
+	_right_pose = _blend_pose(_right_pose, target_right, weight)
+
+
+static func _blend_pose(current: PackedVector2Array, target: PackedVector2Array,
+		weight: float) -> PackedVector2Array:
+	if current.size() != target.size():
+		return target
+	var blended: PackedVector2Array = PackedVector2Array()
+	for index: int in range(target.size()):
+		blended.append(current[index].lerp(target[index], weight))
+	return blended
+
+
+func _right_settled() -> bool:
+	return _right_pose.size() == 2 and _right_pose[0].distance_to(_pose_target[4]) < 4.0 \
+		and _right_pose[1].distance_to(_pose_target[5]) < 4.0
+
+
+## The curve from a shoulder through the eased bend to the tip. The bend stays between the
+## shoulder and the tip and within ELBOW_REACH of the chord, so the arm never folds backwards.
+func _arm_curve(root: Vector2, pose: PackedVector2Array) -> PackedVector2Array:
+	var joint: Vector2 = pose[0]
+	var tip: Vector2 = pose[1]
+	var chord: Vector2 = tip - root
+	var span: float = chord.length()
+	if span > 1.0:
+		var along: float = clampf((joint - root).dot(chord) / (span * span), 0.0, 1.0)
+		var foot: Vector2 = root + chord * along
+		var bulge: Vector2 = (joint - foot).limit_length(span * ELBOW_REACH)
+		joint = foot + bulge
+	return _limb_points(root, joint, tip)
 
 
 static func _load_whip_textures() -> void:
@@ -665,16 +746,21 @@ static func _load_whip_textures() -> void:
 func _update_whip() -> void:
 	var cast_painting: bool = _phase in [Phase.CAST, Phase.RIFT_WINDUP, Phase.RIFT]
 	_whip_arm.visible = not cast_painting
+	_left_cap.visible = not cast_painting
 	if cast_painting:
 		return
 	var points: PackedVector2Array
 	if _sweep_active():
 		var strike: Rect2 = _strikes[_strike_index]
 		points = _pattern_paths(strike, _duration - _remaining - _strike_index * SWEEP_BEAT)[0]
+		# The crack sets the pose, so the arm eases back from where the sweep left it.
+		_left_pose = PackedVector2Array([points[points.size() / 2], points[-1]])
 	else:
-		var pose: PackedVector2Array = _tentacle_pose()
-		points = _limb_points(pose[0], pose[1], pose[2])
+		points = _arm_curve(_pose_target[0], _left_pose)
 	_set_whip(points, _whip_frame())
+	_left_cap.position = points[0]
+	# The painted shaft is 18 of the frame's 128 px; the cap covers its straight-cut base.
+	_left_cap.radius = _whip_arm.width * 9.0 / 128.0 + 1.0
 
 
 func _whip_frame() -> int:
@@ -708,6 +794,7 @@ func _set_whip(points: PackedVector2Array, frame: int) -> void:
 
 
 func _update_magic_arm(armless: bool) -> void:
+	_right_cap.visible = armless
 	if not armless:
 		_magic_arm.visible = false
 		# The paintings carry the right arm raised; its hurt shape follows that curve.
@@ -720,10 +807,12 @@ func _update_magic_arm(armless: bool) -> void:
 		var strike: Rect2 = _strikes[_strike_index]
 		points = _pattern_paths(strike, _duration - _remaining - _strike_index * SWEEP_BEAT)[1]
 		width = minf(42.0, strike.size.y * 0.40)
+		_right_pose = PackedVector2Array([points[points.size() / 2], points[-1]])
 	else:
-		var pose: PackedVector2Array = _tentacle_pose()
-		points = _limb_points(pose[3], pose[4], pose[5])
+		points = _arm_curve(_pose_target[3], _right_pose)
 	_set_arm(_magic_arm, points, width)
+	_right_cap.position = points[0]
+	_right_cap.radius = width * 0.5 + 1.0
 
 
 func _set_arm(arm: Line2D, points: PackedVector2Array, hit_width: float) -> void:
@@ -739,6 +828,8 @@ func _set_arm(arm: Line2D, points: PackedVector2Array, hit_width: float) -> void
 	tip.position = points[-1]
 	tip.rotation = heading.angle()
 	tip.flip_v = heading.x < 0.0
+	# The claw's painted base matches the shaft's painted thickness.
+	tip.scale = Vector2.ONE * (hit_width / CLAW_BASE_THICKNESS)
 
 
 func _sweep_active() -> bool:
@@ -775,7 +866,7 @@ func _draw() -> void:
 func _tentacle_pose() -> PackedVector2Array:
 	# Both limbs grow from the painted shoulder stubs; the whip hangs out to the left at rest
 	# and the right arm rests in the idle painting's raised pose.
-	var left_root: Vector2 = ARMLESS_LEFT_SHOULDER if _armless_body() else LEFT_SHOULDER
+	var left_root: Vector2 = ARMLESS_LEFT_SHOULDER if _armless else LEFT_SHOULDER
 	var jab_joint: Vector2 = LEFT_REST_JOINT + Vector2(0, sin(_clock * 3.0) * 4.0)
 	var jab_tip: Vector2 = LEFT_REST_TIP + Vector2(0, sin(_clock * 3.0) * 8.0)
 	var magic_joint: Vector2 = RIGHT_REST_JOINT + Vector2(cos(_clock * 3.0) * 4.0, 0)
