@@ -3,6 +3,7 @@ extends Node2D
 signal cleared
 
 const ORI: PackedScene = preload("res://core/player/player.tscn")
+const DEATH_SCREEN: PackedScene = preload("res://levels/level_3/death_screen.tscn")
 const VOID_MUSIC: AudioStream = preload("res://assets/music/three_note_descent.mp3")
 const CAVE_PANORAMA: Texture2D = preload("res://assets/environments/backdrops/abyss_cavern.webp")
 const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
@@ -132,12 +133,11 @@ func _update_void_music(in_void: bool) -> void:
 func _add_backdrop() -> void:
 	var material_override: ShaderMaterial = ShaderMaterial.new()
 	material_override.shader = ABYSS_ATMOSPHERE
+	material_override.set_shader_parameter(&"panorama", CAVE_PANORAMA)
 	material_override.set_shader_parameter(&"void_height", VOID_MIST_Y / VIEW_HEIGHT)
 	material_override.set_shader_parameter(&"cavern_height", VIEW_HEIGHT / BACKDROP_SIZE.y)
-	var backdrop: TextureRect = TextureRect.new()
+	var backdrop: ColorRect = ColorRect.new()
 	backdrop.name = &"CavernBackdrop"
-	backdrop.texture = CAVE_PANORAMA
-	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	backdrop.size = BACKDROP_SIZE
 	backdrop.z_index = -20
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -438,33 +438,11 @@ func _build_death_screen() -> void:
 	layer.name = &"DeathOverlay"
 	layer.layer = 3
 	add_child(layer)
-	_death_screen = ColorRect.new()
-	_death_screen.name = &"DeathScreen"
-	_death_screen.color = Color("#0d0b12", 0.92)
-	_death_screen.modulate.a = 0.0
-	_death_screen.hide()
+	_death_screen = DEATH_SCREEN.instantiate() as ColorRect
 	layer.add_child(_death_screen)
-	_death_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center: CenterContainer = CenterContainer.new()
-	_death_screen.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var content: VBoxContainer = VBoxContainer.new()
-	content.add_theme_constant_override(&"separation", 26)
-	center.add_child(content)
-	var title: Label = Label.new()
-	title.text = "Ori fell"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override(&"font_size", 54)
-	title.add_theme_color_override(&"font_color", Color("#efdfe2"))
-	content.add_child(title)
-	_retry_button = Button.new()
-	_retry_button.name = &"Retry"
+	_retry_button = _death_screen.get_node(^"%Retry") as Button
 	_retry_button.text = "Retry in %d" % int(DEATH_MUSIC_LEAD_IN)
-	_retry_button.custom_minimum_size = Vector2(220, 48)
-	_retry_button.add_theme_font_size_override(&"font_size", 22)
-	_retry_button.disabled = true
 	_retry_button.pressed.connect(_retry_level)
-	content.add_child(_retry_button)
 
 
 func _draw() -> void:
