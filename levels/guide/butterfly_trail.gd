@@ -57,6 +57,54 @@ func _physics_process(delta: float) -> void:
 		_butterfly.global_position = route[route.size() - 1] + Vector2(0.0, sin(_hover_time * 2.6) * 5.0)
 
 
+## True once the butterfly has reached the end of its route.
+func has_arrived() -> bool:
+	return _waiting
+
+
+## Where the butterfly is now (for a camera that follows its flight).
+func butterfly_position() -> Vector2:
+	return _butterfly.global_position if _butterfly != null else Vector2.ZERO
+
+
+## A slow drift of small glowing spores rising from a lit mushroom. Starts off;
+## set emitting = true when the mushroom lights up. Shared with Room 1.
+static func make_spores() -> CPUParticles2D:
+	var dot_gradient: Gradient = Gradient.new()
+	dot_gradient.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	dot_gradient.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 1.0), Color(1.0, 1.0, 1.0, 0.45), Color(1.0, 1.0, 1.0, 0.0),
+	])
+	var fade: Gradient = Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.2, 0.75, 1.0])
+	fade.colors = PackedColorArray([
+		Color(0.95, 0.8, 1.0, 0.0), Color(0.95, 0.8, 1.0, 0.9),
+		Color(0.75, 0.5, 1.0, 0.55), Color(0.6, 0.35, 1.0, 0.0),
+	])
+	var spores: CPUParticles2D = CPUParticles2D.new()
+	spores.name = &"Spores"
+	spores.texture = _radial(dot_gradient, 16)
+	spores.emitting = false
+	spores.amount = 10
+	spores.lifetime = 2.6
+	spores.position = Vector2(0.0, -14.0)
+	spores.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	spores.emission_sphere_radius = 9.0
+	spores.direction = Vector2(0.0, -1.0)
+	spores.spread = 35.0
+	spores.gravity = Vector2(0.0, -6.0)
+	spores.initial_velocity_min = 6.0
+	spores.initial_velocity_max = 16.0
+	spores.scale_amount_min = 0.25
+	spores.scale_amount_max = 0.55
+	spores.color_ramp = fade
+	var glow: CanvasItemMaterial = CanvasItemMaterial.new()
+	glow.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	glow.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	spores.material = glow
+	return spores
+
+
 ## White flashback spreading from the butterfly; returns when the screen is white.
 func play_flash() -> void:
 	var layer: CanvasLayer = CanvasLayer.new()
@@ -128,11 +176,14 @@ func _build_mushrooms() -> void:
 		light.color = Color(0.88, 0.68, 1.0, 1.0)
 		light.range_z_max = 0
 		holder.add_child(light)
+		var spores: CPUParticles2D = make_spores()
+		holder.add_child(spores)
 		add_child(holder)
 		# Light it when the butterfly passes the closest point of its route.
 		var trigger_t: float = _curve.get_closest_offset(holder.position) / length
 		_mushrooms.append({
-			"sprite": sprite, "scale": main_scale, "light": light, "trigger_t": trigger_t,
+			"sprite": sprite, "scale": main_scale, "light": light, "spores": spores,
+			"trigger_t": trigger_t,
 			"phase": phase, "lit": false, "pulsing": false,
 		})
 		phase += 0.8
@@ -196,6 +247,7 @@ func _set_flight_t(t: float) -> void:
 func _light_up(entry: Dictionary) -> void:
 	var sprite: Sprite2D = entry["sprite"] as Sprite2D
 	var target: float = float(entry["scale"])
+	(entry["spores"] as CPUParticles2D).emitting = true
 	sprite.scale = Vector2.ONE * target * 0.55
 	var tween: Tween = create_tween().set_parallel(true)
 	tween.tween_property(sprite, "modulate:a", 0.92, 0.6).set_trans(Tween.TRANS_SINE)

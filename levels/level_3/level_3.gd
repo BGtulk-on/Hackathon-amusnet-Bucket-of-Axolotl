@@ -97,7 +97,12 @@ func _ready() -> void:
 	if game_flow != null and game_flow.get("current_step") != null:
 		_flow = game_flow
 	_add_backdrop()
-	CaveRoomEffects.add_ambient_light(self)
+	# Pitch black like Room 1 and Level 2: only the hero, the butterfly, the mushrooms
+	# and the hazards that glow can be seen.
+	var darkness: CanvasModulate = CanvasModulate.new()
+	darkness.name = &"DarknessModulate"
+	darkness.color = Color.BLACK
+	add_child(darkness)
 	_build_terrain()
 	_build_hud()
 	_build_death_screen()
@@ -111,6 +116,8 @@ func _ready() -> void:
 	_player.pogo_velocity = -710.0
 	_player.died.connect(_on_player_died)
 	add_child(_player)
+	# The way on is to the left: start facing it, not the wall behind.
+	_player.facing = -1.0
 	# Hearts carried over from the earlier levels (full hearts when run alone).
 	HeartHud.attach(self, _player)
 	_add_camera()
@@ -145,8 +152,14 @@ func _on_butterfly_arrived() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	_camera.position.x = _player.position.x
-	_camera.offset.y = clampf(_player.position.y - VOID_MIST_Y, 0.0, CHASM_SCROLL)
+	# While the butterfly shows the way the camera follows it; its smoothing then
+	# carries the view back to the hero.
+	if not _trail.has_arrived() and not _finished:
+		_camera.position.x = _trail.butterfly_position().x
+		_camera.offset.y = 0.0
+	else:
+		_camera.position.x = _player.position.x
+		_camera.offset.y = clampf(_player.position.y - VOID_MIST_Y, 0.0, CHASM_SCROLL)
 	if _finished:
 		return
 	if _player.position.y >= VOID_DEATH_Y:
@@ -172,7 +185,11 @@ func _update_void_music(in_void: bool) -> void:
 
 func _add_backdrop() -> void:
 	var material_override: ShaderMaterial = ShaderMaterial.new()
-	material_override.shader = ABYSS_ATMOSPHERE
+	# The shared shader is unshaded (Level 4 wants that); this copy lets the darkness
+	# and the lights shade the cavern, as in Room 1.
+	var lit_atmosphere: Shader = Shader.new()
+	lit_atmosphere.code = ABYSS_ATMOSPHERE.code.replace("render_mode unshaded;", "")
+	material_override.shader = lit_atmosphere
 	material_override.set_shader_parameter(&"panorama", CaveDressing.CAVERN_PANORAMA)
 	material_override.set_shader_parameter(&"cavern_tint", CaveDressing.CAVERN_TINT)
 	material_override.set_shader_parameter(&"void_height", VOID_MIST_Y / VIEW_HEIGHT)
@@ -225,8 +242,7 @@ func _build_terrain() -> void:
 	roof.name = &"CaveRoof"
 	roof.z_index = -4
 	roof.set_terrain(occupied, CELL, ROOM_WIDTH, CEILING_TRAPS)
-	CaveRoomEffects.keep_lit(roof)
-	add_child(roof)
+	add_child(roof)  # shaded: the ceiling stays dark until a light reaches it
 
 
 func _add_surface(area: Rect2i) -> StaticBody2D:
@@ -255,7 +271,7 @@ func _build_hazards() -> void:
 		spike.position = Vector2(point.x, point.y) * CELL + Vector2(0, FallingSpike.MOUNT_OFFSET * point.z)
 		spike.player = _player
 		spike.void_y = VOID_DEATH_Y
-		CaveRoomEffects.keep_lit(spike)
+		# Shaded like the roof around it, so the traps can't be told apart in the dark.
 		spike.impacted.connect(CaveSpikeDust.spawn.bind(self))
 		spike.released.connect(CaveSpikeDust.spawn.bind(self, true))
 		add_child(spike)

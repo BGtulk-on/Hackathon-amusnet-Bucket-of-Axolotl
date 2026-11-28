@@ -183,7 +183,10 @@ func _physics_process(delta: float) -> void:
 		_butterfly_hover_time += delta
 		_butterfly_node.global_position = _butterfly_wait_pos + Vector2(0.0, sin(_butterfly_hover_time * 2.6) * 5.0)
 
+	# While the butterfly shows the way the camera follows it, then eases back to the hero.
 	var target: Vector2 = _player.global_position
+	if not _butterfly_waiting and _butterfly_node != null and not _goal_triggered:
+		target = _butterfly_node.global_position
 	_camera.global_position = _camera.global_position.lerp(target, minf(camera_follow_smoothing * delta, 1.0))
 
 
@@ -291,6 +294,8 @@ func _setup_guide_mushrooms() -> void:
 		light.color = Color(0.88, 0.68, 1.0, 1.0)
 		light.range_z_max = 0
 		holder.add_child(light)
+		var spores: CPUParticles2D = ButterflyTrail.make_spores()
+		holder.add_child(spores)
 
 		add_child(holder)
 		var sprites: Array[Sprite2D] = [main_sprite]
@@ -300,6 +305,7 @@ func _setup_guide_mushrooms() -> void:
 			"sprites": sprites,
 			"target_scales": target_scales,
 			"light": light,
+			"spores": spores,
 			"trigger_t": float(entry["t"]),
 			"phase": float(entry["phase"]),
 			"lit": false,
@@ -311,6 +317,7 @@ func _light_up_mushroom(entry: Dictionary) -> void:
 	var sprites: Array[Sprite2D] = entry["sprites"] as Array[Sprite2D]
 	var target_scales: Array[float] = entry["target_scales"] as Array[float]
 	var light: PointLight2D = entry["light"] as PointLight2D
+	(entry["spores"] as CPUParticles2D).emitting = true
 	var tween: Tween = create_tween().set_parallel(true)
 	for i: int in range(sprites.size()):
 		var sprite: Sprite2D = sprites[i]
