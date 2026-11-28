@@ -20,6 +20,7 @@ const ROOM_WIDTH: int = 109
 const VIEW_HEIGHT: float = 720.0
 const VOID_MIST_Y: float = 528.0
 const VOID_DEATH_Y: float = 1200.0
+const DEATH_MUSIC_LEAD_IN: float = 4.0
 const CHASM_SCROLL: float = VOID_DEATH_Y - VOID_MIST_Y
 const BACKDROP_SIZE: Vector2 = Vector2(ROOM_WIDTH * CELL, VIEW_HEIGHT + CHASM_SCROLL)
 const EXIT: Vector2 = Vector2(76, 128)
@@ -54,6 +55,9 @@ var _player: Player
 var _camera: Camera2D
 var _hint: Label
 var _vitality: Label
+var _hud: CanvasLayer
+var _death_screen: ColorRect
+var _retry_button: Button
 var _void_music: AudioStreamPlayer
 var _void_music_fade: Tween
 var _in_void: bool = false
@@ -70,6 +74,7 @@ func _ready() -> void:
 	CaveRoomEffects.add_ambient_light(self)
 	_build_terrain()
 	_build_hud()
+	_build_death_screen()
 	_void_music = AudioStreamPlayer.new()
 	_void_music.name = &"VoidMusic"
 	_void_music.stream = VOID_MUSIC
@@ -97,12 +102,12 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	_camera.position.x = _player.position.x
 	_camera.offset.y = clampf(_player.position.y - VOID_MIST_Y, 0.0, CHASM_SCROLL)
-	_update_void_music(not _finished and _player.position.y >= VOID_MIST_Y
-		and _player.position.y < VOID_DEATH_Y)
-	if not _finished and _player.position.y >= VOID_DEATH_Y:
-		_player.force_death()
 	if _finished:
 		return
+	if _player.position.y >= VOID_DEATH_Y:
+		_player.force_death()
+		return
+	_update_void_music(_player.position.y >= VOID_MIST_Y)
 	if _player.position.x < 410.0:
 		_hint.text = "Wall-jump up the pillar, then strike the crystal seal"
 	elif _player.position.x < 2390.0:
@@ -355,6 +360,7 @@ func _on_exit_entered(body: Node2D) -> void:
 	if body != _player or _finished:
 		return
 	_finished = true
+	_update_void_music(false)
 	_player.set_controls_enabled(false)
 	_hint.text = "Level complete" if _flow != null else "Level complete · Press Jump to replay"
 	if _flow != null:
@@ -365,15 +371,46 @@ func _on_exit_entered(body: Node2D) -> void:
 
 func _on_player_died() -> void:
 	_finished = true
-	_hint.text = "Ori fell · Press Jump to retry"
+	_hud.hide()
+	_death_screen.show()
+	if _void_music_fade != null:
+		_void_music_fade.kill()
+	_void_music.volume_db = -9.0
+	if not _void_music.playing:
+		_void_music.play()
+	var appearance: Tween = create_tween().set_ignore_time_scale(true)
+	appearance.tween_property(_death_screen, "modulate:a", 1.0, 0.28)
+	var wait: Tween = create_tween().set_ignore_time_scale(true)
+	wait.tween_method(_update_retry_countdown, DEATH_MUSIC_LEAD_IN, 0.0, DEATH_MUSIC_LEAD_IN)
+	wait.tween_callback(_enable_retry)
+
+
+func _update_retry_countdown(seconds: float) -> void:
+	_retry_button.text = "Retry in %d" % ceili(seconds)
+
+
+func _enable_retry() -> void:
+	_retry_button.text = "Retry · Jump"
+	_retry_button.disabled = false
+	_retry_button.grab_focus()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not _finished or not event.is_action_pressed(&"jump") or event.is_echo():
 		return
+	if _player.is_dead():
+		_retry_level()
+	elif _flow == null:
+		get_tree().reload_current_scene()
+
+
+func _retry_level() -> void:
+	if not _death_screen.visible or _retry_button.disabled:
+		return
+	_retry_button.disabled = true
 	if _flow == null:
 		get_tree().reload_current_scene()
-	elif _player.is_dead():
+	else:
 		_flow.call_deferred(&"retry_current")
 
 
@@ -382,18 +419,52 @@ func _on_health_changed(current: int, maximum: int) -> void:
 
 
 func _build_hud() -> void:
-	var ui: CanvasLayer = CanvasLayer.new()
-	add_child(ui)
+	_hud = CanvasLayer.new()
+	add_child(_hud)
 	_vitality = Label.new()
 	_vitality.position = Vector2(70, 35)
-	ui.add_child(_vitality)
+	_hud.add_child(_vitality)
 	_hint = Label.new()
 	_hint.position = Vector2(300, 35)
 	_hint.size.x = 680
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.text = "Level 3 · Head left and dash past the falling spikes"
-	ui.add_child(_hint)
-	CaveRoomEffects.add_controls(ui)
+	_hud.add_child(_hint)
+	CaveRoomEffects.add_controls(_hud)
+
+
+func _build_death_screen() -> void:
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.name = &"DeathOverlay"
+	layer.layer = 3
+	add_child(layer)
+	_death_screen = ColorRect.new()
+	_death_screen.name = &"DeathScreen"
+	_death_screen.color = Color("#0d0b12", 0.92)
+	_death_screen.modulate.a = 0.0
+	_death_screen.hide()
+	layer.add_child(_death_screen)
+	_death_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center: CenterContainer = CenterContainer.new()
+	_death_screen.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var content: VBoxContainer = VBoxContainer.new()
+	content.add_theme_constant_override(&"separation", 26)
+	center.add_child(content)
+	var title: Label = Label.new()
+	title.text = "Ori fell"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override(&"font_size", 54)
+	title.add_theme_color_override(&"font_color", Color("#efdfe2"))
+	content.add_child(title)
+	_retry_button = Button.new()
+	_retry_button.name = &"Retry"
+	_retry_button.text = "Retry in %d" % int(DEATH_MUSIC_LEAD_IN)
+	_retry_button.custom_minimum_size = Vector2(220, 48)
+	_retry_button.add_theme_font_size_override(&"font_size", 22)
+	_retry_button.disabled = true
+	_retry_button.pressed.connect(_retry_level)
+	content.add_child(_retry_button)
 
 
 func _draw() -> void:

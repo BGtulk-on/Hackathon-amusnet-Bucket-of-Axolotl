@@ -154,14 +154,21 @@ func _verify_void() -> void:
 	_check(passed_old_bottom, "Ori is still alive past the previous void limit")
 	_check(ori.is_dead() and ori.position.y >= 1200.0 and health.current == 0,
 		"the deeper void kills Ori on reaching its bottom")
-	await _frames(24)
-	_check(not music.playing, "the void music fades out after Ori dies")
+	var screen: ColorRect = room.get("_death_screen")
+	var retry: Button = room.get("_retry_button")
+	_check(screen.visible and music.playing, "a void death opens the retry screen without stopping the music")
 	var jump: InputEventAction = InputEventAction.new()
 	jump.action = &"jump"
 	jump.pressed = true
 	room.call(&"_unhandled_input", jump)
 	await _frames(2)
-	_check(flow.retries == 1 and flow.advances == 0, "retry restarts the GameFlow step")
+	_check(retry.disabled and flow.retries == 0, "early jump input waits for the music lead-in")
+	await _frames(252)
+	_check(not retry.disabled and music.playing, "retry unlocks while the death music is still playing")
+	room.call(&"_unhandled_input", jump)
+	room.call(&"_unhandled_input", jump)
+	await _frames(2)
+	_check(flow.retries == 1 and flow.advances == 0, "retry restarts the GameFlow step once")
 	room.queue_free()
 	await _frames(2)
 
@@ -172,6 +179,18 @@ func _verify_void() -> void:
 	ori.respawn_at(Vector2(76, 128))
 	await _frames(4)
 	_check(flow.advances == 1 and not ori.is_dead(), "the finish gate advances GameFlow once")
+	room.queue_free()
+	await _frames(2)
+
+	room = LEVEL.instantiate() as Node2D
+	add_child(room)
+	ori = room.get("_player")
+	health = ori.get_node("Health")
+	screen = room.get("_death_screen")
+	music = room.get_node(^"VoidMusic") as AudioStreamPlayer
+	ori.take_damage(health.max_health)
+	await _frames(2)
+	_check(ori.is_dead() and screen.visible and music.playing, "a death above the void opens the same screen and starts the music")
 	room.queue_free()
 	flow.queue_free()
 	await _frames(2)
