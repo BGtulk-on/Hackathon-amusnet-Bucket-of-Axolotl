@@ -5,6 +5,7 @@ signal cleared
 const ORI: PackedScene = preload("res://core/player/player.tscn")
 const CAVE_PANORAMA: Texture2D = preload("res://assets/environments/backdrops/abyss_cavern.webp")
 const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
+const CaveRoof = preload("res://levels/level_3/cave_roof.gd")
 const ATLAS: Texture2D = preload("res://assets/environments/modular/terrain_expansion/terrain_atlas_47_256.png")
 const SELECTOR: Script = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
 const FLOOR_SPIKES: Texture2D = preload("res://assets/environments/modular/details/spikes/stalagmites_12.png")
@@ -149,6 +150,12 @@ func _build_terrain() -> void:
 	terrain.z_index = -5
 	add_child(terrain)
 	SELECTOR.paint(terrain, occupied, source)
+	var roof: CaveRoof = CaveRoof.new()
+	roof.name = &"CaveRoof"
+	roof.z_index = -4
+	roof.set_terrain(occupied, CELL, ROOM_WIDTH, CEILING_TRAPS)
+	CaveRoomEffects.keep_lit(roof)
+	add_child(roof)
 
 
 func _add_surface(area: Rect2i) -> StaticBody2D:
