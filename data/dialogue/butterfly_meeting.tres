@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="DialogueData" format=3]
+
+[ext_resource type="Script" path="res://narrative/dialogue_box/dialogue_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://narrative/dialogue_box/dialogue_line.gd" id="2_line"]
+
+[sub_resource type="Resource" id="Line_01"]
+script = ExtResource("2_line")
+speaker = "Vesper"
+text = "Oh! You can see me. Most eyes down here stopped seeing a long time ago."
+cue = &"startle"
+
+[sub_resource type="Resource" id="Line_02"]
+script = ExtResource("2_line")
+speaker = "???"
+text = "Who's there? ...Where am I?"
+
+[sub_resource type="Resource" id="Line_03"]
+script = ExtResource("2_line")
+speaker = "Vesper"
+text = "Deep under the old city, where the light was buried with everything else."
+
+[sub_resource type="Resource" id="Line_04"]
+script = ExtResource("2_line")
+speaker = "Vesper"
+text = "I'm Vesper. I wake the little lights. The mushrooms still remember the way, if someone asks them."
+cue = &"glow"
+
+[sub_resource type="Resource" id="Line_05"]
+script = ExtResource("2_line")
+speaker = "???"
+text = "I don't remember coming here. I don't remember... anything. Not even my name."
+
+[sub_resource type="Resource" id="Line_06"]
+script = ExtResource("2_line")
+speaker = "Vesper"
+text = "That's the Eclipse. It feeds on what was: names, faces, mornings."
+cue = &"dim"
+
+[sub_resource type="Resource" id="Line_07"]
+script = ExtResource("2_line")
+speaker = "???"
+text = "Then how do I get it back?"
+
+[sub_resource type="Resource" id="Line_08"]
+script = ExtResource("2_line")
+speaker = "Vesper"
+text = "You climb. Every room you cross gives a piece of you back. A flash, then another."
+
+[sub_resource type="Resource" id="Line_09"]
+script = ExtResource("2_line")
+speaker = "Vesper"
+text = "I'll fly ahead. Wherever I land, the dark gives way. Stay close to the glow."
+cue = &"lead"
+
+[sub_resource type="Resource" id="Line_10"]
+script = ExtResource("2_line")
+speaker = "???"
+text = "...All right. Show me the way, Vesper."
+cue = &"follow"
+
+[resource]
+script = ExtResource("1_data")
+lines = Array[ExtResource("2_line")]([SubResource("Line_01"), SubResource("Line_02"), SubResource("Line_03"), SubResource("Line_04"), SubResource("Line_05"), SubResource("Line_06"), SubResource("Line_07"), SubResource("Line_08"), SubResource("Line_09"), SubResource("Line_10")])
+speaker_colors = Dictionary[String, Color]({
+"???": Color(0.95, 0.83, 0.74, 1),
+"Vesper": Color(0.55, 1, 0.88, 1)
+})

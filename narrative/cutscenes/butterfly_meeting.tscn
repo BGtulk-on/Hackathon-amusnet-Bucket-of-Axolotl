@@ -1,0 +1,125 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://narrative/cutscenes/butterfly_meeting.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/environments/backdrops/cave_gallery.webp" id="2_backdrop"]
+[ext_resource type="TileSet" path="res://levels/tilesets/stone_cave_47_tileset.tres" id="3_tiles"]
+[ext_resource type="SpriteFrames" path="res://core/player/player_frames.tres" id="4_hero"]
+[ext_resource type="SpriteFrames" path="res://presentation/menu/butterfly_frames.tres" id="5_vesper"]
+[ext_resource type="PackedScene" path="res://narrative/dialogue_box/dialogue_box.tscn" id="6_dialogue"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
+light_mode = 1
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_glow"]
+blend_mode = 1
+light_mode = 1
+
+[sub_resource type="Gradient" id="Gradient_glow"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_glow"]
+gradient = SubResource("Gradient_glow")
+width = 128
+height = 128
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[sub_resource type="Gradient" id="Gradient_trail"]
+offsets = PackedFloat32Array(0, 0.15, 1)
+colors = PackedColorArray(0.7, 1, 0.95, 0, 0.7, 1, 0.95, 0.9, 0.45, 1, 0.85, 0)
+
+[node name="ButterflyMeeting" type="Node2D"]
+script = ExtResource("1_script")
+
+[node name="Backdrop" type="TextureRect" parent="."]
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+texture = ExtResource("2_backdrop")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Floor" type="TileMapLayer" parent="."]
+scale = Vector2(0.3125, 0.3125)
+tile_set = ExtResource("3_tiles")
+
+[node name="CaveLight" type="CanvasModulate" parent="."]
+color = Color(0.5, 0.52, 0.62, 1)
+
+[node name="Hero" type="Node2D" parent="."]
+position = Vector2(-90, 560)
+scale = Vector2(1.5, 1.5)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="Hero"]
+material = SubResource("CanvasItemMaterial_unshaded")
+texture_filter = 4
+scale = Vector2(0.4, 0.4)
+sprite_frames = ExtResource("4_hero")
+animation = &"idle"
+autoplay = "idle"
+offset = Vector2(6, -88)
+
+[node name="Vesper" type="Node2D" parent="."]
+position = Vector2(1380, 140)
+
+[node name="Glow" type="Sprite2D" parent="Vesper"]
+modulate = Color(0.45, 1, 0.85, 0.5)
+material = SubResource("CanvasItemMaterial_glow")
+scale = Vector2(1.3, 1.3)
+texture = SubResource("GradientTexture2D_glow")
+
+[node name="Light" type="PointLight2D" parent="Vesper"]
+color = Color(0.5, 1, 0.88, 1)
+energy = 0.9
+texture = SubResource("GradientTexture2D_glow")
+texture_scale = 3.5
+
+[node name="Trail" type="CPUParticles2D" parent="Vesper"]
+material = SubResource("CanvasItemMaterial_glow")
+amount = 28
+lifetime = 1.0
+local_coords = false
+emission_shape = 1
+emission_sphere_radius = 6.0
+direction = Vector2(0, 1)
+spread = 180.0
+gravity = Vector2(0, 22)
+initial_velocity_min = 4.0
+initial_velocity_max = 14.0
+scale_amount_min = 1.5
+scale_amount_max = 3.0
+color_ramp = SubResource("Gradient_trail")
+
+[node name="Sprite" type="AnimatedSprite2D" parent="Vesper"]
+material = SubResource("CanvasItemMaterial_unshaded")
+scale = Vector2(0.22, 0.22)
+sprite_frames = ExtResource("5_vesper")
+animation = &"fly"
+autoplay = "fly"
+
+[node name="DialogueBox" parent="." instance=ExtResource("6_dialogue")]
+layer = 25
+
+[node name="Overlay" type="CanvasLayer" parent="."]
+layer = 20
+
+[node name="BarTop" type="ColorRect" parent="Overlay"]
+offset_top = -50.0
+offset_right = 1280.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="BarBottom" type="ColorRect" parent="Overlay"]
+offset_top = 720.0
+offset_right = 1280.0
+offset_bottom = 770.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Fade" type="ColorRect" parent="Overlay"]
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
