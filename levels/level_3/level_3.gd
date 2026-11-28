@@ -14,6 +14,7 @@ const LARGE_SLAB: Texture2D = preload("res://assets/environments/modular/terrain
 const MOSS: Texture2D = preload("res://assets/environments/modular/details/foliage/moss_patch_25.png")
 const ROOTS: Texture2D = preload("res://assets/environments/modular/details/foliage/hanging_vine_06.png")
 const CHASM_ROCK: Texture2D = preload("res://assets/environments/modular/details/rocks/rocks_09.png")
+const CRYSTAL: Texture2D = preload("res://levels/level_3/mineral_stalactite.webp")
 const CELL: int = 32
 const ROOM_WIDTH: int = 109
 const SIZE: Vector2 = Vector2(ROOM_WIDTH * CELL, 720)
@@ -28,20 +29,21 @@ const STONE: Array[Rect2i] = [
 # The long shelf uses adjoining sections so a strike only breaks the section it hits.
 const PLATFORMS: Array[Rect2i] = [
 	Rect2i(11, 11, 1, 1), Rect2i(13, 12, 2, 1), Rect2i(17, 13, 2, 1),
-	Rect2i(21, 12, 4, 1), Rect2i(25, 12, 4, 1), Rect2i(29, 12, 4, 1),
-	Rect2i(41, 12, 4, 1), Rect2i(48, 11, 4, 1), Rect2i(56, 12, 3, 1),
-	Rect2i(67, 12, 5, 1), Rect2i(75, 13, 3, 1),
+	Rect2i(21, 12, 4, 1), Rect2i(25, 12, 4, 1), Rect2i(29, 12, 3, 1),
+	Rect2i(45, 12, 2, 1), Rect2i(48, 11, 4, 1), Rect2i(55, 12, 1, 1),
+	Rect2i(69, 12, 3, 1), Rect2i(75, 13, 3, 1),
 	Rect2i(90, 13, 2, 1), Rect2i(94, 11, 3, 1), Rect2i(99, 12, 3, 1),
-	Rect2i(36, 15, 2, 1), Rect2i(62, 15, 2, 1),
 ]
 const CEILING_TRAPS: Array[Vector2] = [
 	Vector2(22, 8), Vector2(24, 8), Vector2(27, 8), Vector2(29, 8),
-	Vector2(31.5, 5), Vector2(35.5, 5), Vector2(39, 5), Vector2(42, 5),
-	Vector2(50, 5), Vector2(54, 5), Vector2(57.5, 5), Vector2(64, 5),
-	Vector2(67.5, 5), Vector2(73.5, 5), Vector2(76.5, 5),
+	Vector2(31.5, 5), Vector2(35.5, 5), Vector2(40.5, 5), Vector2(41.8, 5),
+	Vector2(50, 5), Vector2(53, 5), Vector2(55.35, 5), Vector2(65.7, 5),
+	Vector2(70.5, 5), Vector2(73.5, 5), Vector2(76.5, 5),
 	Vector2(91, 4), Vector2(95.5, 4), Vector2(100.5, 5),
+	Vector2(14.3, 1), Vector2(11.5, 1), Vector2(46.4, 5),
 ]
-const FLOOR_TRAPS: Array[Vector2] = [Vector2(25.5, 12), Vector2(43.5, 12), Vector2(69.5, 12)]
+const FLOOR_TRAPS: Array[Vector2] = [Vector2(25.5, 12), Vector2(46.5, 12), Vector2(71.5, 12)]
+const POGO_CRYSTALS: Array[Vector2] = [Vector2(2004, 418), Vector2(1228, 418)]
 
 @export var spawn_position: Vector2 = Vector2(3408, 416)
 
@@ -64,14 +66,22 @@ func _ready() -> void:
 	_build_hud()
 	_player = ORI.instantiate() as Player
 	_player.position = spawn_position
-	_player.dash_time = 0.22
+	_player.dash_time = 0.20
+	_player.dash_invulnerable = true
+	_player.pogo_velocity = -710.0
+	var health: Health = _player.get_node("Health") as Health
+	health.max_health = 3
 	_player.health_changed.connect(_on_health_changed)
 	_player.died.connect(_on_player_died)
 	add_child(_player)
-	var health: Health = _player.get_node("Health") as Health
 	_on_health_changed(health.current, health.max_health)
 	_add_camera()
 	_build_hazards()
+	var seal: CrystalSeal = CrystalSeal.new()
+	seal.name = &"CrystalSeal"
+	seal.position = Vector2(102, 80)
+	seal.shattered.connect(_scatter_stone)
+	add_child(seal)
 	_add_trigger(Rect2(EXIT - Vector2(20, 53), Vector2(40, 52)), _on_exit_entered)
 
 
@@ -79,6 +89,12 @@ func _physics_process(_delta: float) -> void:
 	_camera.position.x = _player.position.x
 	if not _finished and _player.position.y >= VOID_Y:
 		_player.force_death()
+	if _finished:
+		return
+	if _player.position.x < 410.0:
+		_hint.text = "Wall-jump up the pillar, then strike the crystal seal"
+	elif _player.position.x < 2390.0:
+		_hint.text = "Down Slash above a crystal, then Dash from the bounce"
 
 
 func _add_backdrop() -> void:
@@ -159,7 +175,7 @@ func _add_platform(area: Rect2i, breakable: bool = true) -> void:
 	var width: float = float(area.size.x * CELL)
 	slab.position = Vector2(-width * 0.5, -CELL * 0.5)
 	slab.scale = Vector2(width, clampf(width * 0.40, 24.0, 46.0)) / slab.texture.get_size()
-	slab.modulate = Color("#b7c5ce") if area.position.y == 15 else Color("#d3dce0")
+	slab.modulate = Color("#d3dce0")
 	body.add_child(slab)
 	if area.size.x >= 2:
 		var moss: Sprite2D = Sprite2D.new()
@@ -178,6 +194,8 @@ func _build_hazards() -> void:
 		spike.void_y = VOID_Y
 		spike.impacted.connect(_on_spike_impact)
 		add_child(spike)
+	for point: Vector2 in POGO_CRYSTALS:
+		_add_pogo_crystal(point)
 	for point: Vector2 in FLOOR_TRAPS:
 		var floor_position: Vector2 = point * CELL
 		var trap: Area2D = _add_trigger(
@@ -192,6 +210,32 @@ func _build_hazards() -> void:
 			if cells.has_point(Vector2i(point)):
 				_floor_traps[platform] = trap
 				break
+
+
+func _add_pogo_crystal(point: Vector2) -> void:
+	var crystal: Hitbox = Hitbox.new()
+	crystal.position = point
+	crystal.collision_layer = 16
+	crystal.collision_mask = 0
+	crystal.monitoring = false
+	crystal.pogo_able = true
+	var slash_target: CollisionShape2D = _rectangle_collider(Vector2(34, 44))
+	slash_target.position.y = 11
+	crystal.add_child(slash_target)
+	var contact: Hitbox = Hitbox.new()
+	contact.collision_layer = 0
+	contact.collision_mask = 2
+	contact.damage = 2
+	contact.hit_while_overlapping = true
+	contact.add_child(_rectangle_collider(Vector2(10, 25)))
+	crystal.add_child(contact)
+	var art: Sprite2D = Sprite2D.new()
+	art.texture = CRYSTAL
+	art.scale = Vector2(36, 62) / CRYSTAL.get_size()
+	art.position.y = 13
+	art.modulate = Color("#a6ffdf")
+	crystal.add_child(art)
+	add_child(crystal)
 
 
 func _rectangle_collider(size: Vector2) -> CollisionShape2D:
@@ -248,7 +292,7 @@ func _scatter_stone(point: Vector2) -> void:
 
 func _on_floor_spikes_entered(body: Node2D) -> void:
 	if body == _player and not _finished:
-		_player.take_damage(1)
+		_player.take_damage(2)
 
 
 func _on_exit_entered(body: Node2D) -> void:
@@ -291,8 +335,26 @@ func _build_hud() -> void:
 	_hint.position = Vector2(300, 35)
 	_hint.size.x = 680
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.text = "Level 3 · Head left and keep moving under the spikes"
+	_hint.text = "Level 3 · Head left and dash past the falling spikes"
 	ui.add_child(_hint)
+	var controls: Label = Label.new()
+	controls.position = Vector2(230, 670)
+	controls.size.x = 820
+	controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	controls.text = "Jump %s    Dash %s    Strike %s    Down Slash %s" % [
+		_key_for(&"jump"), _key_for(&"dash"), _key_for(&"attack"), _key_for(&"attack_down"),
+	]
+	ui.add_child(controls)
+
+
+func _key_for(action: StringName) -> String:
+	var keys: PackedStringArray = []
+	for event: InputEvent in InputMap.action_get_events(action):
+		if event is InputEventKey:
+			keys.append(event.as_text())
+			if keys.size() == 2:
+				break
+	return " / ".join(keys) if not keys.is_empty() else String(action)
 
 
 func _draw() -> void:
@@ -308,6 +370,9 @@ func _draw() -> void:
 		Rect2(1995, 642, 267, 166), Rect2(2810, 656, 312, 133), Rect2(3178, 635, 222, 156),
 	]:
 		draw_texture_rect(CHASM_ROCK, bounds, false, Color("#414555", 0.55))
+	for point: Vector2 in POGO_CRYSTALS:
+		draw_circle(point, 28.0, Color("#6edec6", 0.11), true, -1.0, true)
+		draw_arc(point, 19.0, PI, TAU, 21, Color("#9be2d6", 0.54), 1.4, true)
 	var crown: Vector2 = EXIT - Vector2(0, 34)
 	var glow: Color = Color("#91c2c3")
 	draw_rect(Rect2(crown - Vector2(18, 0), Vector2(36, 34)), Color("#22232e"))

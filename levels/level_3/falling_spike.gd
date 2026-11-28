@@ -5,7 +5,7 @@ signal impacted(surface: StaticBody2D, point: Vector2)
 
 const ART: Texture2D = preload("res://levels/level_3/mineral_stalactite.webp")
 const DETECTION_RANGE: float = 58.0
-const WARNING_TIME: float = 0.70
+const WARNING_TIME: float = 0.54
 const FALL_GRAVITY: float = 2600.0
 const MAX_FALL_SPEED: float = 1050.0
 
@@ -62,7 +62,7 @@ func _physics_process(delta: float) -> void:
 func _on_player_entered(body: Node2D) -> void:
 	if body == player and _phase == Phase.FALLING and not _hit_player:
 		_hit_player = true
-		player.take_damage(1)
+		player.take_damage(2)
 
 
 func _draw() -> void:
