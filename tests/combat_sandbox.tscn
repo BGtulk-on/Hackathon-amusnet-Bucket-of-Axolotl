@@ -143,9 +143,9 @@ theme_override_constants/outline_size = 4
 text = "COMBAT SANDBOX
 A / D or Left / Right: move
 Space: jump (hold for higher)
-E: slash forward; in the air, slash up (no direction) or to the held side
-R in the air: down slash (pogo off spikes and orbs)
-F: dash (forward or to the held side; one air dash per jump)"
+Z or E: slash forward; in the air, slash up (no direction) or to the held side
+C or R in the air: down slash (pogo off spikes and orbs)
+X or F: dash (forward or to the held side; one air dash per jump)"
 
 [node name="DebugLabel" type="Label" parent="Hud" unique_id=236216488]
 anchors_preset = 1
