@@ -46,7 +46,7 @@ func _draw_formations(ledge: Rect2, rng: RandomNumberGenerator, recessed: bool) 
 		var mount: Vector2 = Vector2(x, ledge.end.y)
 		if not _near_trap(mount, 12.0 * size):
 			StoneFormation.draw_stalactite(self, mount + Vector2(0, FallingSpike.MOUNT_OFFSET * size), size)
-		x += rng.randf_range(20.0, 46.0) if recessed else rng.randf_range(22.0, 65.0)
+		x += rng.randf_range(12.0, 30.0) if recessed else rng.randf_range(20.0, 50.0)
 
 
 func _near_trap(mount: Vector2, clearance: float) -> bool:

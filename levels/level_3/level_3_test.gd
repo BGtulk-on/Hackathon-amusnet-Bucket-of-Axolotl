@@ -141,11 +141,15 @@ func _verify_void() -> void:
 	var camera: Camera2D = room.get("_camera")
 	_check(not ori.is_dead() and ori.position.y > 580.0 and camera.offset.y > 50.0,
 		"Ori keeps falling past the mist and the camera follows into the void")
+	var passed_old_bottom: bool = false
 	for frame: int in range(90):
 		if ori.is_dead():
 			break
+		if ori.position.y >= 900.0:
+			passed_old_bottom = true
 		await _frames(1)
-	_check(ori.is_dead() and ori.position.y >= 900.0 and health.current == 0,
+	_check(passed_old_bottom, "Ori is still alive past the previous void limit")
+	_check(ori.is_dead() and ori.position.y >= 1000.0 and health.current == 0,
 		"the deeper void kills Ori on reaching its bottom")
 	var jump: InputEventAction = InputEventAction.new()
 	jump.action = &"jump"
