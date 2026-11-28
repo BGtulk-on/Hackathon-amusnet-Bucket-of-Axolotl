@@ -1,7 +1,7 @@
 [gd_resource type="SpriteFrames" format=3 uid="uid://bwh8j0axo6jic"]
 
-[ext_resource type="Texture2D" uid="uid://cliy27ek5kw8e" path="res://assets/characters/wind-slash-side.png" id="1_side"]
-[ext_resource type="Texture2D" uid="uid://dddn74klq6ooj" path="res://assets/characters/wind-slash-down.png" id="2_down"]
+[ext_resource type="Texture2D" uid="uid://c37jfslpe4dum" path="res://assets/characters/main/attack/wind-slash-side.png" id="1_side"]
+[ext_resource type="Texture2D" uid="uid://07kq3hah2hrh" path="res://assets/characters/main/attack/wind-slash-down.png" id="2_down"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_down_0"]
 atlas = ExtResource("2_down")

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dddn74klq6ooj"
-path="res://.godot/imported/wind-slash-down.png-d23f6c5e0320a3f88def18f80945d797.ctex"
+uid="uid://8k6m4qcn3nvg"
+path="res://.godot/imported/player_jump_4.png-764d93ed97de820704aa23e2691fa8d1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/wind-slash-down.png"
-dest_files=["res://.godot/imported/wind-slash-down.png-d23f6c5e0320a3f88def18f80945d797.ctex"]
+source_file="res://assets/characters/main/jump/player_jump_4.png"
+dest_files=["res://.godot/imported/player_jump_4.png-764d93ed97de820704aa23e2691fa8d1.ctex"]
 
 [params]
 

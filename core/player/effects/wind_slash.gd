@@ -36,13 +36,13 @@ const PAINTED_DOWN: StringName = &"down"
 ## Where the painted crescent's circle sits in one frame, measured on the art
 ## (pixels from the frame's top-left corner). The frame is placed so this point
 ## lands on the gameplay arc centre and `*_frame_radius_px` matches its radius.
-@export var side_frame_center_px: Vector2 = Vector2(259, 256)
-@export var side_frame_radius_px: float = 195.0
+@export var side_frame_center_px: Vector2 = Vector2(249, 249)
+@export var side_frame_radius_px: float = 226.0
 ## Start and end angle of the painted side arc (0 = right, 90 = down).
 ## The frames are rotated so the middle of this arc lines up with the hitbox arc.
-@export var side_art_arc_deg: Vector2 = Vector2(-110, 68)
-@export var down_frame_center_px: Vector2 = Vector2(248, 134)
-@export var down_frame_radius_px: float = 215.0
+@export var side_art_arc_deg: Vector2 = Vector2(-128, 80)
+@export var down_frame_center_px: Vector2 = Vector2(255, 114)
+@export var down_frame_radius_px: float = 228.0
 @export var down_art_arc_deg: Vector2 = Vector2(200, -20)
 ## Part of the fade time the last painted frame stays fully opaque before fading out.
 @export_range(0.0, 1.0) var painted_hold: float = 0.5
