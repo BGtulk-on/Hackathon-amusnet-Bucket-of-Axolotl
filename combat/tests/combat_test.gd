@@ -567,26 +567,6 @@ func _test_unpredictable_attacks() -> void:
 	_check(false_aim.dot(boss._direction) < 0.0 and player.get(&"_health") == 6,
 		"the feint does no damage and can retarget across the arena")
 	_check(boss._remaining >= Eclipse.LOCK_TIME, "the real jab has a full lock warning")
-
-	_place(player, Vector2(1250, 900))
-	boss._begin_attack(Eclipse.Attack.PINCER)
-	var initial: Vector2 = boss._pincer_target
-	_place(player, Vector2(1420, 900))
-	await _frames(8)
-	_check(boss._pincer_target.x > initial.x, "Pincer tracks during the first part of its tell")
-	while boss._remaining > Eclipse.PINCER_LOCK_TIME:
-		await _frames(1)
-	var locked: Vector2 = boss._pincer_target
-	_place(player, Vector2(1570, 900))
-	await _wait_phase(Eclipse.Phase.PINCER)
-	_check(boss._pincer_target == locked, "Pincer keeps its marked convergence point after locking")
-	await _wait_phase(Eclipse.Phase.RECOVER)
-	_check(player.get(&"_health") == 6 and boss.is_weak_point_open(),
-		"clearing the Pincer paths avoids damage and opens the weak point")
-	_place(player, Vector2(1375, 900))
-	boss._begin_attack(Eclipse.Attack.PINCER)
-	await _wait_phase(Eclipse.Phase.RECOVER)
-	_check(player.get(&"_health") == 3, "standing at Pincer's convergence takes one hit")
 	arena.queue_free()
 
 

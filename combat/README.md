@@ -14,7 +14,7 @@ Its amber tentacle tracks briefly, then commits to a straight line before the th
 
 In Challenge Mode, Eclipse can open with several different attacks. It varies the attack choice and timing, and Rift Rain can change direction and reorder its follow-up columns. In standard practice, Eclipse opens with a jab and cast. On the ground, watch for a red fault line that tracks briefly and locks before a tall claw erupts from the floor. The ground starts to glow when the line locks. Step or dash out of the marked column before it fires, because the claw is too tall to jump over. At half health, a violet double arrow warns that a second thrust will re-aim after the first. A violet orb with a shrinking ring hangs in place before firing at your current position. You can strike it during the countdown or on approach.
 
-A violet feint can turn into a real jab aimed at your new position. React when the real line locks. Pincer sends both tentacles along curved paths toward your position, then locks the paths before striking. Clear either side of the convergence point. Injuring a tentacle blocks Pincer for the next attack.
+A violet feint can turn into a real jab aimed at your new position. React when the real line locks.
 
 Enable **Practice Enemy** on the arena root to add an Ash Crawler on the right. It patrols, marks its lunge direction, and recovers after each lunge. It takes two practice sword hits to defeat. The enemy prefab is at `combat/enemy/ash_crawler.tscn`.
 
@@ -44,14 +44,14 @@ Reach the bridge above the crown and press **G** at the ritual bell. You can rin
 
 ## Collision and visuals
 
-Crosslash, Rift Rain, and Pincer use collision capsules along the same sampled curves as their tentacle drawings. Fault uses a rectangle that matches the painted floor claw's shaft (`FAULT_HALF_WIDTH`, `FAULT_HEIGHT`). A warning band shows the upcoming attack region. Damage requires touching the active tentacle. The sword uses a convex shape matching its visible fan, and the body contact zone follows the tapered lower silhouette.
+Crosslash and Rift Rain use collision capsules along the same sampled curves as their tentacle drawings. Fault uses a rectangle that matches the painted floor claw's shaft (`FAULT_HALF_WIDTH`, `FAULT_HEIGHT`). A warning band shows the upcoming attack region. Damage requires touching the active tentacle. The sword uses a convex shape matching its visible fan, and the body contact zone follows the tapered lower silhouette.
 
 Both difficulties use the imported painted terrain for the enclosed masonry chamber, its floor and ceiling, and the floating stone ledges. The ceiling and side walls are solid. The ledges still support jumping up through them. The HUD and the combat effects still use test graphics. Match the final visuals to the active hitboxes, weak-point locations, and walkable surfaces.
 
 Eclipse and its orbs use the painted art from `assets/characters/boss/`, scaled to fit the existing hitboxes:
 
 - **Idle and casting:** the 16-frame idle plays in the idle phases. The blue cast animation plays for normal orbs, and the purple one plays for delayed orbs and Rift Rain.
-- **Limb attacks:** jab, feint, Fault, Crosslash, Pincer, and exposed limb weak points swap to the armless body. The two arms are drawn as `Line2D` nodes textured with `arm_shaft.png` along the hit curves, with the spear tip on the jab arm and the claw tip on the magic arm. Every limb attack starts at the painted shoulders (`LEFT_SHOULDER` and `RIGHT_SHOULDER`, where the arms meet the trunk), and the resting arm pose copies the idle painting.
+- **Limb attacks:** jab, feint, Fault, Crosslash, and exposed limb weak points swap to the armless body. The two arms are drawn as `Line2D` nodes textured with `arm_shaft.png` along the hit curves, with the spear tip on the jab arm and the claw tip on the magic arm. Every limb attack starts at the painted shoulders (`LEFT_SHOULDER` and `RIGHT_SHOULDER`, where the arms meet the trunk), and the resting arm pose copies the idle painting.
 - **Orb throw:** at the end of a cast, the painted ball is thrown from the hand to the orb's launch point (`CastBall`), so orb gameplay is unchanged.
 - **Fault:** the floor claw (`FloorArm`) glows during the lock, rises while the column hits, and retracts in the recovery.
 - **Frames and tuning:** the frames are in `combat/boss/eclipse_frames.tres`, `combat/boss/floor_arm_frames.tres`, and `combat/attacks/cinder_orb_frames.tres`. The sprite fits (scale and offset) are set on the scene nodes and in the constants at the top of `eclipse.gd` and `cinder_orb.gd`. The procedural telegraphs draw on top of the art. Keep the windup, active hit, exposed weak point, and terrain-collapse warning visually distinct.

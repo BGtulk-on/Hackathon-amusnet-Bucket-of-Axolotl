@@ -550,8 +550,6 @@ func _on_phase_changed(phase: int) -> void:
 			_status.text = "Two thrusts incoming" if _boss.has_follow_up() else "Dodge the marked line"
 		Eclipse.Phase.FEINT:
 			_status.text = "Feint · watch for the real line"
-		Eclipse.Phase.PINCER_WINDUP, Eclipse.Phase.PINCER:
-			_status.text = "Pincer · clear the crossing tentacles"
 		Eclipse.Phase.ECHO_WINDUP:
 			_status.text = "Dodge the second thrust"
 		Eclipse.Phase.FAULT_WINDUP:

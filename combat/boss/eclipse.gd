@@ -10,9 +10,9 @@ signal weak_point_reopened
 enum Phase {
 	INTRO, REST, JAB_WINDUP, JAB, CAST, ORB, RECOVER, STAGGERED, DEFEATED,
 	ECHO_WINDUP, FAULT_WINDUP, FAULT, RIFT_WINDUP, RIFT, SWEEP_WINDUP, SWEEP,
-	FEINT, PINCER_WINDUP, PINCER,
+	FEINT,
 }
-enum Attack { JAB, ORB, FAULT, DOUBLE_JAB, DELAYED_ORB, RIFT, SWEEP, FEINT, PINCER }
+enum Attack { JAB, ORB, FAULT, DOUBLE_JAB, DELAYED_ORB, RIFT, SWEEP, FEINT }
 enum WeakPoint { NONE, CROWN, LEFT_FLANK, RIGHT_FLANK, LEFT_ROOT, RIGHT_ROOT, LEFT_TIP, RIGHT_TIP }
 
 const ORB_SCENE: PackedScene = preload("res://combat/attacks/cinder_orb.tscn")
@@ -30,7 +30,7 @@ const WEAK_POINT_BONUS: Array[int] = [0, 2, 1, 1, 1, 1, 0, 0]
 const REACH: float = 618.0
 const LOCK_TIME: float = 0.48
 # Where the arms meet the trunk on the armless painting (stretched arms/boss_body.png). Every
-# limb attack starts here, so the thrust, sweep and pincer leave from the painted shoulders.
+# limb attack starts here, so the thrust and the sweep leave from the painted shoulders.
 const LEFT_SHOULDER: Vector2 = Vector2(-58, -212)
 const RIGHT_SHOULDER: Vector2 = Vector2(66, -218)
 # Resting arm poses copied from the idle painting: the left arm reaches out to its blade, the
@@ -66,8 +66,6 @@ const SWEEP_COLOR: Color = Color("#ff9f5f")
 const RIFT_BEAT: float = 0.57
 const SWEEP_BEAT: float = 0.85
 const PATTERN_ACTIVE: float = 0.19
-const PINCER_WIDTH: float = 29.0
-const PINCER_LOCK_TIME: float = 0.47
 const BODY_OUTLINE: Array[Vector2] = [
 	Vector2(-67, 0), Vector2(-76, -42), Vector2(-64, -205), Vector2(-48, -300),
 	Vector2(-30, -331), Vector2(30, -331), Vector2(48, -300), Vector2(64, -205),
@@ -112,7 +110,6 @@ var _strained_limb: int = 0
 var _weak_point_shape: CircleShape2D
 var _strikes: Array[Rect2] = []
 var _strike_index: int = 0
-var _pincer_target: Vector2
 var _has_spear: bool = false
 var _orb: CinderOrb
 var _clock: float = 0.0
@@ -368,11 +365,6 @@ func _physics_process(delta: float) -> void:
 					Transform2D(0.0, Vector2(_fault_x, -FAULT_HEIGHT * 0.5)), _attack_damage())
 		Phase.RIFT, Phase.SWEEP:
 			_check_pattern()
-		Phase.PINCER_WINDUP:
-			if _remaining > PINCER_LOCK_TIME:
-				_aim_pincer()
-		Phase.PINCER:
-			_check_limb_paths(_pincer_paths(), PINCER_WIDTH)
 	if _started and _remaining <= 0.0:
 		_advance_phase()
 
@@ -386,11 +378,6 @@ func _advance_phase() -> void:
 		Phase.FEINT:
 			_aim_jab()
 			_enter(Phase.JAB_WINDUP, _random.randf_range(0.66, 0.97))
-		Phase.PINCER_WINDUP:
-			_landed_hit = false
-			_enter(Phase.PINCER, 0.22)
-		Phase.PINCER:
-			_expose_weak_point(Phase.RECOVER, 1.20)
 		Phase.JAB_WINDUP, Phase.ECHO_WINDUP:
 			_landed_hit = false
 			_enter(Phase.JAB, 0.19)
@@ -475,8 +462,6 @@ func _choose_attack() -> Attack:
 	if challenge_mode:
 		if can_jab:
 			candidates.append(Attack.FEINT)
-		if _attack != Attack.PINCER and absf(target_position.x) < 485.0:
-			candidates.append(Attack.PINCER)
 		if _attack != Attack.RIFT:
 			candidates.append(Attack.RIFT)
 			if target_position.y < -130.0:
@@ -499,9 +484,6 @@ func _begin_attack(attack: Attack) -> void:
 		Attack.FEINT:
 			_aim_jab()
 			_enter(Phase.FEINT, _random.randf_range(0.30, 0.58))
-		Attack.PINCER:
-			_aim_pincer()
-			_enter(Phase.PINCER_WINDUP, _random.randf_range(0.80, 1.06))
 		Attack.JAB, Attack.DOUBLE_JAB:
 			_aim_jab()
 			_enter(Phase.JAB_WINDUP, _random.randf_range(0.75, 1.04) if challenge_mode else 0.94)
@@ -533,20 +515,6 @@ func _begin_pattern(attack: Attack) -> void:
 		# floor stays under it.
 		_strikes.assign([Rect2(-640.0, -250.0, 1280.0, 180.0)])
 		_enter(Phase.SWEEP_WINDUP, 0.77)
-
-
-func _aim_pincer() -> void:
-	var target: Vector2 = to_local(_target_center())
-	_pincer_target = Vector2(clampf(target.x, -480.0, 480.0), clampf(target.y, -420.0, -15.0))
-
-
-func _pincer_paths() -> Array[PackedVector2Array]:
-	var paths: Array[PackedVector2Array] = []
-	for side: float in [-1.0, 1.0]:
-		var root: Vector2 = LEFT_SHOULDER if side < 0.0 else RIGHT_SHOULDER
-		var joint: Vector2 = root.lerp(_pincer_target, 0.48) + Vector2(side * 152.0, -100.0)
-		paths.append(_limb_points(root, joint, _pincer_target))
-	return paths
 
 
 func _check_pattern() -> void:
@@ -611,7 +579,7 @@ func _check_contact(delta: float) -> void:
 func _enter(phase: Phase, seconds: float) -> void:
 	if _flank_strained and phase in [
 		Phase.JAB_WINDUP, Phase.CAST, Phase.FAULT_WINDUP, Phase.RIFT_WINDUP,
-		Phase.SWEEP_WINDUP, Phase.FEINT, Phase.PINCER_WINDUP,
+		Phase.SWEEP_WINDUP, Phase.FEINT,
 	]:
 		seconds += 0.32
 		_flank_strained = false
@@ -769,7 +737,7 @@ func _show_body_frame(animation: StringName, frame: int) -> void:
 ## The idle and cast paintings include both arms. Limb attacks swap to the armless body.
 func _uses_sprite_arms() -> bool:
 	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP, Phase.FEINT, Phase.JAB, Phase.FAULT_WINDUP,
-			Phase.FAULT, Phase.SWEEP_WINDUP, Phase.SWEEP, Phase.PINCER_WINDUP, Phase.PINCER]:
+			Phase.FAULT, Phase.SWEEP_WINDUP, Phase.SWEEP]:
 		return true
 	if _phase == Phase.RECOVER and _attack in [Attack.JAB, Attack.DOUBLE_JAB] \
 			and _duration - _remaining < 0.22:
@@ -783,10 +751,7 @@ func _update_arms(visible_arms: bool) -> void:
 	var paths: Array[PackedVector2Array] = []
 	var widths: Array[float] = [23.0, 17.0]
 	if visible_arms:
-		if _phase == Phase.PINCER:
-			paths = _pincer_paths()
-			widths = [PINCER_WIDTH, PINCER_WIDTH]
-		elif _sweep_active():
+		if _sweep_active():
 			var strike: Rect2 = _strikes[_strike_index]
 			paths = _pattern_paths(strike, _duration - _remaining - _strike_index * SWEEP_BEAT)
 			var width: float = minf(42.0, strike.size.y * 0.40)
@@ -798,7 +763,7 @@ func _update_arms(visible_arms: bool) -> void:
 	_set_arm(_magic_arm, paths[1] if paths.size() > 1 else PackedVector2Array(), widths[1])
 
 	var in_front: bool = _phase in [Phase.JAB, Phase.FAULT_WINDUP, Phase.FAULT,
-		Phase.SWEEP_WINDUP, Phase.SWEEP, Phase.PINCER]
+		Phase.SWEEP_WINDUP, Phase.SWEEP]
 	if in_front != _limbs_in_front:
 		_limbs_in_front = in_front
 		move_child(_body, _jab_arm.get_index() if in_front else _magic_arm.get_index())
@@ -862,13 +827,6 @@ func _draw() -> void:
 			draw_arc(CAST_HAND, 60.0, 0.0, TAU, 42, charge, 2.0, true)
 	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP, Phase.FEINT]:
 		_draw_jab_tell()
-	elif _phase == Phase.PINCER_WINDUP:
-		var locked: bool = _remaining <= PINCER_LOCK_TIME
-		var tint: Color = Color(VIOLET, 0.85 if locked else 0.38)
-		for path: PackedVector2Array in _pincer_paths():
-			draw_polyline(path, Color(VIOLET, 0.15), PINCER_WIDTH, true)
-			draw_polyline(path, tint, 2.5, true)
-		draw_arc(_pincer_target, PINCER_WIDTH * 0.5, 0.0, TAU, 28, tint, 2.5, true)
 	elif _phase in [Phase.FAULT_WINDUP, Phase.FAULT]:
 		_draw_fault()
 	elif _phase in [Phase.RIFT_WINDUP, Phase.RIFT, Phase.SWEEP_WINDUP, Phase.SWEEP]:
