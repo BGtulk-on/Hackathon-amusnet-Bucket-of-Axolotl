@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Flash à Back"
-run/main_scene="res://levels/cavern/cavern_level.tscn"
+run/main_scene="res://levels/parkour/parkour_level_4.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
