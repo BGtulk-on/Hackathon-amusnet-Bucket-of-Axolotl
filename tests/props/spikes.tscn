@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/props/spikes.gd" id="1_spikes"]
+[ext_resource type="Script" path="res://core/components/hitbox.gd" id="2_hitbox"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_spikes"]
+size = Vector2(192, 18)
+
+[node name="Spikes" type="Node2D"]
+script = ExtResource("1_spikes")
+
+[node name="Hitbox" type="Area2D" parent="."]
+collision_layer = 16
+collision_mask = 2
+script = ExtResource("2_hitbox")
+pogo_able = true
+hit_while_overlapping = true
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hitbox"]
+position = Vector2(96, -9)
+shape = SubResource("RectangleShape2D_spikes")

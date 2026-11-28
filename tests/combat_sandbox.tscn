@@ -1,0 +1,162 @@
+[gd_scene format=3 uid="uid://dpbdejxtptcv8"]
+
+[ext_resource type="Script" uid="uid://duvtb5pn64qjn" path="res://tests/combat_sandbox.gd" id="1_sandbox"]
+[ext_resource type="PackedScene" uid="uid://dxvtjb5ft16e8" path="res://core/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://tests/props/training_dummy.tscn" id="3_dummy"]
+[ext_resource type="PackedScene" path="res://tests/props/spikes.tscn" id="4_spikes"]
+[ext_resource type="PackedScene" path="res://tests/props/pogo_target.tscn" id="5_target"]
+[ext_resource type="Script" uid="uid://cd64c0g4jbk3" path="res://core/feel/shake_camera.gd" id="6_camera"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_floor"]
+size = Vector2(2800, 200)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_wall"]
+size = Vector2(40, 1200)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_platform_a"]
+size = Vector2(160, 20)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_platform_b"]
+size = Vector2(140, 20)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ledge"]
+size = Vector2(280, 20)
+
+[node name="CombatSandbox" type="Node2D" unique_id=2123464469]
+script = ExtResource("1_sandbox")
+
+[node name="Background" type="CanvasLayer" parent="." unique_id=1928392216]
+layer = -10
+
+[node name="Color" type="ColorRect" parent="Background" unique_id=373565839]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.065, 0.11, 1)
+
+[node name="World" type="Node2D" parent="." unique_id=2014281653]
+
+[node name="Floor" type="StaticBody2D" parent="World" unique_id=1557624422]
+position = Vector2(1100, 660)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/Floor" unique_id=474330820]
+shape = SubResource("RectangleShape2D_floor")
+
+[node name="Polygon2D" type="Polygon2D" parent="World/Floor" unique_id=1845336561]
+color = Color(0.13, 0.15, 0.22, 1)
+polygon = PackedVector2Array(-1400, -100, 1400, -100, 1400, 100, -1400, 100)
+
+[node name="WallLeft" type="StaticBody2D" parent="World" unique_id=1980208285]
+position = Vector2(-320, 0)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/WallLeft" unique_id=236284634]
+shape = SubResource("RectangleShape2D_wall")
+
+[node name="Polygon2D" type="Polygon2D" parent="World/WallLeft" unique_id=1226329880]
+color = Color(0.13, 0.15, 0.22, 1)
+polygon = PackedVector2Array(-20, -600, 20, -600, 20, 600, -20, 600)
+
+[node name="WallRight" type="StaticBody2D" parent="World" unique_id=516827621]
+position = Vector2(2520, 0)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/WallRight" unique_id=1493617819]
+shape = SubResource("RectangleShape2D_wall")
+
+[node name="Polygon2D" type="Polygon2D" parent="World/WallRight" unique_id=524210324]
+color = Color(0.13, 0.15, 0.22, 1)
+polygon = PackedVector2Array(-20, -600, 20, -600, 20, 600, -20, 600)
+
+[node name="PlatformA" type="StaticBody2D" parent="World" unique_id=1194632728]
+position = Vector2(760, 450)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/PlatformA" unique_id=1189659454]
+shape = SubResource("RectangleShape2D_platform_a")
+
+[node name="Polygon2D" type="Polygon2D" parent="World/PlatformA" unique_id=450988471]
+color = Color(0.2, 0.22, 0.31, 1)
+polygon = PackedVector2Array(-80, -10, 80, -10, 80, 10, -80, 10)
+
+[node name="PlatformB" type="StaticBody2D" parent="World" unique_id=1658908009]
+position = Vector2(970, 360)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/PlatformB" unique_id=1746943170]
+shape = SubResource("RectangleShape2D_platform_b")
+
+[node name="Polygon2D" type="Polygon2D" parent="World/PlatformB" unique_id=638383376]
+color = Color(0.2, 0.22, 0.31, 1)
+polygon = PackedVector2Array(-70, -10, 70, -10, 70, 10, -70, 10)
+
+[node name="HighLedge" type="StaticBody2D" parent="World" unique_id=223371998]
+position = Vector2(2070, 310)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/HighLedge" unique_id=187821208]
+shape = SubResource("RectangleShape2D_ledge")
+
+[node name="Polygon2D" type="Polygon2D" parent="World/HighLedge" unique_id=806570389]
+color = Color(0.2, 0.22, 0.31, 1)
+polygon = PackedVector2Array(-140, -10, 140, -10, 140, 10, -140, 10)
+
+[node name="TrainingDummy" parent="." unique_id=2053168288 instance=ExtResource("3_dummy")]
+position = Vector2(520, 560)
+
+[node name="Spikes" parent="." unique_id=1071873126 instance=ExtResource("4_spikes")]
+position = Vector2(1200, 560)
+count = 10
+
+[node name="PogoTargets" type="Node2D" parent="." unique_id=1563943385]
+
+[node name="PogoTarget1" parent="PogoTargets" unique_id=662062503 instance=ExtResource("5_target")]
+position = Vector2(1660, 490)
+
+[node name="PogoTarget2" parent="PogoTargets" unique_id=343990547 instance=ExtResource("5_target")]
+position = Vector2(1760, 435)
+
+[node name="PogoTarget3" parent="PogoTargets" unique_id=1660494553 instance=ExtResource("5_target")]
+position = Vector2(1860, 380)
+
+[node name="PlayerSpawn" type="Marker2D" parent="." unique_id=1794225300]
+position = Vector2(200, 560)
+
+[node name="Player" parent="." unique_id=887429949 instance=ExtResource("2_player")]
+position = Vector2(200, 560)
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1686064925]
+position = Vector2(200, 500)
+limit_left = -300
+limit_right = 2500
+limit_bottom = 760
+position_smoothing_enabled = true
+position_smoothing_speed = 7.0
+script = ExtResource("6_camera")
+
+[node name="Hud" type="CanvasLayer" parent="." unique_id=1907170337]
+
+[node name="Controls" type="Label" parent="Hud" unique_id=1043171271]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 640.0
+offset_bottom = 164.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+text = "COMBAT SANDBOX
+A / D or Left / Right: move
+Space: jump (hold for higher)
+E: slash forward; in the air, slash up (no direction) or to the held side
+R in the air: down slash (pogo off spikes and orbs)
+F: dash (forward or to the held side; one air dash per jump)"
+
+[node name="DebugLabel" type="Label" parent="Hud" unique_id=236216488]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -236.0
+offset_top = 12.0
+offset_right = -16.0
+offset_bottom = 132.0
+grow_horizontal = 0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+text = "State:"
+horizontal_alignment = 2
