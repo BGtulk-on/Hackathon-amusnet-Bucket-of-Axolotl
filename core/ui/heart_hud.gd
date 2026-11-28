@@ -71,23 +71,11 @@ func _build_slots() -> void:
 	var halo_mat: ShaderMaterial = ShaderMaterial.new()
 	halo_mat.shader = halo_shader
 
-	# Dark plate behind the hearts so they read on any background.
-	var plate: PanelContainer = PanelContainer.new()
-	plate.position = Vector2(12.0, 12.0)
-	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.04, 0.03, 0.07, 0.72)
-	style.border_color = Color(0.95, 0.85, 0.75, 0.35)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(5.0)
-	plate.add_theme_stylebox_override(&"panel", style)
-	add_child(plate)
-
 	var row: HBoxContainer = HBoxContainer.new()
+	row.position = Vector2(17.0, 17.0)
 	row.add_theme_constant_override(&"separation", 5)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plate.add_child(row)
+	add_child(row)
 
 	for _i: int in range(heart_count):
 		var slot: Control = Control.new()
