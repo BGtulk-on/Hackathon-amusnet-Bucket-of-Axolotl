@@ -3,7 +3,7 @@ extends CharacterBody2D
 
 signal impacted(surface: StaticBody2D, point: Vector2)
 
-const ART: Texture2D = preload("res://assets/environments/modular/details/spikes/stalactite_16.png")
+const ART: Texture2D = preload("res://levels/level_3/mineral_stalactite.webp")
 const DETECTION_RANGE: float = 58.0
 const WARNING_TIME: float = 0.70
 const FALL_GRAVITY: float = 2600.0
@@ -67,8 +67,8 @@ func _on_player_entered(body: Node2D) -> void:
 
 func _draw() -> void:
 	var shift: float = sin(_warning_left * 100.0) * 2.0 if _phase == Phase.WARNING else 0.0
-	var tint: Color = Color("#b8b0b9")
+	var tint: Color = Color("#d5dbe0")
 	if _phase == Phase.WARNING:
 		tint = Color("#ffd09c")
 		draw_circle(Vector2(0, -17), 16.0, Color("#e9a36c", 0.20), true, -1.0, true)
-	draw_texture_rect(ART, Rect2(Vector2(shift - 14.0, -23.0), Vector2(28.0, 44.0)), false, tint)
+	draw_texture_rect(ART, Rect2(Vector2(shift - 10.0, -23.0), Vector2(20.0, 49.0)), false, tint)

@@ -23,6 +23,7 @@ func _ready() -> void:
 func _run() -> void:
 	await _verify_spike()
 	await _verify_void()
+	await _verify_recovery_ledges()
 	await _verify_route()
 	if _failures == 0:
 		print("Level 3 checks passed.")
@@ -33,7 +34,8 @@ func _verify_spike() -> void:
 	var room: Node2D = LEVEL.instantiate() as Node2D
 	add_child(room)
 	var ori: Player = room.get("_player")
-	var terrain: TileMapLayer = room.get("_terrain")
+	var hit_platform: StaticBody2D = _platform_at(room, Vector2i(76, 13))
+	var nearby_platform: StaticBody2D = _platform_at(room, Vector2i(69, 12))
 	var spike: FallingSpike
 	for child: Node in room.get_children():
 		if child is FallingSpike and is_equal_approx((child as FallingSpike).position.x, 2448.0):
@@ -43,14 +45,14 @@ func _verify_spike() -> void:
 	_check(is_instance_valid(spike) and spike.velocity == Vector2.ZERO, "a distant spike stays suspended")
 	ori.respawn_at(Vector2(2485, 416))
 	await _frames(12)
-	_check(spike.velocity == Vector2.ZERO and terrain.get_cell_source_id(Vector2i(76, 13)) >= 0,
+	_check(spike.velocity == Vector2.ZERO and is_instance_valid(hit_platform.get_node(^"Slab")),
 		"approaching a spike gives a warning before it drops")
 	await _frames(48)
 	_check(is_instance_valid(spike) and spike.velocity.y > 0.0, "entering the lane releases the spike")
 	await _frames(18)
-	_check(terrain.get_cell_source_id(Vector2i(76, 13)) == -1,
+	_check(not is_instance_valid(hit_platform),
 		"the falling spike removes the impacted platform")
-	_check(terrain.get_cell_source_id(Vector2i(69, 12)) >= 0,
+	_check(is_instance_valid(nearby_platform.get_node(^"Slab")),
 		"the impact leaves neighboring platforms in place")
 	await _frames(34)
 	_check(ori.is_dead(), "the broken platform loses collision and Ori falls into the void")
@@ -67,6 +69,14 @@ func _verify_spike() -> void:
 		"a falling spike costs one vitality on contact")
 	room.queue_free()
 	await _frames(2)
+
+
+func _platform_at(room: Node2D, cell: Vector2i) -> StaticBody2D:
+	var platforms: Dictionary[StaticBody2D, Rect2i] = room.get("_breakable")
+	for platform: StaticBody2D in platforms:
+		if platforms[platform].has_point(cell):
+			return platform
+	return null
 
 
 func _verify_void() -> void:
@@ -101,12 +111,32 @@ func _verify_void() -> void:
 	await _frames(2)
 
 
+func _verify_recovery_ledges() -> void:
+	var room: Node2D = LEVEL.instantiate() as Node2D
+	add_child(room)
+	var ori: Player = room.get("_player")
+	ori.respawn_at(Vector2(2200, 384))
+	await _frames(4)
+	await _cross(ori, 2162, 2015, 480)
+	await _cross(ori, 2001, 1860, 384)
+	ori.respawn_at(Vector2(1410, 384))
+	await _frames(4)
+	await _cross(ori, 1330, 1190, 480)
+	await _cross(ori, 1170, 1042, 384)
+	room.queue_free()
+	await _frames(2)
+
+
 func _verify_route() -> void:
 	var room: Node2D = LEVEL.instantiate() as Node2D
 	add_child(room)
 	var ori: Player = room.get("_player")
 	await _frames(4)
-	_check(ori.position.x > 2600.0 and ori.is_on_floor(), "Ori begins on the lower-right shelf")
+	_check(ori.position.x > 3300.0 and ori.is_on_floor(), "Ori begins in the new eastern chamber")
+	await _cross(ori, 3344, 3232, 384)
+	await _cross(ori, 3182, 3070, 352)
+	await _cross(ori, 3023, 2923, 416)
+	await _cross(ori, 2896, 2781, 416)
 	await _cross(ori, 2630, 2460, 416)
 	await _cross(ori, 2420, 2260, 384)
 	await _cross(ori, 2162, 1860, 384, true)

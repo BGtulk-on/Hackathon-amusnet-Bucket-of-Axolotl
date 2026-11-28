@@ -8,13 +8,21 @@ const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.
 const ATLAS: Texture2D = preload("res://assets/environments/modular/terrain_expansion/terrain_atlas_47_256.png")
 const SELECTOR: Script = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
 const FLOOR_SPIKES: Texture2D = preload("res://assets/environments/modular/details/spikes/stalagmites_12.png")
+const SMALL_SLAB: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_short.png")
+const MEDIUM_SLAB: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_medium.png")
+const LARGE_SLAB: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_long.png")
+const MOSS: Texture2D = preload("res://assets/environments/modular/details/foliage/moss_patch_25.png")
+const ROOTS: Texture2D = preload("res://assets/environments/modular/details/foliage/hanging_vine_06.png")
+const CHASM_ROCK: Texture2D = preload("res://assets/environments/modular/details/rocks/rocks_09.png")
 const CELL: int = 32
-const SIZE: Vector2 = Vector2(2848, 720)
+const ROOM_WIDTH: int = 109
+const SIZE: Vector2 = Vector2(ROOM_WIDTH * CELL, 720)
 const VOID_Y: float = 528.0
 const EXIT: Vector2 = Vector2(76, 128)
 const STONE: Array[Rect2i] = [
-	Rect2i(0, 0, 89, 1), Rect2i(0, 1, 1, 17), Rect2i(88, 1, 1, 17),
-	Rect2i(21, 1, 59, 4), Rect2i(21, 5, 9, 3), Rect2i(81, 13, 7, 5),
+	Rect2i(0, 0, ROOM_WIDTH, 1), Rect2i(0, 1, 1, 17), Rect2i(ROOM_WIDTH - 1, 1, 1, 17),
+	Rect2i(21, 1, 59, 4), Rect2i(21, 5, 9, 3),
+	Rect2i(90, 1, 18, 3), Rect2i(97, 4, 11, 1), Rect2i(104, 13, 4, 5),
 	Rect2i(1, 4, 3, 1), Rect2i(4, 3, 1, 12), Rect2i(9, 6, 1, 3), Rect2i(9, 11, 1, 4),
 ]
 # The long shelf uses adjoining sections so a strike only breaks the section it hits.
@@ -23,24 +31,24 @@ const PLATFORMS: Array[Rect2i] = [
 	Rect2i(21, 12, 4, 1), Rect2i(25, 12, 4, 1), Rect2i(29, 12, 4, 1),
 	Rect2i(41, 12, 4, 1), Rect2i(48, 11, 4, 1), Rect2i(56, 12, 3, 1),
 	Rect2i(67, 12, 5, 1), Rect2i(75, 13, 3, 1),
+	Rect2i(90, 13, 2, 1), Rect2i(94, 11, 3, 1), Rect2i(99, 12, 3, 1),
+	Rect2i(36, 15, 2, 1), Rect2i(62, 15, 2, 1),
 ]
 const CEILING_TRAPS: Array[Vector2] = [
 	Vector2(22, 8), Vector2(24, 8), Vector2(27, 8), Vector2(29, 8),
 	Vector2(31.5, 5), Vector2(35.5, 5), Vector2(39, 5), Vector2(42, 5),
 	Vector2(50, 5), Vector2(54, 5), Vector2(57.5, 5), Vector2(64, 5),
 	Vector2(67.5, 5), Vector2(73.5, 5), Vector2(76.5, 5),
+	Vector2(91, 4), Vector2(95.5, 4), Vector2(100.5, 5),
 ]
 const FLOOR_TRAPS: Array[Vector2] = [Vector2(25.5, 12), Vector2(43.5, 12), Vector2(69.5, 12)]
 
-@export var spawn_position: Vector2 = Vector2(2736, 416)
+@export var spawn_position: Vector2 = Vector2(3408, 416)
 
 var _player: Player
 var _camera: Camera2D
 var _hint: Label
 var _vitality: Label
-var _terrain: TileMapLayer
-var _source: int
-var _tiles: Dictionary[Vector2i, bool] = {}
 var _breakable: Dictionary[StaticBody2D, Rect2i] = {}
 var _floor_traps: Dictionary[StaticBody2D, Area2D] = {}
 var _flow: Node
@@ -101,11 +109,15 @@ func _add_camera() -> void:
 
 
 func _build_terrain() -> void:
+	var occupied: Dictionary[Vector2i, bool] = {}
 	for area: Rect2i in STONE:
-		_add_stone(area)
+		_add_surface(area)
+		for x: int in range(area.position.x, area.end.x):
+			for y: int in range(area.position.y, area.end.y):
+				occupied[Vector2i(x, y)] = true
 	for area: Rect2i in PLATFORMS:
-		var body: StaticBody2D = _add_stone(area)
-		_breakable[body] = area
+		_add_platform(area)
+	_add_platform(Rect2i(81, 13, 7, 1), false)
 	var atlas: TileSetAtlasSource = TileSetAtlasSource.new()
 	atlas.texture = ATLAS
 	atlas.texture_region_size = Vector2i(256, 256)
@@ -113,26 +125,49 @@ func _build_terrain() -> void:
 		atlas.create_tile(coords)
 	var tileset: TileSet = TileSet.new()
 	tileset.tile_size = Vector2i(256, 256)
-	_source = tileset.add_source(atlas)
-	_terrain = TileMapLayer.new()
-	_terrain.tile_set = tileset
-	_terrain.scale = Vector2.ONE * float(CELL) / 256.0
-	_terrain.z_index = -5
-	add_child(_terrain)
-	SELECTOR.paint(_terrain, _tiles, _source)
+	var source: int = tileset.add_source(atlas)
+	var terrain: TileMapLayer = TileMapLayer.new()
+	terrain.tile_set = tileset
+	terrain.scale = Vector2.ONE * float(CELL) / 256.0
+	terrain.z_index = -5
+	add_child(terrain)
+	SELECTOR.paint(terrain, occupied, source)
 
 
-func _add_stone(area: Rect2i) -> StaticBody2D:
+func _add_surface(area: Rect2i) -> StaticBody2D:
 	var body: StaticBody2D = StaticBody2D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
 	body.position = Rect2(area).get_center() * CELL
 	body.add_child(_rectangle_collider(Vector2(area.size) * CELL))
 	add_child(body)
-	for x: int in range(area.position.x, area.end.x):
-		for y: int in range(area.position.y, area.end.y):
-			_tiles[Vector2i(x, y)] = true
 	return body
+
+
+func _add_platform(area: Rect2i, breakable: bool = true) -> void:
+	var body: StaticBody2D = _add_surface(area)
+	if breakable:
+		_breakable[body] = area
+	var slab: Sprite2D = Sprite2D.new()
+	slab.name = &"Slab"
+	slab.texture = SMALL_SLAB
+	if area.size.x >= 5:
+		slab.texture = LARGE_SLAB
+	elif area.size.x >= 3:
+		slab.texture = MEDIUM_SLAB
+	slab.centered = false
+	var width: float = float(area.size.x * CELL)
+	slab.position = Vector2(-width * 0.5, -CELL * 0.5)
+	slab.scale = Vector2(width, clampf(width * 0.40, 24.0, 46.0)) / slab.texture.get_size()
+	slab.modulate = Color("#b7c5ce") if area.position.y == 15 else Color("#d3dce0")
+	body.add_child(slab)
+	if area.size.x >= 2:
+		var moss: Sprite2D = Sprite2D.new()
+		moss.texture = MOSS
+		moss.position = Vector2(-width * 0.22, -CELL * 0.5 + 3)
+		moss.scale = Vector2(minf(width * 0.43, 61.0), 14.0) / MOSS.get_size()
+		moss.modulate = Color("#75928c", 0.86)
+		body.add_child(moss)
 
 
 func _build_hazards() -> void:
@@ -181,19 +216,12 @@ func _add_trigger(bounds: Rect2, callback: Callable) -> Area2D:
 func _on_spike_impact(surface: StaticBody2D, point: Vector2) -> void:
 	if not _breakable.has(surface):
 		return
-	var cells: Rect2i = _breakable[surface]
 	_breakable.erase(surface)
 	surface.set_deferred(&"collision_layer", 0)
 	surface.queue_free()
 	if _floor_traps.has(surface):
 		_floor_traps[surface].queue_free()
 		_floor_traps.erase(surface)
-	for x: int in range(cells.position.x, cells.end.x):
-		for y: int in range(cells.position.y, cells.end.y):
-			var tile: Vector2i = Vector2i(x, y)
-			_terrain.erase_cell(tile)
-			_tiles.erase(tile)
-	SELECTOR.paint(_terrain, _tiles, _source)
 	_scatter_stone(point)
 
 
@@ -268,6 +296,18 @@ func _build_hud() -> void:
 
 
 func _draw() -> void:
+	for bounds: Rect2 in [
+		Rect2(175, 32, 95, 145), Rect2(492, 32, 105, 158), Rect2(793, 256, 62, 105),
+		Rect2(1040, 160, 105, 146), Rect2(1490, 160, 88, 132), Rect2(1700, 160, 103, 136),
+		Rect2(1900, 160, 94, 128), Rect2(2250, 160, 90, 145), Rect2(2662, 32, 104, 153),
+		Rect2(2942, 128, 75, 136), Rect2(3135, 160, 70, 147), Rect2(3290, 160, 116, 159),
+	]:
+		draw_texture_rect(ROOTS, bounds, false, Color("#8a9685", 0.80))
+	for bounds: Rect2 in [
+		Rect2(185, 652, 256, 158), Rect2(708, 630, 345, 187), Rect2(1300, 658, 315, 143),
+		Rect2(1995, 642, 267, 166), Rect2(2810, 656, 312, 133), Rect2(3178, 635, 222, 156),
+	]:
+		draw_texture_rect(CHASM_ROCK, bounds, false, Color("#414555", 0.55))
 	var crown: Vector2 = EXIT - Vector2(0, 34)
 	var glow: Color = Color("#91c2c3")
 	draw_rect(Rect2(crown - Vector2(18, 0), Vector2(36, 34)), Color("#22232e"))
