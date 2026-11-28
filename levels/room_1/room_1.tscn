@@ -152,7 +152,7 @@ offset_left = -96.0
 offset_top = -96.0
 offset_right = 1440.0
 offset_bottom = 912.0
-color = Color(0.055, 0.055, 0.065, 1)
+color = Color(0, 0, 0, 1)
 
 [node name="TerrainLayer" type="TileMapLayer" parent="." unique_id=1631377250]
 unique_name_in_owner = true

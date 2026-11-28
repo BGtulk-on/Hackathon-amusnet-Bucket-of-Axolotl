@@ -30,7 +30,6 @@ const EXIT_HINT: String = "Clear the spikes and follow the upper stairs to the g
 @export var spawn_position: Vector2 = Vector2(142.0, 634.0)
 
 var _player: Player
-var _vitality: Label
 var _hint: Label
 var _finished: bool = false
 var _active_flow: Node
@@ -49,11 +48,8 @@ func _ready() -> void:
 	_build_hud()
 	_player = ORI.instantiate() as Player
 	_player.position = spawn_position
-	_player.health_changed.connect(_on_health_changed)
 	_player.died.connect(_on_player_died)
 	add_child(_player)
-	var health: Health = _player.get_node("Health")
-	_on_health_changed(health.current, health.max_health)
 	_add_trigger(Rect2(EXIT - Vector2(19, 46), Vector2(38, 44)), _on_exit_entered)
 	_add_spikes()
 
@@ -74,14 +70,7 @@ func _add_spikes() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _finished:
-		return
-	if _player.is_on_floor() and _player.position.x < PILLAR_RIGHT and _player.position.y <= SPIKES.end.y + 1.0:
-		_hint.text = EXIT_HINT
-	elif _player.position.x >= PILLAR_RIGHT:
-		_hint.text = WALL_JUMP_HINT
-	elif _player.is_on_floor():
-		_hint.text = LOWER_ROUTE_HINT
+	pass
 
 
 func _add_background() -> void:
@@ -207,25 +196,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		_active_flow.call_deferred(&"retry_current")
 
 
-func _on_health_changed(current: int, maximum: int) -> void:
-	_vitality.text = "VITALITY   %d / %d" % [current, maximum]
-
-
 func _build_hud() -> void:
 	var ui: CanvasLayer = CanvasLayer.new()
 	add_child(ui)
-	_vitality = Label.new()
-	_vitality.position = Vector2(106, 30)
-	_vitality.add_theme_color_override(&"font_color", Color("#f0d5ce"))
-	ui.add_child(_vitality)
 	_hint = Label.new()
 	_hint.position = Vector2(345, 26)
 	_hint.size = Vector2(590, 30)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.text = LOWER_ROUTE_HINT
+	_hint.text = ""
+	_hint.visible = false
 	_hint.add_theme_color_override(&"font_color", Color("#f3ddd0"))
 	ui.add_child(_hint)
-	CaveRoomEffects.add_controls(ui)
 
 
 func _draw() -> void:

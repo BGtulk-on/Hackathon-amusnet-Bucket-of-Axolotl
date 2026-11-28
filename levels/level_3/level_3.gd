@@ -52,7 +52,6 @@ const POGO_CRYSTALS: Array[Vector2] = [Vector2(2004, 418), Vector2(1228, 418)]
 var _player: Player
 var _camera: Camera2D
 var _hint: Label
-var _vitality: Label
 var _breakable: Dictionary[StaticBody2D, Rect2i] = {}
 var _floor_traps: Dictionary[StaticBody2D, Area2D] = {}
 var _flow: Node
@@ -73,10 +72,8 @@ func _ready() -> void:
 	_player.pogo_velocity = -710.0
 	var health: Health = _player.get_node("Health") as Health
 	health.max_health = 3
-	_player.health_changed.connect(_on_health_changed)
 	_player.died.connect(_on_player_died)
 	add_child(_player)
-	_on_health_changed(health.current, health.max_health)
 	_add_camera()
 	_build_hazards()
 	var seal: CrystalSeal = CrystalSeal.new()
@@ -91,12 +88,6 @@ func _physics_process(_delta: float) -> void:
 	_camera.position.x = _player.position.x
 	if not _finished and _player.position.y >= VOID_Y:
 		_player.force_death()
-	if _finished:
-		return
-	if _player.position.x < 410.0:
-		_hint.text = "Wall-jump up the pillar, then strike the crystal seal"
-	elif _player.position.x < 2390.0:
-		_hint.text = "Down Slash above a crystal, then Dash from the bounce"
 
 
 func _add_backdrop() -> void:
@@ -334,23 +325,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		_flow.call_deferred(&"retry_current")
 
 
-func _on_health_changed(current: int, maximum: int) -> void:
-	_vitality.text = "VITALITY   %d / %d" % [current, maximum]
-
-
 func _build_hud() -> void:
 	var ui: CanvasLayer = CanvasLayer.new()
 	add_child(ui)
-	_vitality = Label.new()
-	_vitality.position = Vector2(70, 35)
-	ui.add_child(_vitality)
 	_hint = Label.new()
 	_hint.position = Vector2(300, 35)
 	_hint.size.x = 680
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.text = "Level 3 · Head left and dash past the falling spikes"
+	_hint.text = ""
+	_hint.visible = false
 	ui.add_child(_hint)
-	CaveRoomEffects.add_controls(ui)
 
 
 func _draw() -> void:
