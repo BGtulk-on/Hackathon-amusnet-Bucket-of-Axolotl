@@ -674,16 +674,16 @@ func _test_chamber_interactables() -> void:
 	boss._enter(Eclipse.Phase.REST, 30.0)
 	var lifts: Array = arena.get(&"_lifts")
 	var lift: ChamberLift = lifts[0]
-	_place(player, lift.position - Vector2(0, 33))
+	_place(player, lift.global_position - Vector2(0, 33))
 	await _frames(15)
 	_check(player.is_on_floor() and lift.can_board(player.global_position), "the lift can be boarded and operated")
-	var start_y: float = lift.position.y
+	var start_y: float = lift.global_position.y
 	var event: InputEventAction = InputEventAction.new()
 	event.action = &"interact"
 	event.pressed = true
 	get_viewport().push_input(event, true)
 	await _frames(102)
-	_check(lift.position.y < start_y - 245.0 and lift.can_board(player.global_position) and player.is_on_floor(),
+	_check(lift.global_position.y < start_y - 245.0 and lift.can_board(player.global_position) and player.is_on_floor(),
 		"the stone lift carries the player to its upper stop")
 
 	_place(player, Vector2(960, 356))

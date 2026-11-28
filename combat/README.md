@@ -46,12 +46,29 @@ Reach the bridge above the crown and press **G** at the ritual bell. You can rin
 
 Crosslash and Rift Rain use collision capsules along the same sampled curves as their tentacle drawings. Fault uses a rectangle that matches the painted floor claw's shaft (`FAULT_HALF_WIDTH`, `FAULT_HEIGHT`). A warning band shows the upcoming attack region. Damage requires touching the active tentacle. The sword uses a convex shape matching its visible fan, and the body contact zone follows the tapered lower silhouette.
 
-Both difficulties use the imported painted terrain for the enclosed masonry chamber, its floor and ceiling, and the floating stone ledges. The ceiling and side walls are solid. The ledges still support jumping up through them. The HUD and the combat effects still use test graphics. Match the final visuals to the active hitboxes, weak-point locations, and walkable surfaces.
+The HUD and the combat effects still use test graphics. Match the final visuals to the active hitboxes, weak-point locations, and walkable surfaces.
+
+## Editing the arena
+
+Open `combat/arena/arena.tscn`. Everything under `Layout` is a node you can move or resize in the editor. `cataclysm.tscn` and `eclipse_prologue.tscn` inherit the same layout. The layout is authored in 1280×720. Eclipse and Cataclysm play it at 1.5× scale on a 1920×1080 canvas.
+
+- **Backdrop:** the painted cave. It is the only wall art. The side walls and the ceiling in `Walls` are invisible colliders at the frame edges.
+- **Floor:** seven `FloorSection` nodes. The position is the top-left corner, and `size` sets the span. Cataclysm can collapse the sections marked `breakable`.
+- **Ledges:** one-way `ArenaLedge` nodes, also placed by their top-left corner and `size`.
+  - `modes` picks the modes a ledge appears in: Standard practice, Eclipse, or Cataclysm.
+  - `breakable` lets Cataclysm collapse the ledge.
+  - `mushroom` adds a glowing mushroom.
+  - `revealed_by` hides a narrow survivor ledge until the ledge above it breaks.
+- **LiftLeft and LiftRight:** `ChamberLift` nodes placed at their lower stop. `floor_section` links a lift to the section it falls with.
+- **Other nodes:** `RitualBell` is placed where the player rings it. `SconceLeft` and `SconceRight` are wall lights. `BossShrine` draws the vault behind Eclipse and can be deleted. `PlayerSpawn` and `BossAnchor` set the starting positions.
+
+Ledges, floor, lifts, the bell and the shrine draw themselves in the editor. Keep the jump routes in mind when moving ledges. The combat test checks the island route, the crown bridge, the lifts, and the Cataclysm remnants.
 
 Eclipse and its orbs use the painted art from `assets/characters/boss/`, scaled to fit the existing hitboxes:
 
-- **Idle and casting:** the 16-frame idle plays in the idle phases. The blue cast animation plays for normal orbs, and the purple one plays for delayed orbs and Rift Rain.
-- **Limb attacks:** jab, feint, Fault, Crosslash, and exposed limb weak points swap to the armless body. The two arms are drawn as `Line2D` nodes textured with `arm_shaft.png` along the hit curves, with the spear tip on the jab arm and the claw tip on the magic arm. Every limb attack starts at the painted shoulders (`LEFT_SHOULDER` and `RIGHT_SHOULDER`, where the arms meet the trunk), and the resting arm pose copies the idle painting.
+- **Idle and casting:** the idle phases play `boss_body_no_left_arm`, the idle body with only the raised right arm. The blue cast animation plays for normal orbs, and the purple one plays for delayed orbs and Rift Rain. Those paintings still include the old left arm, so the whip hides while they play.
+- **Whip arm:** the left arm is the painted spike from `whip_arm/`, laid along the `WhipArm` `Line2D` in stretch mode. It grows out of the shoulder stub (`LEFT_SHOULDER`) and bends along the same curves the hits use: rest, the cocked wind-up, the 618 px jab (the spike grows with the hitbox), the Fault dive, the sweep, and the weak-point poses.
+- **Right arm:** when the right arm acts too, during Crosslash and on the right weak points, Eclipse switches to the fully armless body. The right arm is then drawn as a `Line2D` textured with `arm_shaft.png`, with the claw tip, from `RIGHT_SHOULDER`.
 - **Orb throw:** at the end of a cast, the painted ball is thrown from the hand to the orb's launch point (`CastBall`), so orb gameplay is unchanged.
 - **Fault:** the floor claw (`FloorArm`) glows during the lock, rises while the column hits, and retracts in the recovery.
 - **Frames and tuning:** the frames are in `combat/boss/eclipse_frames.tres`, `combat/boss/floor_arm_frames.tres`, and `combat/attacks/cinder_orb_frames.tres`. The sprite fits (scale and offset) are set on the scene nodes and in the constants at the top of `eclipse.gd` and `cinder_orb.gd`. The procedural telegraphs draw on top of the art. Keep the windup, active hit, exposed weak point, and terrain-collapse warning visually distinct.
