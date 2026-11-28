@@ -35,8 +35,8 @@ const SHOOTERS: Array[Array] = [
 ]
 
 @export var spawn_position: Vector2 = Vector2(142.0, 634.0)
-## Off only for route tests that walk Ori through without dodging.
-@export var spawn_shooters: bool = true
+## Optional variant. The campaign stairs run without spore mushrooms.
+@export var spawn_shooters: bool = false
 
 var _player: Player
 var _hint: Label
@@ -59,6 +59,7 @@ func _ready() -> void:
 	_player.position = spawn_position
 	_player.died.connect(_on_player_died)
 	add_child(_player)
+	HeartHud.attach(self, _player, 2)
 	_add_trigger(Rect2(EXIT - Vector2(19, 46), Vector2(38, 44)), _on_exit_entered)
 	_add_spikes()
 	if spawn_shooters:
@@ -66,6 +67,7 @@ func _ready() -> void:
 	var vision: LimitedVision = LimitedVision.new()
 	vision.name = &"LimitedVision"
 	add_child(vision)
+	CaveRoomEffects.add_stage_overlay(self)
 
 
 func _add_shooters() -> void:

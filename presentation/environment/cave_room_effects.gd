@@ -1,6 +1,7 @@
 class_name CaveRoomEffects
 extends RefCounted
 
+const STAGE_OVERLAY: PackedScene = preload("res://presentation/environment/stage_overlay.tscn")
 const ACTIONS: Array[StringName] = [&"move_left", &"move_right", &"jump", &"dash", &"attack", &"attack_down"]
 const LABELS: Array[String] = ["Left", "Right", "Jump", "Dash", "Strike", "Down Slash"]
 const ARROW_GLYPHS: Dictionary[int, String] = {
@@ -15,6 +16,10 @@ static func add_ambient_light(room: Node2D) -> void:
 	darkness.name = &"DarknessModulate"
 	darkness.color = Color("#525367")
 	room.add_child(darkness)
+
+
+static func add_stage_overlay(stage: Node) -> void:
+	stage.add_child(STAGE_OVERLAY.instantiate())
 
 
 static func keep_lit(item: CanvasItem) -> void:

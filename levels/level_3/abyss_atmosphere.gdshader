@@ -1,7 +1,11 @@
 shader_type canvas_item;
 render_mode unshaded;
 
+#include "res://presentation/environment/soft_backdrop.gdshaderinc"
+
+uniform sampler2D panorama : source_color, filter_linear, repeat_disable;
 uniform float void_height = 0.7333;
+uniform float cavern_height = 1.0;
 
 float mist_hash(vec2 cell) {
 	return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
@@ -17,8 +21,8 @@ float mist_noise(vec2 point) {
 }
 
 void fragment() {
-	vec2 uv = UV;
-	vec3 rock = texture(TEXTURE, uv).rgb;
+	vec2 uv = vec2(UV.x, UV.y / cavern_height);
+	vec3 rock = sample_soft_backdrop(panorama, vec2(uv.x, min(uv.y, 1.0)));
 	float depth = smoothstep(void_height - 0.06, 1.0, uv.y);
 	rock *= mix(vec3(0.75, 0.80, 0.84), vec3(0.42, 0.40, 0.52), depth);
 
@@ -32,5 +36,7 @@ void fragment() {
 	float lower_mist = smoothstep(void_height, void_height + 0.14, uv.y)
 		* (1.0 - smoothstep(0.92, 1.0, uv.y)) * eddies * 0.40;
 	vec3 tint = vec3(0.145, 0.162, 0.235);
-	COLOR = vec4(mix(rock, tint, rim_mist * 0.64 + lower_mist * 0.55), 1.0);
+	vec3 cavern = mix(rock, tint, rim_mist * 0.64 + lower_mist * 0.55);
+	float deep_void = smoothstep(0.88, 1.30, uv.y);
+	COLOR = vec4(mix(cavern, vec3(0.022, 0.023, 0.035), deep_void), 1.0);
 }

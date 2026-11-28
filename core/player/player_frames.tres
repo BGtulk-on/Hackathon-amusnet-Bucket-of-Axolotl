@@ -1,4 +1,4 @@
-[gd_resource type="SpriteFrames" load_steps=57 format=3]
+[gd_resource type="SpriteFrames" load_steps=67 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/characters/main/idle/player_idle.png" id="1_tex"]
 [ext_resource type="Texture2D" path="res://assets/characters/main/idle/player_idle_2.png" id="2_tex"]
@@ -56,6 +56,16 @@
 [ext_resource type="Texture2D" path="res://assets/characters/main/wall/player_wall_idle_2.png" id="54_wi2"]
 [ext_resource type="Texture2D" path="res://assets/characters/main/wall/player_wall_idle_3.png" id="55_wi3"]
 [ext_resource type="Texture2D" path="res://assets/characters/main/wall/player_wall_idle_4.png" id="56_wi4"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/down_hit/hit1.png" id="57_dh1"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/down_hit/hit_filler_1.png" id="58_dh2"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/down_hit/hit_filler_2.png" id="59_dh3"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/down_hit/hit2.png" id="60_dh4"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/down_hit/hit_filler_3.png" id="61_dh5"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/damage/player_damage_0.png" id="62_dmg0"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/damage/player_damage_1.png" id="63_dmg1"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/damage/damage.png" id="64_dmg2"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/damage/player_damage_recover_0.png" id="65_dmg3"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/damage/player_damage_recover_1.png" id="66_dmg4"]
 
 [resource]
 animations = [{
@@ -292,24 +302,41 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
-"texture": ExtResource("21_tex")
+"texture": ExtResource("57_dh1")
 }, {
 "duration": 1.0,
-"texture": ExtResource("22_tex")
+"texture": ExtResource("58_dh2")
 }, {
 "duration": 1.0,
-"texture": ExtResource("23_tex")
+"texture": ExtResource("59_dh3")
 }, {
 "duration": 1.0,
-"texture": ExtResource("24_tex")
+"texture": ExtResource("60_dh4")
 }, {
 "duration": 1.0,
-"texture": ExtResource("25_tex")
-}, {
-"duration": 1.0,
-"texture": ExtResource("26_tex")
+"texture": ExtResource("61_dh5")
 }],
 "loop": false,
 "name": &"attack_down",
-"speed": 20.0
+"speed": 18.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("62_dmg0")
+}, {
+"duration": 1.0,
+"texture": ExtResource("63_dmg1")
+}, {
+"duration": 1.0,
+"texture": ExtResource("64_dmg2")
+}, {
+"duration": 1.0,
+"texture": ExtResource("65_dmg3")
+}, {
+"duration": 1.0,
+"texture": ExtResource("66_dmg4")
+}],
+"loop": false,
+"name": &"hurt",
+"speed": 16.0
 }]

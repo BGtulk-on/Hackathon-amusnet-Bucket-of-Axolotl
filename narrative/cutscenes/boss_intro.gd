@@ -20,6 +20,10 @@ const _FLOOR_ROW: int = 7
 const _TOP_TILE: Vector2i = Vector2i(1, 0)
 const _FILL_TILE: Vector2i = Vector2i(4, 0)
 
+## Opened when the intro ends and nothing is listening to `finished` (e.g. when the
+## main menu starts the game directly).
+@export_file("*.tscn") var next_scene_path: String = "res://narrative/cutscenes/butterfly_meeting.tscn"
+
 var _done: bool = false
 var _time: float = 0.0
 var _shake: float = 0.0
@@ -162,6 +166,8 @@ func _finish() -> void:
 		return
 	_done = true
 	finished.emit()
+	if finished.get_connections().is_empty() and not next_scene_path.is_empty():
+		get_tree().change_scene_to_file.call_deferred(next_scene_path)
 
 
 func _wait(seconds: float) -> void:

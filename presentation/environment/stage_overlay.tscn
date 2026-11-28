@@ -1,0 +1,149 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://presentation/environment/stage_overlay.gd" id="1_overlay"]
+
+[sub_resource type="SystemFont" id="SystemFont_serif"]
+font_names = PackedStringArray("Palatino Linotype", "Georgia", "serif")
+subpixel_positioning = 0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_frame"]
+bg_color = Color(0.043, 0.034, 0.071, 0.94)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.58, 0.45, 0.31, 0.66)
+shadow_color = Color(0.014, 0.011, 0.022, 0.65)
+shadow_size = 16
+shadow_offset = Vector2(0, 5)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_resume"]
+bg_color = Color(0.09, 0.072, 0.13, 0.94)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.62, 0.48, 0.33, 0.85)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hover"]
+bg_color = Color(0.17, 0.13, 0.21, 0.98)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.90, 0.73, 0.49, 0.95)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_focus"]
+draw_center = false
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.90, 0.75, 0.53, 0.70)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="Gradient" id="Gradient_rule"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.72, 0.58, 0.40, 0, 0.72, 0.58, 0.40, 0.78, 0.72, 0.58, 0.40, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_rule"]
+gradient = SubResource("Gradient_rule")
+width = 256
+height = 1
+
+[node name="StageOverlay" type="CanvasLayer"]
+layer = 25
+script = ExtResource("1_overlay")
+
+[node name="ArrivalFlash" type="ColorRect" parent="."]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.96, 0.94, 1, 0.93)
+
+[node name="PauseScreen" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.014, 0.036, 0.76)
+
+[node name="Center" type="CenterContainer" parent="PauseScreen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Frame" type="PanelContainer" parent="PauseScreen/Center"]
+custom_minimum_size = Vector2(428, 240)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_frame")
+
+[node name="Inset" type="MarginContainer" parent="PauseScreen/Center/Frame"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 52
+theme_override_constants/margin_top = 30
+theme_override_constants/margin_right = 52
+theme_override_constants/margin_bottom = 35
+
+[node name="Content" type="VBoxContainer" parent="PauseScreen/Center/Frame/Inset"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="Title" type="Label" parent="PauseScreen/Center/Frame/Inset/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.88, 0.77, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 62
+text = "Paused"
+horizontal_alignment = 1
+
+[node name="Rule" type="TextureRect" parent="PauseScreen/Center/Frame/Inset/Content"]
+custom_minimum_size = Vector2(212, 1)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_rule")
+expand_mode = 1
+
+[node name="Resume" type="Button" parent="PauseScreen/Center/Frame/Inset/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(212, 50)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.92, 0.84, 0.73, 1)
+theme_override_colors/font_hover_color = Color(1, 0.94, 0.82, 1)
+theme_override_colors/font_focus_color = Color(1, 0.94, 0.82, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 23
+theme_override_styles/normal = SubResource("StyleBoxFlat_resume")
+theme_override_styles/hover = SubResource("StyleBoxFlat_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_hover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_focus")
+text = "Resume · Esc"

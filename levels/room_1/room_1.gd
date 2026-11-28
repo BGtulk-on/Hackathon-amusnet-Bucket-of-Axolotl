@@ -82,12 +82,14 @@ func _ready() -> void:
 
 	_configure_camera()
 	_spawn_or_place_player()
+	HeartHud.attach(self, _player, 2)
 	_setup_prompt_hover()
 	_setup_guide_mushrooms()
 	_start_butterfly_guide()
 
 	if _goal_zone != null:
 		_goal_zone.body_entered.connect(_on_goal_zone_body_entered)
+	CaveRoomEffects.add_stage_overlay(self)
 
 
 func _setup_shaded_backdrop() -> void:

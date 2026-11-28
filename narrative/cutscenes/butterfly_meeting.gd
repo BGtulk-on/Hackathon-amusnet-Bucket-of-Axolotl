@@ -20,6 +20,9 @@ const _TOP_TILE: Vector2i = Vector2i(1, 0)
 const _FILL_TILE: Vector2i = Vector2i(4, 0)
 
 @export var dialogue: DialogueData = preload("res://data/dialogue/butterfly_meeting.tres")
+## Opened when the scene ends and nothing is listening to `finished` (e.g. when the
+## main menu starts the game directly).
+@export_file("*.tscn") var next_scene_path: String = "res://levels/room_1/room_1.tscn"
 
 var _done: bool = false
 var _time: float = 0.0
@@ -161,6 +164,8 @@ func _finish() -> void:
 	var flow: Node = get_node_or_null(^"/root/GameFlow")
 	if flow != null and flow.has_method(&"advance"):
 		flow.call(&"advance")
+	elif finished.get_connections().is_empty() and not next_scene_path.is_empty():
+		get_tree().change_scene_to_file.call_deferred(next_scene_path)
 
 
 func _place_focus() -> void:

@@ -42,16 +42,17 @@ func _on_scene_changed() -> void:
 	if _flash.is_covering():
 		_flash.flash_out()
 	if path == MENU:
+		# The menu opens BOSS_INTRO itself (its next_scene_path) after its white flash.
 		current_scene.connect(&"new_game_requested", _start_new_run, CONNECT_ONE_SHOT)
-		# The menu ends on its own white flash; the boss intro starts in white.
-		current_scene.connect(&"intro_flashback_finished", _queue_scene.bind(BOSS_INTRO), CONNECT_ONE_SHOT)
 	elif path == BOSS_INTRO:
 		current_scene.connect(&"finished", _queue_scene.bind(MEETING), CONNECT_ONE_SHOT)
 	elif path == MEETING:
 		current_scene.connect(&"finished", _enter_white.bind(ROOMS[0]), CONNECT_ONE_SHOT)
 	elif path == ECLIPSE:
+		CaveRoomEffects.add_stage_overlay(current_scene)
 		current_scene.connect(&"opening_trial_ended", _on_opening_trial_ended, CONNECT_ONE_SHOT)
 	elif path == CATACLYSM:
+		CaveRoomEffects.add_stage_overlay(current_scene)
 		current_scene.add_to_group(&"campaign_arena")
 		for picker: Node in get_nodes_in_group(&"arena_difficulty_picker"):
 			(picker as Control).hide()
