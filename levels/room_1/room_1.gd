@@ -5,6 +5,7 @@ extends Node2D
 signal goal_reached
 
 const TerrainSelector = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
+const CAVE_BACKGROUND: Shader = preload("res://levels/cave_background.gdshader")
 const ATLAS_SOURCE_ID: int = 0
 const ROOM_BOUNDS: Rect2i = Rect2i(0, 0, 1344, 816)
 
@@ -43,12 +44,18 @@ const MAP_LAYOUT: Array[String] = [
 @onready var _camera: Camera2D = %PreviewCamera
 @onready var _darkness: CanvasModulate = %DarknessModulate
 @onready var _world_prompts: Node2D = %WorldPrompts
+@onready var _background: ColorRect = $Background
 
 var _player: Node2D = null
 var _goal_triggered: bool = false
 
 
 func _ready() -> void:
+	var cave_material: ShaderMaterial = ShaderMaterial.new()
+	cave_material.shader = CAVE_BACKGROUND
+	cave_material.set_shader_parameter(&"cave_offset", 0.23)
+	_background.material = cave_material
+
 	if _tile_map != null and _tile_map.get_used_cells().is_empty():
 		_build_terrain()
 
