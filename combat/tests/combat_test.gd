@@ -770,7 +770,12 @@ func _test_ori_integration() -> void:
 	var orb: CinderOrb = boss.get_node_or_null("CinderOrb") as CinderOrb
 	orb.global_position = Vector2(732, 869)
 	await _swing()
-	await _frames(55)
+	# Hit-stop slows time for a span of real milliseconds, so a fixed frame count is
+	# machine dependent. Wait for the returning orb to finish instead, with a cap.
+	for frame: int in range(300):
+		if not is_instance_valid(orb):
+			break
+		await _frames(1)
 	_check(boss.current_health == 19 and boss.is_weak_point_open(),
 		"Ori's animated slash reflects the orb and staggers Eclipse")
 	arena.queue_free()
