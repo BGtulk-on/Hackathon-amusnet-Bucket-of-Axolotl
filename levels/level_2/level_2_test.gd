@@ -88,7 +88,7 @@ func _run() -> void:
 	await _frames(2)
 	Input.action_press(&"jump")
 	await _frames(3)
-	_check(ori.velocity.y > -390.0 and ori.get("_last_wall") == 0.0,
+	_check(ori.velocity.y > -390.0 and ori.get("_last_wall_normal_x") == 0.0,
 		"a second press out in the open cannot launch Ori")
 	Input.action_release(&"jump")
 
@@ -118,9 +118,10 @@ func _run() -> void:
 	var hint: Label = room.get("_hint")
 	_check(hint.text.contains("pillar"), "the approach shows the wall-jump prompt")
 
-	await _kick_to_platform(ori, Vector2(1023, 445), 10)
-	await _kick_to_platform(ori, Vector2(1018, 325), 8)
-	await _kick_to_platform(ori, Vector2(1018, 210), 8)
+	await _kick_to_platform(ori, Vector2(1023, 445), 467.0)
+	await _kick_to_platform(ori, Vector2(1018, 325), 345.0)
+	await _jump_to(ori, ori.position.x)
+	_check(absf(ori.position.y - 210.0) < 3.0, "Ori jumps from the middle platform onto the upper platform")
 	await _jump_to(ori, 858)
 	_check(absf(ori.position.y - 210.0) < 3.0, "Ori can cross from the platforms onto the pillar")
 	_check(hint.text.contains("to the gate"), "the upper stairs show the exit prompt")
@@ -180,7 +181,7 @@ func _walk_to(ori: Player, x: float) -> void:
 	Input.action_release(direction)
 
 
-func _kick_to_platform(ori: Player, platform: Vector2, hold_frames: int) -> void:
+func _kick_to_platform(ori: Player, platform: Vector2, takeoff_height: float) -> void:
 	Input.action_press(&"move_left")
 	Input.action_press(&"jump")
 	for frame: int in range(45):
@@ -189,13 +190,14 @@ func _kick_to_platform(ori: Player, platform: Vector2, hold_frames: int) -> void
 			break
 	_check(ori.is_on_wall_only() and ori.get_wall_normal().x > 0.9, "Ori reaches the pillar")
 	Input.action_release(&"jump")
-	await _frames(3)
-	Input.action_release(&"move_left")
-	Input.action_press(&"move_right")
+	for frame: int in range(70):
+		await _frames(1)
+		if ori.position.y >= takeoff_height and ori.velocity.y >= 0.0:
+			break
 	Input.action_press(&"jump")
 	await _frames(3)
 	_check(ori.velocity.x > 300.0 and ori.velocity.y < -550.0, "Ori wall-jumps away from the pillar")
-	await _frames(hold_frames)
+	Input.action_release(&"move_left")
 	Input.action_release(&"jump")
 	await _walk_to(ori, platform.x)
 	await _frames(46)

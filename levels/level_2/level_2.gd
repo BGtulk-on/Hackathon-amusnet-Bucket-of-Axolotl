@@ -29,7 +29,7 @@ const MUSHROOMS: Array[Vector3] = [
 	Vector3(1175, 560, -1), Vector3(684, 610, -1), Vector3(373, 660, -1),
 ]
 const LOWER_ROUTE_HINT: String = "Level 2 · Climb the lower stairs"
-const WALL_JUMP_HINT: String = "Jump toward the pillar, then jump again to climb the platforms"
+const WALL_JUMP_HINT: String = "Hold toward the pillar until you slide, then jump again"
 const EXIT_HINT: String = "Clear the spikes and follow the upper stairs to the gate"
 
 @export var spawn_position: Vector2 = Vector2(142.0, 634.0)
@@ -47,12 +47,12 @@ func _ready() -> void:
 	if flow != null and flow.get("current_step") != null:
 		_active_flow = flow
 	_add_background()
+	CaveRoomEffects.add_ambient_light(self)
 	_build_stone()
 	for platform: Rect2 in PLATFORMS:
 		_add_surface(platform, true)
 	_build_hud()
 	_player = ORI.instantiate() as Player
-	_player.set_script(StairPlayer)
 	_plant_mushrooms()
 	_player.position = spawn_position
 	_player.health_changed.connect(_on_health_changed)
@@ -61,6 +61,20 @@ func _ready() -> void:
 	var health: Health = _player.get_node("Health")
 	_on_health_changed(health.current, health.max_health)
 	_add_trigger(Rect2(EXIT - Vector2(19, 46), Vector2(38, 44)), _on_exit_entered)
+	_add_spikes()
+
+
+func _add_spikes() -> void:
+	var cluster_width: float = SPIKES.size.x / 3.0
+	for index: int in range(3):
+		var tips: Sprite2D = Sprite2D.new()
+		tips.texture = SPIKE_ART
+		tips.centered = false
+		tips.position = SPIKES.position + Vector2(cluster_width * index, 0)
+		tips.scale = Vector2(cluster_width, SPIKES.size.y) / SPIKE_ART.get_size()
+		tips.modulate = Color("#9d9eab")
+		CaveRoomEffects.keep_lit(tips)
+		add_child(tips)
 	_add_trigger(Rect2(SPIKES.position + Vector2(3, 22), Vector2(SPIKES.size.x - 6, 20)),
 		_on_spikes_entered)
 
@@ -86,6 +100,7 @@ func _plant_mushrooms() -> void:
 		mushroom.perch = index == 2
 		mushroom.paired = index < 2
 		mushroom.reach = 150.0 if mushroom.perch else 195.0
+		CaveRoomEffects.keep_lit(mushroom)
 		add_child(mushroom)
 		_mushrooms.append(mushroom)
 
@@ -208,15 +223,12 @@ func _build_hud() -> void:
 	_hint.text = LOWER_ROUTE_HINT
 	_hint.add_theme_color_override(&"font_color", Color("#f3ddd0"))
 	ui.add_child(_hint)
+	CaveRoomEffects.add_controls(ui)
 
 
 func _draw() -> void:
 	for platform: Rect2 in PLATFORMS:
 		draw_texture_rect(PLATFORM_ART, Rect2(platform.position, Vector2(platform.size.x, 26)), false)
-	var cluster_width: float = SPIKES.size.x / 3.0
-	for index: int in range(3):
-		var position: Vector2 = SPIKES.position + Vector2(cluster_width * index, 0)
-		draw_texture_rect(SPIKE_ART, Rect2(position, Vector2(cluster_width, SPIKES.size.y)), false)
 	var crown: Vector2 = EXIT - Vector2(0, 45)
 	draw_rect(Rect2(EXIT - Vector2(23, 45), Vector2(46, 45)), Color("#271e31"))
 	draw_arc(crown, 23.0, PI, TAU, 30, Color("#8db8bc"), 3.0, true)

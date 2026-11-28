@@ -10,6 +10,7 @@ var _health: Health
 
 
 func _ready() -> void:
+	CaveRoomEffects.keep_lit(self)
 	collision_layer = 1
 	collision_mask = 0
 	var shape: RectangleShape2D = RectangleShape2D.new()

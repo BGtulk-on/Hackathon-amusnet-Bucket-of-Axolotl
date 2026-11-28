@@ -43,6 +43,7 @@ func _spawn_bloom(target: Vector2, extra_warning: float) -> StairSporeBloom:
 	bloom.origin = position + MUZZLE
 	bloom.position = position + target
 	bloom.extra_warning = extra_warning
+	CaveRoomEffects.keep_lit(bloom)
 	get_parent().add_child(bloom)
 	return bloom
 

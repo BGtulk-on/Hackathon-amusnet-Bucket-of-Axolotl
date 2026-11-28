@@ -62,11 +62,11 @@ func _ready() -> void:
 	if game_flow != null and game_flow.get("current_step") != null:
 		_flow = game_flow
 	_add_backdrop()
+	CaveRoomEffects.add_ambient_light(self)
 	_build_terrain()
 	_build_hud()
 	_player = ORI.instantiate() as Player
 	_player.position = spawn_position
-	_player.dash_time = 0.20
 	_player.dash_invulnerable = true
 	_player.pogo_velocity = -710.0
 	var health: Health = _player.get_node("Health") as Health
@@ -192,6 +192,7 @@ func _build_hazards() -> void:
 		spike.position = point * CELL + Vector2(0, 22)
 		spike.player = _player
 		spike.void_y = VOID_Y
+		CaveRoomEffects.keep_lit(spike)
 		spike.impacted.connect(_on_spike_impact)
 		add_child(spike)
 	for point: Vector2 in POGO_CRYSTALS:
@@ -204,6 +205,8 @@ func _build_hazards() -> void:
 		art.texture = FLOOR_SPIKES
 		art.position.y = -7
 		art.scale = Vector2(29, 25) / FLOOR_SPIKES.get_size()
+		art.modulate = Color("#9d9eab")
+		CaveRoomEffects.keep_lit(art)
 		trap.add_child(art)
 		for platform: StaticBody2D in _breakable:
 			var cells: Rect2i = _breakable[platform]
@@ -234,6 +237,7 @@ func _add_pogo_crystal(point: Vector2) -> void:
 	art.scale = Vector2(36, 62) / CRYSTAL.get_size()
 	art.position.y = 13
 	art.modulate = Color("#a6ffdf")
+	CaveRoomEffects.keep_lit(art)
 	crystal.add_child(art)
 	add_child(crystal)
 
@@ -337,24 +341,7 @@ func _build_hud() -> void:
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.text = "Level 3 · Head left and dash past the falling spikes"
 	ui.add_child(_hint)
-	var controls: Label = Label.new()
-	controls.position = Vector2(230, 670)
-	controls.size.x = 820
-	controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	controls.text = "Jump %s    Dash %s    Strike %s    Down Slash %s" % [
-		_key_for(&"jump"), _key_for(&"dash"), _key_for(&"attack"), _key_for(&"attack_down"),
-	]
-	ui.add_child(controls)
-
-
-func _key_for(action: StringName) -> String:
-	var keys: PackedStringArray = []
-	for event: InputEvent in InputMap.action_get_events(action):
-		if event is InputEventKey:
-			keys.append(event.as_text())
-			if keys.size() == 2:
-				break
-	return " / ".join(keys) if not keys.is_empty() else String(action)
+	CaveRoomEffects.add_controls(ui)
 
 
 func _draw() -> void:

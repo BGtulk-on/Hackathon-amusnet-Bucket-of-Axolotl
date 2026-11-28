@@ -210,13 +210,16 @@ func _scale_rect(rect: Rect2) -> Rect2:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _opening_cinematic or not event.is_action_pressed(&"interact"):
+	if _opening_cinematic:
 		return
-	if _finished:
+	var interact: bool = event.is_action_pressed(&"interact")
+	if _finished and (interact or event.is_action_pressed(&"jump")):
+		if is_in_group(&"campaign_arena") and _boss.current_health == 0:
+			return
 		if get_tree().current_scene == self:
 			get_tree().reload_current_scene()
 		return
-	if not challenge_mode:
+	if _finished or not challenge_mode or not interact:
 		return
 	for lift: ChamberLift in _lifts:
 		if is_instance_valid(lift) and lift.can_board(_player_center()):
@@ -424,7 +427,8 @@ func _setup_hud() -> void:
 	_player_hp = _add_meter(overlay, Vector2(44, 51), 160.0, Color("#7eb5a6"))
 	_boss_hp = _add_meter(overlay, Vector2(420, 51), 440.0, Color("#bc5975"))
 	_add_label(overlay, Vector2(44, 24), Vector2(160, 26), "VITALITY", 14)
-	_add_label(overlay, Vector2(420, 17), Vector2(440, 30), "ECLIPSE", 23)
+	var title: String = "CATACLYSM" if difficulty == Difficulty.CATACLYSM else "ECLIPSE"
+	_add_label(overlay, Vector2(420, 17), Vector2(440, 30), title, 23)
 	_status = _add_label(overlay, Vector2(400, 66), Vector2(480, 28), "", 16)
 	if difficulty == Difficulty.CATACLYSM:
 		_collapse_status = _add_label(overlay, Vector2(400, 94), Vector2(480, 28), "", 16)
@@ -437,6 +441,7 @@ func _setup_hud() -> void:
 		button.custom_minimum_size = Vector2(165, 36) * _layout_scale
 		button.add_theme_font_size_override(&"font_size", 23)
 		button.focus_mode = Control.FOCUS_NONE
+		button.add_to_group(&"arena_difficulty_picker")
 		var path: String = "res://combat/arena/arena.tscn" if cataclysm else "res://combat/arena/cataclysm.tscn"
 		button.pressed.connect(_switch_difficulty.bind(path))
 		overlay.add_child(button)
@@ -447,7 +452,10 @@ func _setup_hud() -> void:
 		"Dash through a hit to charge Echo", 13)
 	var controls: String = "A / D  Move     Space  Jump     Left click  Strike     Shift  Dash"
 	if player_scene != null:
-		controls = "A / D  Move     Space  Jump     E  Strike     R  Down slash     F  Dash"
+		controls = "A / D  Move     %s  Jump     %s  Strike     %s  Down Slash     %s  Dash" % [
+			CaveRoomEffects.bindings(&"jump"), CaveRoomEffects.bindings(&"attack"),
+			CaveRoomEffects.bindings(&"attack_down"), CaveRoomEffects.bindings(&"dash"),
+		]
 	_practice_hud = _add_label(overlay, Vector2(220, 658), Vector2(840, 36), controls, 18)
 
 
@@ -553,7 +561,7 @@ func _on_player_died() -> void:
 	_boss.stop_attacks()
 	_status.text = "You fell"
 	if _practice_hud != null:
-		_practice_hud.text = "Press R to retry" if player_scene == null else "Press G to retry"
+		_practice_hud.text = "Press R to retry" if player_scene == null else "Press Jump to retry"
 
 
 func _on_boss_died() -> void:
@@ -561,12 +569,15 @@ func _on_boss_died() -> void:
 	if is_instance_valid(_enemy):
 		_enemy.queue_free()
 	_player.call(&"set_controls_enabled", false)
-	_status.text = "Eclipse defeated"
+	_status.text = "Cataclysm defeated" if difficulty == Difficulty.CATACLYSM else "Eclipse defeated"
 	CombatBurst.spawn(self, _boss.crown_position(), Color("#f4cf9b"), 148.0 * _layout_scale, 1.24)
 	CombatBurst.spawn(self, _boss.global_position - Vector2(0, 55 * _layout_scale),
 		Color("#a786ab"), 138.0 * _layout_scale, 1.08, true)
 	if _practice_hud != null:
-		_practice_hud.text = "Press R to fight again" if player_scene == null else "Press G to fight again"
+		if is_in_group(&"campaign_arena"):
+			_practice_hud.text = "Run complete" if difficulty == Difficulty.CATACLYSM else "Continuing to Room 1"
+		else:
+			_practice_hud.text = "Press R to fight again" if player_scene == null else "Press Jump to fight again"
 	var flow: Node = get_node_or_null("/root/GameFlow")
 	if flow != null and flow.get("current_step") != null:
 		flow.call_deferred(&"advance")
