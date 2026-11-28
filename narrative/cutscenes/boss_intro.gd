@@ -1,8 +1,9 @@
 extends Node2D
 ## Opening cutscene in Eclipse's hall. The hero is held in place and cannot move;
-## Eclipse's eye flares, a spear arm runs him through and he falls. Vesper rises out
-## of his body and the white flashback spreads from her. Starts and ends in white.
-## Runs alone with F6. Esc skips. Emits finished.
+## Eclipse's eye flares, a spear arm runs him through and he falls. The butterfly
+## flies in from the top-right corner, stops in the centre and the white flashback
+## spreads from her. Starts and ends in white. Runs alone with F6. Esc skips.
+## Emits finished.
 
 signal finished
 
@@ -10,7 +11,11 @@ const HERO_POS: Vector2 = Vector2(330, 560)
 const HERO_CHEST: Vector2 = Vector2(345, 505)
 const SHOULDER: Vector2 = Vector2(905, 330)
 const ARM_SCALE: float = 1.6
-const VESPER_RISE: Vector2 = Vector2(420, 360)
+## The butterfly enters past the top-right corner and settles in the exact centre
+## of the screen.
+const VESPER_ENTER: Vector2 = Vector2(1340, 10)
+const VESPER_BEND: Vector2 = Vector2(980, 60)
+const VESPER_CENTER: Vector2 = Vector2(640, 360)
 const _FLOOR_ROW: int = 7
 const _TOP_TILE: Vector2i = Vector2i(1, 0)
 const _FILL_TILE: Vector2i = Vector2i(4, 0)
@@ -123,21 +128,26 @@ func _play() -> void:
 	await _wait(1.2)
 	if _done:
 		return
-	# Vesper rises out of his body.
-	_vesper.position = HERO_CHEST + Vector2(-20, 30)
+	# The butterfly flies in from the top-right corner and stops in the centre.
+	_vesper.position = VESPER_ENTER
+	_vesper.scale = Vector2.ONE
 	_vesper.visible = true
-	var emerge: Tween = create_tween().set_parallel()
-	emerge.tween_property(_vesper, ^"scale", Vector2.ONE, 1.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	emerge.tween_property(_vesper_light, ^"energy", 1.4, 1.0)
-	await emerge.finished
-	var rise: Tween = create_tween()
-	rise.tween_property(_vesper, ^"position", VESPER_RISE, 1.8).set_trans(Tween.TRANS_SINE)
-	await rise.finished
-	await _wait(0.4)
+	create_tween().tween_property(_vesper_light, ^"energy", 1.4, 1.2)
+	var arrive: Tween = create_tween()
+	arrive.tween_method(_fly_in, 0.0, 1.0, 2.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await arrive.finished
+	await _wait(0.7)
 	if _done:
 		return
 	await _flash.flash_in(_vesper.position, 1.3)
 	_finish()
+
+
+## Curved flight from the top-right corner to the centre of the screen.
+func _fly_in(t: float) -> void:
+	var a: Vector2 = VESPER_ENTER.lerp(VESPER_BEND, t)
+	var b: Vector2 = VESPER_BEND.lerp(VESPER_CENTER, t)
+	_vesper.position = a.lerp(b, t)
 
 
 func _set_arm_length(length: float) -> void:

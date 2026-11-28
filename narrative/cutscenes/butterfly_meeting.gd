@@ -10,6 +10,9 @@ signal finished
 
 const HERO_POS: Vector2 = Vector2(470, 480)
 const VESPER_HOVER: Vector2 = Vector2(650, 350)
+## While they talk the camera closes in on the two of them.
+const TALK_FOCUS: Vector2 = Vector2(565, 395)
+const TALK_ZOOM: Vector2 = Vector2(1.6, 1.6)
 const _CAVE_LIGHT: Color = Color(0.5, 0.52, 0.62)
 const _CAVE_DIM: Color = Color(0.28, 0.27, 0.36)
 const _FLOOR_ROW: int = 6
@@ -24,6 +27,7 @@ var _hover_base: Vector2 = VESPER_HOVER
 var _light_energy: float = 0.9
 var _flash: WhiteFlash
 
+@onready var _camera: Camera2D = $Camera
 @onready var _floor: TileMapLayer = $Floor
 @onready var _cave_light: CanvasModulate = $CaveLight
 @onready var _hero: Node2D = $Hero
@@ -91,15 +95,19 @@ func _play() -> void:
 	await _wait(0.6)
 	if _done:
 		return
+	# Close in on the two of them as they start to talk.
+	var zoom_in: Tween = create_tween().set_parallel()
+	zoom_in.tween_property(_camera, ^"position", TALK_FOCUS, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	zoom_in.tween_property(_camera, ^"zoom", TALK_ZOOM, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await _dialogue_box.play(dialogue)
 	if _done:
 		return
-	# Vesper sends him back: the flashback spreads from her.
+	# The butterfly sends him back: the flashback spreads from her.
 	var charge: Tween = create_tween().set_parallel()
 	charge.tween_property(self, ^"_light_energy", 2.4, 0.8)
 	charge.tween_property(_vesper_glow, ^"scale", Vector2.ONE * 2.6, 0.8)
 	await charge.finished
-	await _flash.flash_in(_vesper.position, 1.3)
+	await _flash.flash_in(get_viewport().get_canvas_transform() * _vesper.global_position, 1.3)
 	_finish()
 
 
