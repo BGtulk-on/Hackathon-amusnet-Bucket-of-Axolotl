@@ -1,4 +1,4 @@
-class_name FallingSpike
+class_name StalactiteDrop
 extends Node2D
 ## A stalactite hanging from the ceiling. When the player passes underneath it shakes,
 ## then drops. It shatters on the ground or on the player, and grows back after

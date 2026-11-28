@@ -22,6 +22,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	var room: Node2D = LEVEL.instantiate() as Node2D
+	room.set(&"spawn_shooters", false)  # Route checks: no spore shots to dodge.
 	add_child(room)
 	var ori: Player = get_tree().get_first_node_in_group(&"player") as Player
 	var health: Health = ori.get_node("Health")
@@ -45,6 +46,7 @@ func _run() -> void:
 	room.queue_free()
 	await _frames(2)
 	room = LEVEL.instantiate() as Node2D
+	room.set(&"spawn_shooters", false)  # Route checks: no spore shots to dodge.
 	add_child(room)
 	ori = get_tree().get_first_node_in_group(&"player") as Player
 	health = ori.get_node("Health")
@@ -86,6 +88,7 @@ func _check_flow() -> void:
 	var flow: FlowProbe = FlowProbe.new()
 	add_child(flow)
 	var room: Node2D = LEVEL.instantiate() as Node2D
+	room.set(&"spawn_shooters", false)  # Route checks: no spore shots to dodge.
 	add_child(room)
 	room.set("_active_flow", flow)
 	var ori: Player = room.get("_player")

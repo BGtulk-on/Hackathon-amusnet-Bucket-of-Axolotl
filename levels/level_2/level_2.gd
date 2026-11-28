@@ -23,11 +23,22 @@ const PLATFORMS: Array[Rect2] = [
 	Rect2(975, 210, 88, 13), Rect2(975, 325, 88, 13), Rect2(987, 445, 88, 13),
 ]
 const SPIKES: Rect2 = Rect2(700, 267, 130, 43)
+const SPORE_MUSHROOM_PATH: String = "res://levels/obstacles/spore_mushroom.tscn"
+## Spore mushrooms at the foot of each step and wall: [floor position, direction, delay].
+const SHOOTERS: Array[Array] = [
+	[Vector2(365, 260), 1, 0.0],
+	[Vector2(612, 310), 1, 1.1],
+	[Vector2(1165, 310), -1, 0.5],
+	[Vector2(1165, 560), -1, 0.0],
+	[Vector2(668, 610), -1, 1.2],
+]
 const LOWER_ROUTE_HINT: String = "Level 2 · Climb the lower stairs"
 const WALL_JUMP_HINT: String = "Hold toward the pillar until you slide, then jump again"
 const EXIT_HINT: String = "Clear the spikes and follow the upper stairs to the gate"
 
 @export var spawn_position: Vector2 = Vector2(142.0, 634.0)
+## Off only for route tests that walk Ori through without dodging.
+@export var spawn_shooters: bool = true
 
 var _player: Player
 var _vitality: Label
@@ -56,6 +67,21 @@ func _ready() -> void:
 	_on_health_changed(health.current, health.max_health)
 	_add_trigger(Rect2(EXIT - Vector2(19, 46), Vector2(38, 44)), _on_exit_entered)
 	_add_spikes()
+	if spawn_shooters:
+		_add_shooters()
+	var vision: LimitedVision = LimitedVision.new()
+	vision.name = &"LimitedVision"
+	add_child(vision)
+
+
+func _add_shooters() -> void:
+	var scene: PackedScene = load(SPORE_MUSHROOM_PATH)
+	for entry: Array in SHOOTERS:
+		var shooter: SporeMushroom = scene.instantiate() as SporeMushroom
+		shooter.position = entry[0]
+		shooter.direction = entry[1]
+		shooter.first_shot_delay = entry[2]
+		add_child(shooter)
 
 
 func _add_spikes() -> void:
@@ -213,6 +239,7 @@ func _on_health_changed(current: int, maximum: int) -> void:
 
 func _build_hud() -> void:
 	var ui: CanvasLayer = CanvasLayer.new()
+	ui.layer = 2
 	add_child(ui)
 	_vitality = Label.new()
 	_vitality.position = Vector2(106, 30)
@@ -225,16 +252,8 @@ func _build_hud() -> void:
 	_hint.text = LOWER_ROUTE_HINT
 	_hint.add_theme_color_override(&"font_color", Color("#f3ddd0"))
 	ui.add_child(_hint)
-	CaveRoomEffects.add_controls(ui)
 
 
 func _draw() -> void:
 	for platform: Rect2 in PLATFORMS:
 		draw_texture_rect(PLATFORM_ART, Rect2(platform.position, Vector2(platform.size.x, 26)), false)
-	var crown: Vector2 = EXIT - Vector2(0, 45)
-	draw_rect(Rect2(EXIT - Vector2(23, 45), Vector2(46, 45)), Color("#271e31"))
-	draw_arc(crown, 23.0, PI, TAU, 30, Color("#8db8bc"), 3.0, true)
-	for side: float in [-1.0, 1.0]:
-		draw_line(crown + Vector2(side * 23.0, 0), EXIT + Vector2(side * 23.0, 0),
-			Color("#8db8bc"), 3.0, true)
-	draw_circle(crown + Vector2(0, 10), 6.0, Color("#add7d2"), true, -1.0, true)

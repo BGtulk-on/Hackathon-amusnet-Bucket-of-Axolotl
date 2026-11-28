@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/obstacles/spore_mushroom.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/environments/modular/details/mushrooms/glowing_mushroom_41.png" id="2_cap"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_lit"]
+light_mode = 1
+
+[node name="SporeMushroom" type="Node2D"]
+script = ExtResource("1_script")
+
+[node name="Cap" type="Sprite2D" parent="."]
+modulate = Color(0.75, 0.95, 0.9, 1)
+material = SubResource("CanvasItemMaterial_lit")
+position = Vector2(0, -23)
+scale = Vector2(0.55, 0.55)
+texture = ExtResource("2_cap")
