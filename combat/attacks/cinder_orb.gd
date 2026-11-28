@@ -10,7 +10,6 @@ const HOMING_TIME: float = 0.78
 const BLUE_LIFETIME: float = 3.5
 const TURN_RATE: float = 2.15
 const PURPLE_TURN_GAIN: float = 0.9
-const VIOLET: Color = Color("#d9a0ff")
 # Fits for the painted balls in cinder_orb_frames.tres; the blue fit lives on the Sprite node.
 const BLUE_ART_SCALE: float = 0.8
 const BLUE_ART_OFFSET: Vector2 = Vector2(-4, 11)
@@ -20,7 +19,6 @@ const PURPLE_ART_OFFSET: Vector2 = Vector2(-14, 8)
 var _boss: Node2D
 var _target: Node2D
 var _heading: Vector2
-var _last_position: Vector2
 var _age: float = 0.0
 var _return_age: float = 0.0
 var _speed_scale: float = 1.0
@@ -35,7 +33,6 @@ var _spent: bool = false
 func launch(origin: Vector2, boss: Node2D, target: Node2D, purple: bool = false,
 		speed_scale: float = 1.0) -> void:
 	global_position = origin
-	_last_position = origin
 	_boss = boss
 	_target = target
 	_relentless = purple
@@ -84,7 +81,6 @@ func _physics_process(delta: float) -> void:
 	if _spent or not is_instance_valid(_boss) or expired:
 		queue_free()
 		return
-	_last_position = global_position
 
 	if _reflected:
 		_return_age += delta
@@ -104,7 +100,6 @@ func _physics_process(delta: float) -> void:
 			var desired_angle: float = global_position.angle_to_point(_target_center())
 			_heading = Vector2.from_angle(rotate_toward(_heading.angle(), desired_angle, delta * turn))
 		global_position += _heading * ORB_SPEED * _speed_scale * delta
-	queue_redraw()
 
 
 func _on_body_entered(body: Node2D) -> void:
@@ -137,11 +132,3 @@ func _reflect_from(area: Area2D) -> void:
 		striker = striker.get_parent()
 	if striker != null and striker.has_method(&"reward_timed_reflection"):
 		striker.call(&"reward_timed_reflection")
-
-
-func _draw() -> void:
-	var color: Color = VIOLET if _relentless else Color("#82e4ff")
-	if _reflected:
-		color = Color("#ffcf70")
-	var motion: Vector2 = to_local(_last_position).normalized()
-	draw_line(motion * 37.0, Vector2.ZERO, Color(color, 0.35), 10.0, true)

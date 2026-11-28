@@ -385,8 +385,10 @@ func _choose_attack() -> Attack:
 		candidates.append(Attack.ORB)
 		if absf(target_position.x) > 430.0:
 			candidates.append(Attack.ORB)
+		# The purple orb shows up now and then from the start, and often once Eclipse is desperate.
+		candidates.append(Attack.DELAYED_ORB)
 		if is_desperate():
-			candidates.append(Attack.DELAYED_ORB)
+			candidates.append_array([Attack.DELAYED_ORB, Attack.DELAYED_ORB])
 	# The hand from the earth only steals floor under a grounded player clear of Eclipse's own
 	# ground; it is the only attack that comes out of the floor.
 	if _attack != Attack.STEAL and target_position.y >= -80.0 \

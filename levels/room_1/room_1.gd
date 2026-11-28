@@ -99,13 +99,6 @@ func _add_cave_dressing() -> void:
 		Rect2(720, 755, 102, 18), Rect2(1057, 751, 106, 18),
 		Rect2(446, 420, 87, 16), Rect2(931, 419, 86, 15), Rect2(782, 323, 63, 17),
 	]
-	detail.mushrooms = [
-		Vector3(83, 768, 17), Vector3(188, 768, 21), Vector3(319, 768, 24),
-		Vector3(512, 768, 22), Vector3(688, 768, 16), Vector3(805, 768, 20),
-		Vector3(953, 768, 26), Vector3(1176, 768, 21), Vector3(1271, 768, 16),
-		Vector3(318, 432, 15), Vector3(501, 432, 19), Vector3(761, 432, 13),
-		Vector3(969, 432, 17), Vector3(365, 240, 12), Vector3(832, 336, 13),
-	]
 	add_child(detail)
 
 
