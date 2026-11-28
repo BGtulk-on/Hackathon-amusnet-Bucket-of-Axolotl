@@ -65,8 +65,6 @@ func _ready() -> void:
 func _draw() -> void:
 	for index: int in range(pillars.size()):
 		draw_texture_rect(PILLARS[index % PILLARS.size()], pillars[index], false, stone_tint)
-	for index: int in range(roots.size()):
-		draw_texture_rect(VINES[index % VINES.size()], roots[index], false, plant_tint)
 	for bounds: Rect2 in rubble:
 		draw_texture_rect(RUBBLE, bounds, false, stone_tint)
 	for bounds: Rect2 in moss:

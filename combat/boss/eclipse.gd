@@ -10,22 +10,23 @@ signal floor_stolen(global_x: float, half_width: float)
 
 enum Phase {
 	INTRO, REST, JAB_WINDUP, JAB, CAST, ORB, RECOVER, STAGGERED, DEFEATED,
-	ECHO_WINDUP, SWEEP_WINDUP, SWEEP,
-	FEINT, STEAL_WINDUP, STEAL,
+	FAULT_WINDUP, FAULT, SWEEP_WINDUP, SWEEP, STEAL_WINDUP, STEAL,
 }
-enum Attack { JAB, ORB, DOUBLE_JAB, DELAYED_ORB, SWEEP, FEINT, STEAL }
+enum Attack { JAB, ORB, DELAYED_ORB, FAULT, STEAL, SWEEP }
 
 const ORB_SCENE: PackedScene = preload("res://combat/attacks/cinder_orb.tscn")
+const VULNERABLE_OUTLINE_SHADER: Shader = preload("res://combat/boss/vulnerable_outline.gdshader")
+const EMERGE_DURATION: float = 1.35
 const CROWN: Vector2 = Vector2(0, -287)
 const REACH: float = 618.0
 const LOCK_TIME: float = 0.48
-# The whip arm grows from the shoulder stub of the no-left-arm painting
-# (whip_arm/boss_body_no_left_arm*.png). The thrust leaves from here.
-const LEFT_SHOULDER: Vector2 = Vector2(-55, -178)
+# The whip arm grows from behind the shoulder stub of the no-left-arm painting
+# (whip_arm/boss_body_no_left_arm*.png), tucked slightly inside the torso so the base never shows.
+const LEFT_SHOULDER: Vector2 = Vector2(-42, -181)
 # Shoulder stubs of the fully armless painting (stretched arms/boss_body.png), used while both
-# arms act: the sweep and the right weak points.
-const ARMLESS_LEFT_SHOULDER: Vector2 = Vector2(-58, -212)
-const RIGHT_SHOULDER: Vector2 = Vector2(66, -218)
+# arms act (Sweep), tucked inside the torso behind Body.
+const ARMLESS_LEFT_SHOULDER: Vector2 = Vector2(-52, -214)
+const RIGHT_SHOULDER: Vector2 = Vector2(54, -220)
 # The whip's resting curve hangs out to the left like the old painted blade arm; the right arm's
 # rest copies the idle painting's raised hand.
 const LEFT_REST_JOINT: Vector2 = Vector2(-150, -205)
@@ -34,13 +35,23 @@ const RIGHT_REST_JOINT: Vector2 = Vector2(122, -292)
 const RIGHT_REST_TIP: Vector2 = Vector2(128, -380)
 const JAB_ROOT: Vector2 = LEFT_SHOULDER
 const JAB_WIDTH: float = 34.0
+# The Fault column matches the painted floor arm's shaft (FloorArm node, 1.3x scale).
+const FAULT_HALF_WIDTH: float = 30.0
+const FAULT_HEIGHT: float = 320.0
+const FAULT_LOCK_TIME: float = 0.63
+const FLOOR_ARM_FRAME_TIME: float = 0.1
 const STEAL_SINK_FRAME_TIME: float = 0.1
 # Tile Steal: a hand rises from the floor where the player stands, then tears out 3 tiles of it.
 # It never reaches under Eclipse: the rubble at its feet spans about 130 px either side.
 const STEAL_FRAMES: SpriteFrames = preload("res://combat/boss/tile_steal_frames.tres")
 const STEAL_HALF_WIDTH: float = 60.0
 const STEAL_MIN_DISTANCE: float = 130.0 + STEAL_HALF_WIDTH
-const STEAL_HAND_SCALE: float = 0.9
+const STEAL_HAND_SCALE: float = 0.8
+# In the 182x362 tile_steal frames, the hook's inner grip sits near y = 140 (41 px above centre),
+# so offsetting by +41 puts the hook right over the top lip of the floor (y = 0) while the arm
+# extends down across the floor slab.
+const STEAL_HAND_OFFSET_Y: float = 41.0
+const STEAL_DRAG_DISTANCE: float = 150.0
 # Hand frames: 0-3 rise, 4-8 grip, 9-10 sink back.
 const STEAL_RISE: int = 4
 const STEAL_GRIP_END: int = 9
@@ -107,8 +118,8 @@ var _contact_shape: ConvexPolygonShape2D = ConvexPolygonShape2D.new()
 var _opening_attacks: int = 0
 var _attack: Attack = Attack.JAB
 var _random: RandomNumberGenerator = RandomNumberGenerator.new()
-var _echo_pending: bool = false
 var _late_pattern_shown: bool = false
+var _fault_x: float
 var _steal_x: float
 var _steal_hand: AnimatedSprite2D
 var _landed_hit: bool = false
@@ -122,8 +133,6 @@ var _right_pose: PackedVector2Array = PackedVector2Array()
 var _pose_target: PackedVector2Array = PackedVector2Array()
 var _armless: bool = false
 var _right_returning: bool = false
-var _left_cap: JointCap
-var _right_cap: JointCap
 var _magic_hurt: Array[CollisionShape2D] = []
 var _strikes: Array[Rect2] = []
 var _strike_index: int = 0
@@ -131,7 +140,11 @@ var _has_spear: bool = false
 var _orb: CinderOrb
 var _clock: float = 0.0
 var _hurt_flash: float = 0.0
+var _vulnerable_glow: float = 0.0
+var _outline_material: ShaderMaterial
 var _started: bool = false
+var _submerged: bool = false
+var _emerge_burst_spawned: bool = false
 
 # The spike frames rotated so each frame's base (bottom edge) starts the WhipArm line.
 static var _whip_textures: Array[Texture2D] = []
@@ -140,14 +153,16 @@ static var _whip_textures: Array[Texture2D] = []
 @onready var _body: AnimatedSprite2D = $Body
 @onready var _whip_arm: Line2D = $WhipArm
 @onready var _magic_arm: Line2D = $MagicArm
+@onready var _floor_arm: AnimatedSprite2D = $FloorArm
 @onready var _cast_ball: AnimatedSprite2D = $CastBall
 
 
 func _ready() -> void:
 	_random.randomize()
 	# The painted art draws behind this node.
-	for art: CanvasItem in [_whip_arm, _magic_arm, _body, _cast_ball]:
+	for art: CanvasItem in [_whip_arm, _magic_arm, _body, _floor_arm, _cast_ball]:
 		art.show_behind_parent = true
+	_setup_vulnerable_outline()
 	_load_whip_textures()
 	_build_arm_hurt_shapes()
 	_build_joints()
@@ -158,6 +173,8 @@ func _ready() -> void:
 	_report_health()
 	if start_automatically:
 		start_intro()
+	else:
+		_set_submerged(true)
 
 
 func _fit_rooted_body() -> void:
@@ -215,9 +232,13 @@ func start_intro() -> void:
 	if _started or not is_node_ready():
 		return
 	_started = true
+	_submerged = false
+	_emerge_burst_spawned = false
+	$RootedBody/CollisionShape2D.set_deferred(&"disabled", true)
 	_opening_attacks = 0
 	_late_pattern_shown = false
-	_enter(Phase.INTRO, 1.15)
+	_enter(Phase.INTRO, EMERGE_DURATION)
+	_emit_event(&"camera_shake_requested", [10.0, 0.70])
 
 
 func stop_attacks() -> void:
@@ -261,10 +282,6 @@ func is_desperate() -> bool:
 	return current_health * 2 <= max_health
 
 
-func has_follow_up() -> bool:
-	return _echo_pending
-
-
 func is_delayed_cast() -> bool:
 	return _attack == Attack.DELAYED_ORB
 
@@ -286,30 +303,40 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	_hurt_flash = maxf(0.0, _hurt_flash - delta)
 	queue_redraw()
-	_update_visuals(delta)
 	if not _started or _phase == Phase.DEFEATED:
+		_update_visuals(delta)
 		return
 	if not is_instance_valid(_target):
 		_target = get_tree().get_first_node_in_group(&"player") as Node2D
 	if not is_instance_valid(_target):
+		_update_visuals(delta)
 		return
 
-	if challenge_mode:
+	if challenge_mode and _phase != Phase.INTRO:
 		_check_contact(delta)
 		if not _started:
+			_update_visuals(delta)
 			return
 	_remaining = maxf(_remaining - delta, 0.0)
 	match _phase:
-		Phase.JAB_WINDUP, Phase.ECHO_WINDUP:
+		Phase.JAB_WINDUP:
 			if _remaining > LOCK_TIME:
 				_aim_jab()
 		Phase.JAB:
 			if not _landed_hit:
 				_check_jab_hit()
+		Phase.FAULT_WINDUP:
+			if _remaining > FAULT_LOCK_TIME:
+				_aim_fault()
+		Phase.FAULT:
+			if not _landed_hit:
+				_check_attack_hit(Vector2(FAULT_HALF_WIDTH * 2.0, FAULT_HEIGHT),
+					Transform2D(0.0, Vector2(_fault_x, -FAULT_HEIGHT * 0.5)), _attack_damage())
 		Phase.SWEEP:
 			_check_pattern()
 	if _started and _remaining <= 0.0:
 		_advance_phase()
+	_update_visuals(delta)
 
 
 func _advance_phase() -> void:
@@ -318,20 +345,18 @@ func _advance_phase() -> void:
 			_enter(Phase.REST, _random.randf_range(0.40, 0.79) if challenge_mode else 1.3)
 		Phase.REST:
 			_begin_attack(_choose_attack())
-		Phase.FEINT:
-			_aim_jab()
-			_enter(Phase.JAB_WINDUP, _random.randf_range(0.66, 0.97))
-		Phase.JAB_WINDUP, Phase.ECHO_WINDUP:
+		Phase.JAB_WINDUP:
 			_landed_hit = false
 			_enter(Phase.JAB, 0.19)
 			_emit_event(&"camera_shake_requested", [3.0, 0.14])
 		Phase.JAB:
-			if _echo_pending:
-				_echo_pending = false
-				_aim_jab()
-				_enter(Phase.ECHO_WINDUP, 0.72 if challenge_mode else 0.83)
-			else:
-				_open_window(Phase.RECOVER, 1.95)
+			_open_window(Phase.RECOVER, 1.95)
+		Phase.FAULT_WINDUP:
+			_landed_hit = false
+			_enter(Phase.FAULT, 0.26)
+			_emit_event(&"camera_shake_requested", [5.0, 0.18])
+		Phase.FAULT:
+			_open_window(Phase.RECOVER, 2.05)
 		Phase.STEAL_WINDUP:
 			_enter(Phase.STEAL, 0.45)
 			floor_stolen.emit(to_global(Vector2(_steal_x, 0.0)).x, STEAL_HALF_WIDTH * absf(global_scale.x))
@@ -364,14 +389,12 @@ func _choose_attack() -> Attack:
 		return Attack.JAB if _opening_attacks == 1 else Attack.ORB
 
 	var target_position: Vector2 = to_local(_target_center())
-	var can_jab: bool = (challenge_mode and _opening_attacks == 0) or \
-		not _attack in [Attack.JAB, Attack.DOUBLE_JAB, Attack.FEINT]
+	var can_jab: bool = (challenge_mode and _opening_attacks == 0) or _attack != Attack.JAB
 	var can_cast: bool = _attack != Attack.ORB and _attack != Attack.DELAYED_ORB
 	if not challenge_mode and is_desperate() and not _late_pattern_shown:
 		_late_pattern_shown = true
-		if can_jab and (not can_cast or absf(target_position.x) < 385.0):
-			return Attack.DOUBLE_JAB
-		return Attack.DELAYED_ORB
+		if can_cast:
+			return Attack.DELAYED_ORB
 
 	var candidates: Array[Attack] = []
 	if can_jab:
@@ -379,8 +402,6 @@ func _choose_attack() -> Attack:
 		# An elevated player is exposed to the thrust and safe from a ground strike.
 		if target_position.y < -110.0:
 			candidates.append(Attack.JAB)
-		if is_desperate():
-			candidates.append(Attack.DOUBLE_JAB)
 	if can_cast:
 		candidates.append(Attack.ORB)
 		if absf(target_position.x) > 430.0:
@@ -389,16 +410,14 @@ func _choose_attack() -> Attack:
 		candidates.append(Attack.DELAYED_ORB)
 		if is_desperate():
 			candidates.append_array([Attack.DELAYED_ORB, Attack.DELAYED_ORB])
-	# The hand from the earth only steals floor under a grounded player clear of Eclipse's own
-	# ground; it is the only attack that comes out of the floor.
+	if _attack != Attack.FAULT and target_position.y >= -80.0:
+		candidates.append_array([Attack.FAULT, Attack.FAULT])
+	# The hand from the earth steals floor under a grounded player clear of Eclipse's own ground.
 	if _attack != Attack.STEAL and target_position.y >= -80.0 \
 			and absf(target_position.x) >= STEAL_MIN_DISTANCE:
-		candidates.append_array([Attack.STEAL, Attack.STEAL])
-	if challenge_mode:
-		if can_jab:
-			candidates.append(Attack.FEINT)
-		if _attack != Attack.SWEEP:
-			candidates.append(Attack.SWEEP)
+		candidates.append(Attack.STEAL)
+	if _attack != Attack.SWEEP:
+		candidates.append(Attack.SWEEP)
 	return candidates[_random.randi_range(0, candidates.size() - 1)]
 
 
@@ -406,16 +425,15 @@ func _begin_attack(attack: Attack) -> void:
 	_attack = attack
 	if challenge_mode:
 		_opening_attacks += 1
-	_echo_pending = attack == Attack.DOUBLE_JAB
 	match attack:
-		Attack.FEINT:
-			_aim_jab()
-			_enter(Phase.FEINT, _random.randf_range(0.30, 0.58))
-		Attack.JAB, Attack.DOUBLE_JAB:
+		Attack.JAB:
 			_aim_jab()
 			_enter(Phase.JAB_WINDUP, _random.randf_range(0.75, 1.04) if challenge_mode else 0.94)
 		Attack.ORB, Attack.DELAYED_ORB:
 			_enter(Phase.CAST, _random.randf_range(0.73, 1.17) if challenge_mode else 1.02)
+		Attack.FAULT:
+			_aim_fault()
+			_enter(Phase.FAULT_WINDUP, 0.96 if challenge_mode else 1.05)
 		Attack.SWEEP:
 			_begin_sweep()
 		Attack.STEAL:
@@ -469,9 +487,7 @@ func _check_limb_paths(paths: Array[PackedVector2Array], width: float) -> void:
 
 
 func _attack_damage() -> int:
-	if cataclysm:
-		return 6
-	return 3 if challenge_mode else 2
+	return 2
 
 
 func _check_contact(delta: float) -> void:
@@ -524,6 +540,10 @@ func _check_jab_hit() -> void:
 		return
 	var center: Vector2 = JAB_ROOT + _direction * length * 0.5
 	_check_attack_hit(Vector2(length, JAB_WIDTH), Transform2D(_direction.angle(), center), _attack_damage())
+
+
+func _aim_fault() -> void:
+	_fault_x = to_local(_target_center()).x
 
 
 func _check_attack_hit(size: Vector2, local_transform: Transform2D, damage: int) -> void:
@@ -584,6 +604,13 @@ func _emit_event(event: StringName, arguments: Array) -> void:
 
 
 func _update_visuals(delta: float) -> void:
+	if _submerged:
+		for node: CanvasItem in [_body, _whip_arm, _magic_arm, _floor_arm, _cast_ball]:
+			if node != null:
+				node.visible = false
+		return
+	var emerging: bool = _phase == Phase.INTRO
+	_body.visible = true
 	var fallen: bool = _phase == Phase.DEFEATED
 	var sweeping: bool = _phase in [Phase.SWEEP_WINDUP, Phase.SWEEP]
 	if sweeping:
@@ -595,7 +622,10 @@ func _update_visuals(delta: float) -> void:
 	if _right_returning and not sweeping and _right_settled():
 		_right_returning = false
 	var armless: bool = _armless
-	if fallen:
+	var idle_pose: bool = _uses_idle_animation(armless)
+	if emerging:
+		_update_emerge_visuals()
+	elif fallen:
 		_show_body_frame(&"body_no_left", 0)
 	elif _phase == Phase.CAST and _remaining <= CAST_DROP:
 		_show_body_frame(&"idle", 0)
@@ -604,6 +634,9 @@ func _update_visuals(delta: float) -> void:
 		_show_body_frame(&"cast_purple" if is_delayed_cast() else &"cast_blue", floori(progress * 8.0))
 	elif armless:
 		_show_body_frame(&"body", 0)
+	elif idle_pose:
+		if _body.animation != &"idle" or not _body.is_playing():
+			_body.play(&"idle")
 	elif _body.animation != &"body_no_left" or not _body.is_playing():
 		_body.play(&"body_no_left")
 
@@ -615,13 +648,67 @@ func _update_visuals(delta: float) -> void:
 	tint = tint.lerp(Color(2.2, 2.2, 2.2), _hurt_flash / 0.18)
 	for art: CanvasItem in [_body, _whip_arm, _magic_arm]:
 		art.modulate = tint
-	_update_whip()
+	_update_vulnerable_outline(delta)
+	_update_whip(idle_pose)
 	_update_magic_arm(armless)
-	_fit_arm_hurt(_whip_hurt, _whip_arm, _whip_arm.visible)
+	if emerging:
+		_whip_arm.visible = false
+		_magic_arm.visible = false
+	_fit_arm_hurt(_whip_hurt, _whip_arm, not emerging and _phase != Phase.CAST)
 	# The right arm is either drawn (Crosslash) or painted raised on the body; both can be struck.
-	_fit_arm_hurt(_magic_hurt, _magic_arm, true)
+	_fit_arm_hurt(_magic_hurt, _magic_arm, not emerging)
+	_update_floor_arm()
 	_update_steal_hand()
 	_update_cast_ball()
+
+
+func _uses_idle_animation(armless: bool) -> bool:
+	if armless or _phase == Phase.DEFEATED or _phase == Phase.CAST:
+		return false
+	if _phase in [Phase.INTRO, Phase.REST, Phase.ORB, Phase.STAGGERED]:
+		return true
+	if _phase == Phase.RECOVER:
+		var jab_recoil: bool = _attack == Attack.JAB and _duration - _remaining < 0.22
+		return not jab_recoil
+	return false
+
+
+func _set_submerged(submerged: bool) -> void:
+	_submerged = submerged
+	$RootedBody/CollisionShape2D.set_deferred(&"disabled", submerged)
+
+
+## Plays the hand-drawn emerge frame sequence on _body during Phase.INTRO.
+func _update_emerge_visuals() -> void:
+	var progress: float = clampf((_duration - _remaining) / maxf(_duration, 0.001), 0.0, 1.0)
+	var frame_count: int = _body.sprite_frames.get_frame_count(&"emerge")
+	var frame_idx: int = mini(floori(progress * float(frame_count)), frame_count - 1)
+	_show_body_frame(&"emerge", frame_idx)
+	if not _emerge_burst_spawned and progress >= 0.45:
+		_emerge_burst_spawned = true
+		_emit_event(&"camera_shake_requested", [22.0, 0.85])
+		var parent_node: Node = get_parent()
+		if parent_node != null:
+			CombatBurst.spawn(parent_node, global_position, Color("#8a2b3e"), 104.0 * absf(global_scale.x), 0.72, true)
+			CombatBurst.spawn(parent_node, global_position, Color("#565b6b"), 82.0 * absf(global_scale.x), 0.56, true)
+	if progress >= 0.70:
+		$RootedBody/CollisionShape2D.set_deferred(&"disabled", false)
+
+
+func _setup_vulnerable_outline() -> void:
+	_outline_material = ShaderMaterial.new()
+	_outline_material.shader = VULNERABLE_OUTLINE_SHADER
+	for art: CanvasItem in [_body, _whip_arm, _magic_arm, _magic_arm.get_node("Tip") as CanvasItem]:
+		art.material = _outline_material
+
+
+func _update_vulnerable_outline(delta: float) -> void:
+	if _outline_material == null:
+		return
+	var target: float = 1.0 if is_vulnerable() else 0.0
+	_vulnerable_glow = move_toward(_vulnerable_glow, target, delta * 7.5)
+	var pulse: float = 0.78 + 0.22 * sin(_clock * 8.0)
+	_outline_material.set_shader_parameter(&"glow_strength", _vulnerable_glow * pulse)
 
 
 ## Throws the painted ball from the raised hand down to where CinderOrb launches, shrinking it to
@@ -650,21 +737,9 @@ func _show_body_frame(animation: StringName, frame: int) -> void:
 
 
 func _build_joints() -> void:
-	# The whip grows out over the shoulder stub, with a cap over its straight-cut base; the
-	# right cap sits over the body but under the drawn right arm. Draw order:
-	# Body, WhipArm, LeftShoulderCap, RightShoulderCap, MagicArm.
-	move_child(_whip_arm, _body.get_index())
-	_left_cap = JointCap.new()
-	_left_cap.name = &"LeftShoulderCap"
-	add_child(_left_cap)
-	move_child(_left_cap, _whip_arm.get_index() + 1)
-	_right_cap = JointCap.new()
-	_right_cap.name = &"RightShoulderCap"
-	_right_cap.color = Color(0.11, 0.12, 0.15)
-	add_child(_right_cap)
-	move_child(_right_cap, _magic_arm.get_index())
-	for cap: CanvasItem in [_left_cap, _right_cap]:
-		cap.show_behind_parent = true
+	# Draw both arms behind Body so their bases tuck cleanly under the painted shoulder stubs.
+	move_child(_whip_arm, 0)
+	move_child(_magic_arm, 0)
 	# The claw grows to the shaft's painted thickness and its base tucks over the shaft's end.
 	var claw: Sprite2D = _magic_arm.get_node("Tip")
 	claw.centered = false
@@ -677,7 +752,7 @@ func _ease_poses(delta: float) -> void:
 	var target_right: PackedVector2Array = PackedVector2Array([_pose_target[4], _pose_target[5]])
 	var weight: float = 1.0 - exp(-POSE_EASE * delta)
 	var strike: bool = _phase == Phase.JAB or (_phase == Phase.RECOVER
-		and _attack in [Attack.JAB, Attack.DOUBLE_JAB] and _duration - _remaining < 0.22)
+		and _attack == Attack.JAB and _duration - _remaining < 0.22)
 	_left_pose = _blend_pose(_left_pose, target_left, 1.0 if strike else weight)
 	_right_pose = _blend_pose(_right_pose, target_right, weight)
 
@@ -724,13 +799,15 @@ static func _load_whip_textures() -> void:
 		_whip_textures.append(ImageTexture.create_from_image(image))
 
 
-## The left arm is always the painted spike growing out of the shoulder stub, except while a
-## cast painting shows its own left arm.
-func _update_whip() -> void:
-	var cast_painting: bool = _phase == Phase.CAST
-	_whip_arm.visible = not cast_painting
-	_left_cap.visible = not cast_painting
-	if cast_painting:
+## The left arm is the painted spike growing out of the shoulder stub while attacking; when idle
+## or casting, the body painting carries its own left arm.
+func _update_whip(idle_pose: bool) -> void:
+	var hide_whip: bool = _phase == Phase.CAST or idle_pose
+	_whip_arm.visible = not hide_whip
+	if hide_whip:
+		if idle_pose:
+			_whip_arm.set_meta(&"hurt_points", _limb_points(LEFT_SHOULDER, LEFT_REST_JOINT, LEFT_REST_TIP))
+			_whip_arm.set_meta(&"hurt_radius", 15.0)
 		return
 	var points: PackedVector2Array
 	if _sweep_active():
@@ -741,9 +818,6 @@ func _update_whip() -> void:
 	else:
 		points = _arm_curve(_pose_target[0], _left_pose)
 	_set_whip(points, _whip_frame())
-	_left_cap.position = points[0]
-	# The painted shaft is 18 of the frame's 128 px; the cap covers its straight-cut base.
-	_left_cap.radius = _whip_arm.width * 9.0 / 128.0 + 1.0
 
 
 func _whip_frame() -> int:
@@ -753,7 +827,7 @@ func _whip_frame() -> int:
 		# The painted spike grows with the hitbox over the jab's extension.
 		var grown: float = clampf((_duration - _remaining) / 0.065, 0.0, 1.0)
 		return WHIP_RISE[mini(WHIP_RISE.size() - 1, floori(grown * WHIP_RISE.size()))]
-	if _phase == Phase.RECOVER and _attack in [Attack.JAB, Attack.DOUBLE_JAB] \
+	if _phase == Phase.RECOVER and _attack == Attack.JAB \
 			and _duration - _remaining < 0.22:
 		return WHIP_HOLD[1 + mini(2, floori((_duration - _remaining) / 0.22 * 3.0))]
 	if _phase in [Phase.INTRO, Phase.REST, Phase.ORB, Phase.RECOVER, Phase.STAGGERED]:
@@ -777,7 +851,6 @@ func _set_whip(points: PackedVector2Array, frame: int) -> void:
 
 
 func _update_magic_arm(armless: bool) -> void:
-	_right_cap.visible = armless
 	if not armless:
 		_magic_arm.visible = false
 		# The paintings carry the right arm raised; its hurt shape follows that curve.
@@ -794,8 +867,6 @@ func _update_magic_arm(armless: bool) -> void:
 	else:
 		points = _arm_curve(_pose_target[3], _right_pose)
 	_set_arm(_magic_arm, points, width)
-	_right_cap.position = points[0]
-	_right_cap.radius = width * 0.5 + 1.0
 
 
 func _set_arm(arm: Line2D, points: PackedVector2Array, hit_width: float) -> void:
@@ -827,28 +898,50 @@ func _build_steal_hand() -> void:
 	_steal_hand.sprite_frames = STEAL_FRAMES
 	_steal_hand.animation = &"steal"
 	_steal_hand.scale = Vector2.ONE * STEAL_HAND_SCALE
-	# The hand's base sits on the floor line.
-	_steal_hand.offset = Vector2(0, -STEAL_FRAMES.get_frame_texture(&"steal", 0).get_height() * 0.5)
-	_steal_hand.show_behind_parent = true
+	# Position the hook right over the top edge of the floor slab while the shaft spans below.
+	_steal_hand.offset = Vector2(0.0, STEAL_HAND_OFFSET_Y)
+	_steal_hand.z_index = 2
 	_steal_hand.visible = false
 	add_child(_steal_hand)
 
 
-## The hand rises through the wind-up, grips while the floor is torn out, then sinks back.
+## The hand rises up to hook over the top of the floor, grips and drags the floor downward,
+## then sinks out of view.
 func _update_steal_hand() -> void:
 	var frame: int = -1
+	var y_offset: float = 0.0
 	var elapsed: float = _duration - _remaining
-	var progress: float = elapsed / maxf(_duration, 0.001)
+	var progress: float = clampf(elapsed / maxf(_duration, 0.001), 0.0, 1.0)
 	if _phase == Phase.STEAL_WINDUP:
 		frame = mini(floori(progress * STEAL_RISE), STEAL_RISE - 1)
+		y_offset = lerpf(85.0, 0.0, ease(progress, 0.45))
 	elif _phase == Phase.STEAL:
 		frame = STEAL_RISE + mini(floori(progress * (STEAL_GRIP_END - STEAL_RISE)), STEAL_GRIP_END - STEAL_RISE - 1)
+		y_offset = lerpf(0.0, STEAL_DRAG_DISTANCE, ease(progress, 2.0))
 	elif _phase == Phase.RECOVER and _attack == Attack.STEAL:
 		frame = STEAL_GRIP_END + floori(elapsed / STEAL_SINK_FRAME_TIME)
+		y_offset = STEAL_DRAG_DISTANCE + elapsed * 180.0
 	_steal_hand.visible = frame >= 0 and frame < STEAL_FRAMES.get_frame_count(&"steal")
 	if _steal_hand.visible:
-		_steal_hand.position = Vector2(_steal_x, 0.0)
+		_steal_hand.position = Vector2(_steal_x, y_offset)
 		_steal_hand.frame = frame
+
+
+## Plays the floor arm in step with Fault: early telegraph once locked, rise while the column
+## hits, then retraction during recovery.
+func _update_floor_arm() -> void:
+	var frame: int = -1
+	if _phase == Phase.FAULT_WINDUP and _remaining <= FAULT_LOCK_TIME:
+		var warn_progress: float = 1.0 - _remaining / maxf(FAULT_LOCK_TIME, 0.001)
+		frame = mini(floori(warn_progress * 2.0), 1)
+	elif _phase == Phase.FAULT:
+		frame = mini(2 + floori((1.0 - _remaining / maxf(_duration, 0.001)) * 4.0), 5)
+	elif _phase == Phase.RECOVER and _attack == Attack.FAULT:
+		frame = 6 + floori((_duration - _remaining) / FLOOR_ARM_FRAME_TIME)
+	_floor_arm.visible = frame >= 0 and frame < _floor_arm.sprite_frames.get_frame_count(&"erupt")
+	if _floor_arm.visible:
+		_floor_arm.position = Vector2(_fault_x, 0.0)
+		_floor_arm.frame = frame
 
 
 ## Returns the jab limb's root, joint and tip, then the magic limb's root, joint and tip.
@@ -860,16 +953,18 @@ func _tentacle_pose() -> PackedVector2Array:
 	var jab_tip: Vector2 = LEFT_REST_TIP + Vector2(0, sin(_clock * 3.0) * 8.0)
 	var magic_joint: Vector2 = RIGHT_REST_JOINT + Vector2(cos(_clock * 3.0) * 4.0, 0)
 	var magic_tip: Vector2 = RIGHT_REST_TIP + Vector2(0, cos(_clock * 3.0) * 9.0)
-	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP]:
+	if _phase == Phase.JAB_WINDUP:
 		# The whip is cocked up beside the head, leaning away from the aim, then snaps forward.
 		jab_tip = JAB_ROOT + Vector2(-60, -195) - _direction * 40.0
 		jab_joint = JAB_ROOT + Vector2(-112, -62)
-	elif _phase == Phase.FEINT:
-		jab_tip = JAB_ROOT + Vector2(-52, -172) - _direction * 36.0
-		jab_joint = JAB_ROOT + Vector2(-104, -55)
 	elif _phase == Phase.JAB:
 		jab_tip = JAB_ROOT + _direction * _jab_extension()
 		jab_joint = JAB_ROOT
+	elif _phase in [Phase.FAULT_WINDUP, Phase.FAULT]:
+		var locked: bool = _phase == Phase.FAULT or _remaining <= FAULT_LOCK_TIME
+		var entry: float = clampf(_fault_x, -156.0, 156.0)
+		jab_tip = Vector2(entry, -5) if locked else Vector2(-150, -262)
+		jab_joint = Vector2(-150, -120)
 	elif _phase in [Phase.STEAL_WINDUP, Phase.STEAL]:
 		# The whip plunges into the floor while the hand rises where the player stands.
 		jab_tip = Vector2(clampf(_steal_x, -156.0, 156.0), -5)
@@ -880,7 +975,7 @@ func _tentacle_pose() -> PackedVector2Array:
 		jab_tip = Vector2(-118, -300)
 		magic_joint = Vector2(150, -255)
 		magic_tip = Vector2(122, -305)
-	elif _phase == Phase.RECOVER and _attack in [Attack.JAB, Attack.DOUBLE_JAB]:
+	elif _phase == Phase.RECOVER and _attack == Attack.JAB:
 		var recoil: float = maxf(1.0 - (_duration - _remaining) / 0.22, 0.0)
 		jab_tip = jab_tip.lerp(JAB_ROOT + _direction * REACH, recoil)
 		jab_joint = jab_joint.lerp(JAB_ROOT, recoil)

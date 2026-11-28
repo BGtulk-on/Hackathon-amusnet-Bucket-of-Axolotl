@@ -9,8 +9,12 @@ signal finished
 
 const HERO_POS: Vector2 = Vector2(330, 560)
 const HERO_CHEST: Vector2 = Vector2(345, 505)
-const SHOULDER: Vector2 = Vector2(905, 330)
-const ARM_SCALE: float = 1.6
+# Shoulder stub of boss_body_no_left_arm*.png in Boss local space (2.3x scale vs 1.85x in arena).
+const LEFT_SHOULDER: Vector2 = Vector2(-68.0, -221.0)
+const WHIP_FRAMES: SpriteFrames = preload("res://combat/boss/whip_arm_frames.tres")
+const WHIP_PAINTED_FRACTION: float = 0.86
+const WHIP_MIN_WIDTH: float = 180.0
+const WHIP_MAX_WIDTH: float = 300.0
 ## The butterfly enters past the top-right corner and settles in the exact centre
 ## of the screen.
 const VESPER_ENTER: Vector2 = Vector2(1340, 10)
@@ -20,6 +24,8 @@ const _FLOOR_ROW: int = 7
 const _TOP_TILE: Vector2i = Vector2i(1, 0)
 const _FILL_TILE: Vector2i = Vector2i(4, 0)
 
+static var _whip_textures: Array[Texture2D] = []
+
 ## Opened when the intro ends and nothing is listening to `finished` (e.g. when the
 ## main menu starts the game directly).
 @export_file("*.tscn") var next_scene_path: String = "res://narrative/cutscenes/butterfly_meeting.tscn"
@@ -28,17 +34,18 @@ var _done: bool = false
 var _time: float = 0.0
 var _shake: float = 0.0
 var _bound: bool = true
-var _arm_length: float = 0.0
+var _arm_progress: float = 0.0
+var _arm_frame: int = 5
+var _shoulder_cap: JointCap
 var _flash: WhiteFlash
 
 @onready var _stage: Node2D = $Stage
 @onready var _floor: TileMapLayer = $Stage/Floor
 @onready var _boss: Node2D = $Stage/Boss
+@onready var _boss_body: AnimatedSprite2D = $Stage/Boss/Body
+@onready var _whip_arm: Line2D = $Stage/Boss/WhipArm
 @onready var _eye_glow: Sprite2D = $Stage/Boss/EyeGlow
 @onready var _eye_light: PointLight2D = $Stage/Boss/EyeLight
-@onready var _arm: Node2D = $Stage/Arm
-@onready var _shaft: TextureRect = $Stage/Arm/Shaft
-@onready var _tip: Sprite2D = $Stage/Arm/Tip
 @onready var _hero: Node2D = $Stage/Hero
 @onready var _hero_sprite: AnimatedSprite2D = $Stage/Hero/Sprite
 @onready var _bind: Sprite2D = $Stage/Hero/Bind
@@ -51,11 +58,10 @@ var _flash: WhiteFlash
 
 func _ready() -> void:
 	_build_floor()
+	_load_whip_textures()
+	_build_shoulder_cap()
 	_hero.position = HERO_POS
-	_arm.position = SHOULDER
-	_arm.rotation = (HERO_CHEST - SHOULDER).angle()
-	_arm.scale = Vector2.ONE * ARM_SCALE
-	_set_arm_length(0.0)
+	_set_arm_progress(0.0)
 	_vesper.visible = false
 	_vesper.scale = Vector2.ZERO
 	_flash = WhiteFlash.new()
@@ -107,12 +113,14 @@ func _play() -> void:
 	if _done:
 		return
 	# The spear arm runs him through.
-	var reach: float = SHOULDER.distance_to(HERO_CHEST) / ARM_SCALE + 18.0
+	_boss_body.play(&"body_no_left")
+	_arm_frame = 5
 	var strike: Tween = create_tween()
-	strike.tween_method(_set_arm_length, 0.0, reach, 0.16).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	strike.tween_method(_set_arm_progress, 0.0, 1.0, 0.16).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	await strike.finished
 	_shake = 14.0
 	_burst.restart()
+	_hero_sprite.play(&"hurt")
 	_hero_sprite.modulate = Color(2.0, 0.5, 0.5)
 	_bound = false
 	_hero_sprite.position.x = 0.0
@@ -121,12 +129,12 @@ func _play() -> void:
 	if _done:
 		return
 	# The arm pulls back; he falls.
+	_arm_frame = 9
 	var retract: Tween = create_tween()
-	retract.tween_method(_set_arm_length, reach, 0.0, 0.4).set_trans(Tween.TRANS_SINE)
-	var fall: Tween = create_tween().set_parallel()
-	fall.tween_property(_hero_sprite, ^"rotation", -1.45, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	fall.tween_property(_hero_sprite, ^"position", Vector2(-6, -14), 0.7)
-	fall.tween_property(_hero_sprite, ^"modulate", Color(0.45, 0.42, 0.5), 0.9)
+	retract.tween_method(_set_arm_progress, 1.0, 0.0, 0.4).set_trans(Tween.TRANS_SINE)
+	retract.finished.connect(func() -> void: _boss_body.play(&"idle"))
+	_hero_sprite.play(&"die")
+	create_tween().tween_property(_hero_sprite, ^"modulate", Color(0.45, 0.42, 0.5), 0.9)
 	create_tween().tween_property(_eye_light, ^"energy", 0.8, 1.2)
 	create_tween().tween_property(_eye_glow, ^"scale", Vector2.ONE * 1.2, 1.2)
 	await _wait(1.2)
@@ -154,11 +162,46 @@ func _fly_in(t: float) -> void:
 	_vesper.position = a.lerp(b, t)
 
 
-func _set_arm_length(length: float) -> void:
-	_arm_length = length
-	_arm.visible = length > 1.0
-	_shaft.size.x = maxf(length - 40.0, 0.0)
-	_tip.position.x = maxf(length - 40.0, 0.0) + 31.0
+static func _load_whip_textures() -> void:
+	if not _whip_textures.is_empty():
+		return
+	for index: int in range(WHIP_FRAMES.get_frame_count(&"spike")):
+		var image: Image = WHIP_FRAMES.get_frame_texture(&"spike", index).get_image()
+		image.decompress()
+		image.rotate_90(CLOCKWISE)
+		_whip_textures.append(ImageTexture.create_from_image(image))
+
+
+func _build_shoulder_cap() -> void:
+	_shoulder_cap = JointCap.new()
+	_shoulder_cap.name = &"LeftShoulderCap"
+	_shoulder_cap.material = _whip_arm.material
+	_shoulder_cap.visible = false
+	_boss.add_child(_shoulder_cap)
+	_boss.move_child(_shoulder_cap, _whip_arm.get_index() + 1)
+
+
+func _set_arm_progress(progress: float) -> void:
+	_arm_progress = progress
+	var active: bool = progress > 0.01
+	_whip_arm.visible = active
+	_shoulder_cap.visible = active
+	if not active:
+		return
+	var target_local: Vector2 = _boss.to_local(HERO_CHEST)
+	var dir: Vector2 = LEFT_SHOULDER.direction_to(target_local)
+	var full_dist: float = LEFT_SHOULDER.distance_to(target_local) + 28.0
+	var tip: Vector2 = LEFT_SHOULDER + dir * (full_dist * progress)
+	var length: float = LEFT_SHOULDER.distance_to(tip)
+	var overshoot: float = length * (1.0 / WHIP_PAINTED_FRACTION - 1.0)
+	_whip_arm.points = PackedVector2Array([LEFT_SHOULDER, tip + dir * overshoot])
+	_whip_arm.width = clampf((length + overshoot) * 0.5, WHIP_MIN_WIDTH, WHIP_MAX_WIDTH)
+	var frame: int = _arm_frame
+	if _arm_frame == 5 and progress < 0.99:
+		frame = clampi(int(roundf(lerpf(1.0, 5.0, progress))), 1, 5)
+	_whip_arm.texture = _whip_textures[clampi(frame, 0, _whip_textures.size() - 1)]
+	_shoulder_cap.position = LEFT_SHOULDER
+	_shoulder_cap.radius = _whip_arm.width * 9.0 / 128.0 + 1.5
 
 
 func _finish() -> void:

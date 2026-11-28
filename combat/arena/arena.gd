@@ -9,14 +9,19 @@ const FLASHBACK_TIME: float = 4.0
 const TRIAL_DIRECT_DAMAGE_SCALE: float = 0.5
 const PRACTICE_PLAYER: Script = preload("res://combat/arena/practice_player.gd")
 const PRACTICE_ENEMY: PackedScene = preload("res://combat/enemy/ash_crawler.tscn")
+const BOSS_RESCUE_SCENE_PATH: String = "res://combat/arena/boss_rescue.tscn"
 const COLLAPSE_WARNING: float = 1.20
+const CaveRoof = preload("res://levels/level_3/cave_roof.gd")
+const CEILING_Y: float = 30.0
+const CEILING_CELL: int = 60
+const CEILING_COLS: int = 32
 
-@export var difficulty: Difficulty = Difficulty.ECLIPSE
+@export var difficulty: Difficulty = Difficulty.CATACLYSM
 @export var cinematic_intro: bool = true
 @export var opening_trial: bool = false
 @export var boss_scene: PackedScene
 @export var player_scene: PackedScene = preload("res://core/player/player.tscn")
-@export var boss_health: int = 24
+@export var boss_health: int = 48
 @export var challenge_mode: bool = true
 @export var has_spear: bool = false
 @export var practice_enemy: bool = false
@@ -27,14 +32,11 @@ const COLLAPSE_WARNING: float = 1.20
 var _boss: Eclipse
 var _player: Node2D
 var _enemy: Node2D
-var _practice_hud: Label
-var _boss_hp: ProgressBar
-var _player_hp: ProgressBar
-var _status: Label
-var _echo_status: Label
+var _heart_hud: HeartHud
+var _last_player_hp: int = -1
 var _finished: bool = false
 var _opening_cinematic: bool = false
-var _hud: CanvasLayer
+var _waiting_for_boss_trigger: bool = false
 var _layout_scale: float = 1.0
 # Layout units to canvas pixels (1.0 for a 1920x1080 layout in the challenge modes).
 var _layout_fit: Vector2 = Vector2.ONE
@@ -48,8 +50,6 @@ var _marked_island: int = -1
 var _marked_floor: int = -1
 var _collapse_timer: float = 4.0
 var _collapse_warning: bool = false
-var _collapse_status: Label
-var _interaction_hint: Label
 var _lifts: Array[ChamberLift] = []
 var _debris: Array[Rect2] = []
 var _debris_time: float = 0.0
@@ -60,6 +60,12 @@ var _pits: Array[Area2D] = []
 # modes), otherwise the arena itself (authored directly at the canvas size).
 var _layout: Node2D
 var _backdrop: TextureRect
+var _camera: Camera2D
+var _base_camera_zoom: Vector2 = Vector2.ONE
+var _shake_strength: float = 0.0
+var _shake_duration: float = 0.0
+var _shake_time_left: float = 0.0
+var _shake_last_usec: int = 0
 
 
 func _ready() -> void:
@@ -77,6 +83,7 @@ func _ready() -> void:
 	else:
 		_layout = self
 	_backdrop = find_child("Backdrop", true, false) as TextureRect
+	_setup_camera()
 	_setup_backdrop()
 	_setup_terrain()
 	_setup_hud()
@@ -89,8 +96,6 @@ func _ready() -> void:
 		_player.scale = Vector2.ONE * _layout_scale
 	_player.connect(&"health_changed", _on_player_health)
 	_player.connect(&"died", _on_player_died)
-	if _player.has_signal(&"echo_changed"):
-		_player.connect(&"echo_changed", _on_echo_changed)
 	add_child(_player)
 	if _player is ArenaOri:
 		var hp: Health = _player.get_node("Health")
@@ -106,21 +111,89 @@ func _ready() -> void:
 	if opening_trial:
 		_boss.direct_damage_scale = TRIAL_DIRECT_DAMAGE_SCALE
 	_boss.start_automatically = false
-	_boss.health_changed.connect(_on_boss_health)
 	_boss.died.connect(_on_boss_died)
 	_boss.phase_changed.connect(_on_phase_changed)
 	_boss.floor_stolen.connect(_on_floor_stolen)
 	_apply_consequences()
 	add_child(_boss)
 	if cinematic_intro:
-		_play_flashback()
+		_waiting_for_boss_trigger = true
 	else:
 		_boss.start_intro()
+	_setup_ceiling_spikes()
 
 	if practice_enemy:
 		_enemy = PRACTICE_ENEMY.instantiate() as Node2D
 		_enemy.position = _layout_point(Vector2(1530, 900))
 		add_child(_enemy)
+
+
+func _setup_ceiling_spikes() -> void:
+	var occupied: Dictionary[Vector2i, bool] = {}
+	for col: int in range(CEILING_COLS):
+		occupied[Vector2i(col, 0)] = true
+	var traps: Array[Vector3] = []
+	var roof: CaveRoof = CaveRoof.new()
+	roof.name = &"CaveRoof"
+	roof.position = Vector2(0.0, CEILING_Y - float(CEILING_CELL))
+	roof.z_index = -1
+	roof.set_terrain(occupied, CEILING_CELL, CEILING_COLS, traps)
+	_layout.add_child(roof)
+
+
+func _setup_camera() -> void:
+	_camera = find_child("PreviewCamera", true, false) as Camera2D
+	if _camera == null:
+		_camera = Camera2D.new()
+		_camera.name = &"ArenaCamera"
+		_camera.position = layout_size * 0.5
+		_layout.add_child(_camera)
+	_camera.ignore_rotation = false
+	_camera.make_current()
+	_base_camera_zoom = _camera.zoom
+	_shake_last_usec = Time.get_ticks_usec()
+	var events: Node = get_node_or_null("/root/Events")
+	if events != null and events.has_signal(&"camera_shake_requested"):
+		events.connect(&"camera_shake_requested", _on_camera_shake_requested)
+
+
+func _on_camera_shake_requested(strength: float, duration: float) -> void:
+	if strength <= 0.0 or duration <= 0.0:
+		return
+	var pixels: float = strength * 14.0 * _layout_scale if strength <= 1.0 else minf(strength * _layout_scale, 28.0 * _layout_scale)
+	var remaining: float = _shake_strength * (_shake_time_left / maxf(_shake_duration, 0.001)) if _shake_time_left > 0.0 else 0.0
+	_shake_strength = maxf(pixels, remaining)
+	_shake_duration = maxf(duration, _shake_time_left)
+	_shake_time_left = maxf(duration, _shake_time_left)
+
+
+func _process(_delta: float) -> void:
+	var now: int = Time.get_ticks_usec()
+	var real_delta: float = float(now - _shake_last_usec) / 1000000.0
+	_shake_last_usec = now
+	_update_camera_shake(real_delta)
+
+
+func _update_camera_shake(delta: float) -> void:
+	if _camera == null or not is_instance_valid(_camera):
+		return
+	if _shake_time_left > 0.0:
+		_shake_time_left = maxf(_shake_time_left - delta, 0.0)
+		var ratio: float = _shake_time_left / maxf(_shake_duration, 0.001)
+		var amplitude: float = _shake_strength * pow(ratio, 1.25)
+		var max_rot: float = clampf(amplitude * 0.00035, 0.0, 0.01)
+		_camera.offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * amplitude
+		_camera.rotation = randf_range(-1.0, 1.0) * max_rot
+		var half_view: Vector2 = layout_size * 0.5
+		var pad_x: float = amplitude + half_view.y * max_rot + 2.0
+		var pad_y: float = amplitude + half_view.x * max_rot + 2.0
+		var zoom_x: float = half_view.x / maxf(half_view.x - pad_x, 1.0)
+		var zoom_y: float = half_view.y / maxf(half_view.y - pad_y, 1.0)
+		_camera.zoom = _base_camera_zoom * maxf(zoom_x, zoom_y)
+	elif _camera.offset != Vector2.ZERO or _camera.rotation != 0.0 or _camera.zoom != _base_camera_zoom:
+		_camera.offset = Vector2.ZERO
+		_camera.rotation = 0.0
+		_camera.zoom = _base_camera_zoom
 
 
 func _setup_backdrop() -> void:
@@ -198,6 +271,7 @@ func _on_floor_stolen(global_x: float, half_width: float) -> void:
 	var first: Vector2i = terrain.local_to_map(terrain.to_local(Vector2(global_x - half_width, floor_y)))
 	var last: Vector2i = terrain.local_to_map(terrain.to_local(Vector2(global_x + half_width, floor_y)))
 	var removed: Array[Vector2i] = []
+	var removed_tiles: Array[Dictionary] = []
 	for column: int in range(first.x, last.x + 1):
 		if column <= bounds.position.x or column >= bounds.end.x - 1:
 			continue
@@ -206,12 +280,19 @@ func _on_floor_stolen(global_x: float, half_width: float) -> void:
 			continue
 		for row: int in range(first.y, bounds.end.y):
 			var cell: Vector2i = Vector2i(column, row)
-			if terrain.get_cell_source_id(cell) != -1:
+			var source_id: int = terrain.get_cell_source_id(cell)
+			if source_id != -1:
+				removed_tiles.append({
+					"cell": cell,
+					"source_id": source_id,
+					"atlas": terrain.get_cell_atlas_coords(cell),
+				})
 				terrain.erase_cell(cell)
 				removed.append(cell)
 	if removed.is_empty():
 		return
 	TerrainTiles.retile_around(terrain, removed, bounds)
+	_drag_stolen_floor(terrain, removed_tiles)
 	var left: float = INF
 	var right: float = -INF
 	for cell: Vector2i in removed:
@@ -221,6 +302,34 @@ func _on_floor_stolen(global_x: float, half_width: float) -> void:
 	_add_pit(left, right, floor_y)
 	CombatBurst.spawn(self, to_local(Vector2((left + right) * 0.5, floor_y)), Color("#dc9774"),
 		(right - left) * 0.6, 0.88, true)
+
+
+## Visually drags the torn-out floor tiles downward in sync with Eclipse's StealHand.
+func _drag_stolen_floor(terrain: TileMapLayer, tiles: Array[Dictionary]) -> void:
+	if terrain.tile_set == null or tiles.is_empty():
+		return
+	var chunk: Node2D = Node2D.new()
+	chunk.name = &"StolenFloorChunk"
+	chunk.z_index = 1
+	var tile_size: Vector2i = terrain.tile_set.tile_size
+	for entry: Dictionary in tiles:
+		var source: TileSetAtlasSource = terrain.tile_set.get_source(int(entry["source_id"])) as TileSetAtlasSource
+		if source == null or source.texture == null:
+			continue
+		var sprite: Sprite2D = Sprite2D.new()
+		sprite.texture = source.texture
+		sprite.region_enabled = true
+		var atlas: Vector2i = entry["atlas"] as Vector2i
+		sprite.region_rect = Rect2(Vector2(atlas * tile_size), Vector2(tile_size))
+		sprite.scale = terrain.global_scale
+		sprite.position = to_local(terrain.to_global(terrain.map_to_local(entry["cell"] as Vector2i)))
+		chunk.add_child(sprite)
+	add_child(chunk)
+	var drag_distance: float = Eclipse.STEAL_DRAG_DISTANCE * absf(_boss.global_scale.y)
+	var tween: Tween = chunk.create_tween()
+	tween.tween_property(chunk, "position:y", drag_distance, 0.45) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_callback(chunk.queue_free)
 
 
 ## A kill zone filling the gap below the floor line, so entering the gap kills instantly.
@@ -306,6 +415,7 @@ func _setup_ori(ori: Player) -> void:
 	ori.dash_speed *= _layout_scale
 	ori.pogo_velocity *= _layout_scale
 	ori.dash_invulnerable = true
+	ori.player_light_enabled = false
 	var hp: Health = ori.get_node("Health")
 	hp.max_health = 6
 	var interaction: InputEventKey = InputEventKey.new()
@@ -346,17 +456,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 
-func _update_interaction_hint() -> void:
-	if _finished:
-		_interaction_hint.text = ""
-		return
-	for lift: ChamberLift in _lifts:
-		if is_instance_valid(lift) and lift.can_board(_player_center()):
-			_interaction_hint.text = "R   Move the lift" if player_scene == null else "G   Move the lift"
-			return
-	_interaction_hint.text = ""
-
-
 func _apply_consequences() -> void:
 	_boss.configure(has_spear, boss_health)
 
@@ -364,14 +463,16 @@ func _apply_consequences() -> void:
 func _physics_process(delta: float) -> void:
 	if _opening_cinematic:
 		return
-	if _interaction_hint != null:
-		_update_interaction_hint()
+	if _waiting_for_boss_trigger:
+		if _player_reached_boss_trigger():
+			_waiting_for_boss_trigger = false
+			_boss.start_intro()
 	if difficulty != Difficulty.CATACLYSM:
 		return
 	if _debris_time > 0.0:
 		_debris_time = maxf(0.0, _debris_time - delta)
 		queue_redraw()
-	if _finished:
+	if _finished or _waiting_for_boss_trigger:
 		return
 	if _player.position.y > _layout_point(Vector2(0, 1011)).y:
 		_player.call(&"force_death")
@@ -394,7 +495,6 @@ func _warn_terrain_break() -> void:
 			lift.modulate = Color(1.45, 0.63, 0.57)
 	_collapse_warning = true
 	_collapse_timer = COLLAPSE_WARNING
-	_collapse_status.text = "Marked terrain is collapsing"
 	queue_redraw()
 
 
@@ -426,37 +526,21 @@ func _break_marked_terrain() -> void:
 	_marked_floor = -1
 	_collapse_warning = false
 	_collapse_timer = 3.9 if _boss.is_desperate() else 5.3
-	_collapse_status.text = ""
 	queue_redraw()
 
 
-func _switch_difficulty(path: String) -> void:
-	get_tree().change_scene_to_file(path)
-
-
-func _play_flashback() -> void:
-	_opening_cinematic = true
-	_player.call(&"set_controls_enabled", false)
-	_hud.hide()
-	var layer: CanvasLayer = CanvasLayer.new()
-	layer.name = "StartFlashback"
-	layer.layer = 1
-	add_child(layer)
-
-	var effect: ColorRect = _add_screen_rect(layer)
-	var material: ShaderMaterial = ShaderMaterial.new()
-	material.shader = FLASHBACK_SHADER
-	effect.material = material
-	var tween: Tween = layer.create_tween()
-	tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	tween.tween_method(func(progress: float) -> void:
-		material.set_shader_parameter(&"progress", progress), 0.0, 1.0, FLASHBACK_TIME)
-	tween.tween_callback(layer.queue_free)
-	tween.tween_callback(_finish_flashback)
+func _player_reached_boss_trigger() -> bool:
+	if not is_instance_valid(_player) or not is_instance_valid(_boss):
+		return true
+	var spawn_x: float = _spawn_position().x
+	var player_x: float = _player.global_position.x
+	var boss_x: float = _boss.global_position.x
+	return absf(player_x - boss_x) <= 560.0 * _layout_fit.x or player_x >= spawn_x + 110.0 * _layout_fit.x
 
 
 func _play_defeat_memory() -> void:
-	_hud.hide()
+	if _heart_hud != null:
+		_heart_hud.hide()
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.name = &"DefeatMemory"
 	layer.layer = 10
@@ -478,8 +562,6 @@ func _play_defeat_memory() -> void:
 	tween.tween_callback(func() -> void: flash.color = Color(0.0, 0.0, 0.0, 0.0))
 	tween.tween_property(flash, "color:a", 1.0, 0.26)
 	await tween.finished
-	if opening_trial_ended.get_connections().is_empty():
-		_add_label(layer, Vector2(365, 325), Vector2(550, 70), "The memory fades", 24)
 	opening_trial_ended.emit(false)
 
 
@@ -493,100 +575,32 @@ func _add_screen_rect(layer: CanvasLayer) -> ColorRect:
 
 func _finish_flashback() -> void:
 	_opening_cinematic = false
-	_hud.show()
+	if _heart_hud != null:
+		_heart_hud.show()
 	_player.call(&"set_controls_enabled", true)
 	_boss.start_intro()
 
 
 func _setup_hud() -> void:
-	_hud = CanvasLayer.new()
-	var overlay: CanvasLayer = _hud
-	overlay.layer = 2
-	add_child(overlay)
-	_player_hp = _add_meter(overlay, Vector2(44, 51), 160.0, Color("#7eb5a6"))
-	_boss_hp = _add_meter(overlay, Vector2(420, 51), 440.0, Color("#bc5975"))
-	var title: String = "CATACLYSM" if difficulty == Difficulty.CATACLYSM else "ECLIPSE"
-	_add_label(overlay, Vector2(420, 17), Vector2(440, 30), title, 23)
-	_status = _add_label(overlay, Vector2(400, 66), Vector2(480, 28), "", 16)
-	if difficulty == Difficulty.CATACLYSM:
-		_collapse_status = _add_label(overlay, Vector2(400, 94), Vector2(480, 28), "", 16)
-		_collapse_status.add_theme_color_override(&"font_color", Color("#ffb19b"))
-	if challenge_mode and not opening_trial:
-		var button: Button = Button.new()
-		var cataclysm: bool = difficulty == Difficulty.CATACLYSM
-		button.text = "I · Eclipse" if cataclysm else "II · Cataclysm"
-		button.position = Vector2(1065, 26) * _layout_scale
-		button.custom_minimum_size = Vector2(165, 36) * _layout_scale
-		button.add_theme_font_size_override(&"font_size", 23)
-		button.focus_mode = Control.FOCUS_NONE
-		button.add_to_group(&"arena_difficulty_picker")
-		var path: String = "res://combat/arena/arena.tscn" if cataclysm else "res://combat/arena/cataclysm.tscn"
-		button.pressed.connect(_switch_difficulty.bind(path))
-		overlay.add_child(button)
-	if challenge_mode:
-		_interaction_hint = _add_label(overlay, Vector2(395, 625), Vector2(490, 29), "", 16)
-		_interaction_hint.add_theme_color_override(&"font_color", Color("#ffe2a8"))
-	_echo_status = _add_label(overlay, Vector2(44, 70), Vector2(290, 46),
-		"Dash through a hit to charge Echo", 13)
-	_practice_hud = _add_label(overlay, Vector2(220, 658), Vector2(840, 36), "", 18)
-
-
-func _add_meter(parent: Node, point: Vector2, width: float, color: Color) -> ProgressBar:
-	var meter: ProgressBar = ProgressBar.new()
-	var fill: StyleBoxFlat = StyleBoxFlat.new()
-	var background: StyleBoxFlat = StyleBoxFlat.new()
-	fill.bg_color = color
-	background.bg_color = Color("#392d47")
-	meter.add_theme_stylebox_override(&"fill", fill)
-	meter.add_theme_stylebox_override(&"background", background)
-	meter.show_percentage = false
-	meter.position = point * _layout_scale
-	meter.size = Vector2(width, 10) * _layout_scale
-	parent.add_child(meter)
-	return meter
-
-
-func _add_label(parent: Node, point: Vector2, dimensions: Vector2, caption: String,
-		font_size: int) -> Label:
-	var label: Label = Label.new()
-	label.position = point * _layout_scale
-	label.size = dimensions * _layout_scale
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override(&"font_size", roundi(font_size * _layout_scale))
-	label.add_theme_color_override(&"font_color", Color("#f2d9c7"))
-	label.text = caption
-	parent.add_child(label)
-	return label
-
-
-func _on_boss_health(current: int, maximum: int) -> void:
-	_boss_hp.max_value = maximum
-	_boss_hp.value = current
+	_heart_hud = HeartHud.new()
+	_heart_hud.heart_size = Vector2(24.0, 24.0) * _layout_scale
+	add_child(_heart_hud)
 
 
 func _on_player_health(current: int, maximum: int) -> void:
-	_player_hp.max_value = maximum
-	if current < _player_hp.value:
+	if _last_player_hp >= 0 and current < _last_player_hp:
 		CombatBurst.spawn(self, _player.global_position, Color("#e6a2ac"), 39.0 * _layout_scale, 0.36)
-	_player_hp.value = current
+	_last_player_hp = current
+	if _heart_hud != null:
+		_heart_hud.update_hearts(current, maximum)
 
 
-## The fight shows no hints about upcoming attacks or openings. The status line stays free for
-## end-of-fight messages; a stagger still flashes at the crown as hit feedback.
+## A stagger flashes at the crown as hit feedback.
 func _on_phase_changed(phase: int) -> void:
 	if _finished:
 		return
-	_status.text = ""
 	if phase == Eclipse.Phase.STAGGERED:
 		CombatBurst.spawn(self, _boss.crown_position(), Color("#ffd591"), 94.0 * _layout_scale, 0.72)
-
-
-func _on_echo_changed(charged: bool) -> void:
-	if _echo_status != null:
-		var guide: String = "Echo · W + Shift to rise" if player_scene == null \
-			else "Echo · Up + %s to rise" % CaveRoomEffects.bindings(&"dash")
-		_echo_status.text = guide if charged else "Dash through a hit to charge Echo"
 
 
 func _on_player_died() -> void:
@@ -597,9 +611,7 @@ func _on_player_died() -> void:
 	if opening_trial:
 		_play_defeat_memory.call_deferred()
 		return
-	_status.text = "You fell"
-	if _practice_hud != null:
-		_practice_hud.text = "Press R to retry" if player_scene == null else "Press Jump to retry"
+	LevelDeath.flash_to_rescue(self, _player, BOSS_RESCUE_SCENE_PATH)
 
 
 func _on_boss_died() -> void:
@@ -609,20 +621,13 @@ func _on_boss_died() -> void:
 	if is_instance_valid(_enemy):
 		_enemy.queue_free()
 	_player.call(&"set_controls_enabled", false)
-	_status.text = "Cataclysm defeated" if difficulty == Difficulty.CATACLYSM else "Eclipse defeated"
 	CombatBurst.spawn(self, _boss.crown_position(), Color("#f4cf9b"), 148.0 * _layout_scale, 1.24)
 	CombatBurst.spawn(self, _boss.global_position - Vector2(0, 55 * _layout_scale),
 		Color("#a786ab"), 138.0 * _layout_scale, 1.08, true)
 	if opening_trial:
-		_practice_hud.text = "A blessing altar awaits in the cavern"
 		await get_tree().create_timer(1.35, true, false, true).timeout
 		opening_trial_ended.emit(true)
 		return
-	if _practice_hud != null:
-		if is_in_group(&"campaign_arena"):
-			_practice_hud.text = "Run complete" if difficulty == Difficulty.CATACLYSM else "Continuing to Room 1"
-		else:
-			_practice_hud.text = "Press R to fight again" if player_scene == null else "Press Jump to fight again"
 	var flow: Node = get_node_or_null("/root/GameFlow")
 	if flow != null and flow.get("current_step") != null:
 		flow.call_deferred(&"advance")
@@ -632,9 +637,14 @@ func _draw() -> void:
 	# Terrain rects are in layout units.
 	draw_set_transform(Vector2.ZERO, 0.0, _layout_fit)
 	if difficulty == Difficulty.CATACLYSM:
-		draw_rect(Rect2(60, 930, 1800, 150), Color("#170d19"))
-		for band: int in range(4):
-			draw_rect(Rect2(60, 930 + band * 37.5, 1800, 37.5), Color("#b93927", float(band + 1) * 0.07))
+		# Smooth dark chasm gradient beneath the floor line so stolen-floor gaps fade into the abyss.
+		var chasm: PackedVector2Array = PackedVector2Array([
+			Vector2(60, 926), Vector2(1860, 926),
+			Vector2(1860, 1080), Vector2(60, 1080),
+		])
+		var top_fade: Color = Color(0.04, 0.03, 0.07, 0.0)
+		var bottom_abyss: Color = Color(0.02, 0.015, 0.04, 0.96)
+		draw_polygon(chasm, PackedColorArray([top_fade, top_fade, bottom_abyss, bottom_abyss]))
 	if _debris_time > 0.0:
 		_draw_debris()
 	if _collapse_warning:

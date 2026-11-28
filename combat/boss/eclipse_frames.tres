@@ -44,6 +44,22 @@
 [ext_resource type="Texture2D" uid="uid://bblgd17oktosy" path="res://assets/characters/boss/Magic purple ball/boss_purple_magic_ball_6.png" id="42_tex"]
 [ext_resource type="Texture2D" uid="uid://b140kgnia0cow" path="res://assets/characters/boss/Magic purple ball/boss_purple_magic_ball_7.png" id="43_tex"]
 [ext_resource type="Texture2D" uid="uid://bumb7ndi0dtdr" path="res://assets/characters/boss/Magic purple ball/boss_purple_magic_ball_8.png" id="44_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/emerge/boss_emerge_00.png" id="45_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/emerge/boss_emerge_01.png" id="46_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/emerge/boss_emerge_02.png" id="47_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/emerge/boss_emerge_03.png" id="48_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/emerge/boss_emerge_04.png" id="49_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/emerge/boss_emerge_05.png" id="50_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/emerge/boss_emerge_06.png" id="51_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/emerge/boss_emerge_07.png" id="52_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/emerge/boss_emerge_08.png" id="53_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/emerge/boss_emerge_09.png" id="54_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/emerge/boss_emerge_10.png" id="55_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/emerge/boss_emerge_11.png" id="56_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/emerge/boss_emerge_12.png" id="57_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/emerge/boss_emerge_13.png" id="58_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/emerge/boss_emerge_14.png" id="59_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/emerge/boss_emerge_15.png" id="60_tex"]
 
 [resource]
 animations = [{
@@ -203,4 +219,60 @@ animations = [{
 "loop": 1,
 "name": &"idle",
 "speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("45_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("46_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("47_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("48_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("49_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("50_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("51_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("52_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("53_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("54_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("55_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("56_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("57_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("58_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("59_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("60_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("1_tex")
+}],
+"loop": 0,
+"name": &"emerge",
+"speed": 14.0
 }]

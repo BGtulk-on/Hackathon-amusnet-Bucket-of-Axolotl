@@ -53,9 +53,10 @@ func _ready() -> void:
 	_build_floor()
 	_dialogue_box.line_started.connect(_on_line_started)
 	_hero.position = HERO_POS
-	# He wakes where he fell: lying on his back.
-	_hero_sprite.rotation = -1.45
-	_hero_sprite.position = Vector2(-6, -14)
+	# He wakes where he fell: resting on the last frame of the die animation.
+	_hero_sprite.pause()
+	_hero_sprite.animation = &"die"
+	_hero_sprite.frame = _hero_sprite.sprite_frames.get_frame_count(&"die") - 1
 	_vesper.position = VESPER_HOVER
 	_cave_light.color = _CAVE_LIGHT
 	_fade.color.a = 0.0
@@ -109,11 +110,10 @@ func _play() -> void:
 	if _done:
 		return
 	await _wait(0.6)
-	# He gets up.
-	var rise: Tween = create_tween().set_parallel()
-	rise.tween_property(_hero_sprite, ^"rotation", 0.0, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	rise.tween_property(_hero_sprite, ^"position", Vector2.ZERO, 0.8)
-	await rise.finished
+	# He gets up by playing the die animation in reverse.
+	_hero_sprite.play_backwards(&"die")
+	await _hero_sprite.animation_finished
+	_hero_sprite.play(&"idle")
 	await _wait(0.6)
 	if _done:
 		return

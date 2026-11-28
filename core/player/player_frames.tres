@@ -73,6 +73,11 @@
 [ext_resource type="Texture2D" path="res://assets/characters/main/die/die_filler_5.png" id="71_die5"]
 [ext_resource type="Texture2D" path="res://assets/characters/main/die/die_filler_6.png" id="72_die6"]
 [ext_resource type="Texture2D" path="res://assets/characters/main/die/die.png" id="73_die7"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/die/die_filler_7.png" id="77_die8"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/die/die_filler_8.png" id="78_die9"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/die/die_filler_9.png" id="79_die10"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/die/die_filler_10.png" id="80_die11"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/die/die3.png" id="81_die12"]
 [ext_resource type="Texture2D" path="res://assets/characters/main/walk/turn_filler_left.png" id="74_tl"]
 [ext_resource type="Texture2D" path="res://assets/characters/main/walk/turn_filler.png" id="75_tc"]
 [ext_resource type="Texture2D" path="res://assets/characters/main/walk/turn_filler_right.png" id="76_tr"]
@@ -369,8 +374,23 @@ animations = [{
 "duration": 1.0,
 "texture": ExtResource("72_die6")
 }, {
-"duration": 1.0,
+"duration": 4.5,
 "texture": ExtResource("73_die7")
+}, {
+"duration": 1.0,
+"texture": ExtResource("77_die8")
+}, {
+"duration": 1.0,
+"texture": ExtResource("78_die9")
+}, {
+"duration": 1.0,
+"texture": ExtResource("79_die10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("80_die11")
+}, {
+"duration": 1.0,
+"texture": ExtResource("81_die12")
 }],
 "loop": false,
 "name": &"die",

@@ -3,9 +3,7 @@
 [ext_resource type="Script" path="res://narrative/cutscenes/boss_intro.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://assets/environments/backdrops/eclipse_sanctuary.webp" id="2_backdrop"]
 [ext_resource type="TileSet" path="res://levels/tilesets/stone_cave_47_tileset.tres" id="3_tiles"]
-[ext_resource type="Texture2D" path="res://assets/characters/boss/stretched arms/boss_body.png" id="4_boss"]
-[ext_resource type="Texture2D" path="res://assets/characters/boss/stretched arms/arm_shaft_var/arm_shaft.png" id="5_shaft"]
-[ext_resource type="Texture2D" path="res://assets/characters/boss/stretched arms/arm_tip_spear.png" id="6_tip"]
+[ext_resource type="SpriteFrames" path="res://combat/boss/eclipse_frames.tres" id="4_boss"]
 [ext_resource type="SpriteFrames" path="res://core/player/player_frames.tres" id="7_hero"]
 [ext_resource type="SpriteFrames" path="res://presentation/menu/butterfly_frames.tres" id="8_vesper"]
 
@@ -34,7 +32,7 @@ colors = PackedColorArray(1, 0.85, 0.85, 1, 0.85, 0.12, 0.18, 1, 0.3, 0.02, 0.08
 
 [sub_resource type="Gradient" id="Gradient_trail"]
 offsets = PackedFloat32Array(0, 0.15, 1)
-colors = PackedColorArray(0.7, 1, 0.95, 0, 0.7, 1, 0.95, 0.9, 0.45, 1, 0.85, 0)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.9, 1, 1, 1, 0)
 
 [node name="BossIntro" type="Node2D"]
 script = ExtResource("1_script")
@@ -61,12 +59,24 @@ color = Color(0.5, 0.45, 0.55, 1)
 [node name="Boss" type="Node2D" parent="Stage"]
 position = Vector2(960, 560)
 
-[node name="Body" type="Sprite2D" parent="Stage/Boss"]
+[node name="Body" type="AnimatedSprite2D" parent="Stage/Boss"]
 material = SubResource("CanvasItemMaterial_unshaded")
 modulate = Color(0.85, 0.82, 0.88, 1)
 scale = Vector2(2.3, 2.3)
-texture = ExtResource("4_boss")
+sprite_frames = ExtResource("4_boss")
+animation = &"idle"
+autoplay = "idle"
 offset = Vector2(0, -128)
+
+[node name="WhipArm" type="Line2D" parent="Stage/Boss"]
+visible = false
+material = SubResource("CanvasItemMaterial_unshaded")
+modulate = Color(0.85, 0.82, 0.88, 1)
+width = 240.0
+texture_mode = 2
+joint_mode = 2
+begin_cap_mode = 2
+end_cap_mode = 2
 
 [node name="EyeGlow" type="Sprite2D" parent="Stage/Boss"]
 modulate = Color(1, 0.15, 0.2, 0.5)
@@ -81,24 +91,6 @@ color = Color(1, 0.2, 0.25, 1)
 energy = 0.8
 texture = SubResource("GradientTexture2D_glow")
 texture_scale = 5.0
-
-[node name="Arm" type="Node2D" parent="Stage"]
-position = Vector2(905, 330)
-scale = Vector2(1.6, 1.6)
-
-[node name="Shaft" type="TextureRect" parent="Stage/Arm"]
-material = SubResource("CanvasItemMaterial_unshaded")
-texture_repeat = 2
-offset_top = -12.0
-offset_bottom = 12.0
-mouse_filter = 2
-texture = ExtResource("5_shaft")
-stretch_mode = 1
-
-[node name="Tip" type="Sprite2D" parent="Stage/Arm"]
-material = SubResource("CanvasItemMaterial_unshaded")
-position = Vector2(31, 0)
-texture = ExtResource("6_tip")
 
 [node name="Hero" type="Node2D" parent="Stage"]
 position = Vector2(330, 560)
@@ -141,13 +133,13 @@ color_ramp = SubResource("Gradient_burst")
 position = Vector2(345, 505)
 
 [node name="Glow" type="Sprite2D" parent="Stage/Vesper"]
-modulate = Color(0.45, 1, 0.85, 0.55)
+modulate = Color(1, 1, 1, 0.55)
 material = SubResource("CanvasItemMaterial_glow")
 scale = Vector2(1.4, 1.4)
 texture = SubResource("GradientTexture2D_glow")
 
 [node name="Light" type="PointLight2D" parent="Stage/Vesper"]
-color = Color(0.5, 1, 0.88, 1)
+color = Color(1, 1, 1, 1)
 energy = 0.0
 texture = SubResource("GradientTexture2D_glow")
 texture_scale = 3.5
