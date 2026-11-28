@@ -1,22 +1,23 @@
 extends Node2D
-## Shared script for platforming levels. The scene needs: Player, Markers/PlayerSpawn,
-## Camera, KillZone (Area2D), Goal (Area2D) and Hud/CompleteLabel.
-## Falling into the kill zone or dying sends the player back to the start; touching
-## the goal completes the level. Runs alone with F6.
+## Shared script for platforming levels. The scene needs Player, Camera and
+## Hud/CompleteLabel as children, and nodes with the unique names %PlayerSpawn,
+## %KillZone (Area2D) and %Goal (Area2D) anywhere below it (usually under a scaled
+## World node). Falling into the kill zone or dying sends the player back to the
+## start; touching the goal completes the level. Runs alone with F6.
 
 @export var respawn_delay: float = 0.8
 ## How far above the player's feet the camera looks.
-@export var camera_height: float = 80.0
+@export var camera_height: float = 40.0
 ## Direction (-1 left, 1 right) the player faces at the start.
 @export var start_facing: int = -1
 
 var _completed: bool = false
 
 @onready var _player: Player = $Player
-@onready var _spawn: Marker2D = $Markers/PlayerSpawn
+@onready var _spawn: Marker2D = %PlayerSpawn
 @onready var _camera: Camera2D = $Camera
-@onready var _kill_zone: Area2D = $KillZone
-@onready var _goal: Area2D = $Goal
+@onready var _kill_zone: Area2D = %KillZone
+@onready var _goal: Area2D = %Goal
 @onready var _complete_label: Label = $Hud/CompleteLabel
 
 

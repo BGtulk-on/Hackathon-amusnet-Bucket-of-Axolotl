@@ -49,6 +49,7 @@ shape = SubResource("RectangleShape2D_hurt")
 collision_layer = 16
 collision_mask = 2
 script = ExtResource("4_hitbox")
+hit_while_overlapping = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Contact"]
 position = Vector2(22, 0)

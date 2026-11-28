@@ -57,11 +57,14 @@ offset_bottom = 3600.0
 mouse_filter = 2
 color = Color(0.035, 0.035, 0.04, 1)
 
-[node name="Background" type="Parallax2D" parent="."]
+[node name="World" type="Node2D" parent="."]
+scale = Vector2(0.5, 0.5)
+
+[node name="Background" type="Parallax2D" parent="World"]
 z_index = -10
 scroll_scale = Vector2(0.85, 0.85)
 
-[node name="BackWall" type="TextureRect" parent="Background"]
+[node name="BackWall" type="TextureRect" parent="World/Background"]
 modulate = Color(0.42, 0.42, 0.48, 1)
 light_mask = 0
 texture_repeat = 2
@@ -74,33 +77,33 @@ mouse_filter = 2
 texture = ExtResource("9_stone")
 stretch_mode = 1
 
-[node name="Terrain" type="TileMapLayer" parent="."]
+[node name="Terrain" type="TileMapLayer" parent="World"]
 scale = Vector2(0.3125, 0.3125)
-tile_map_data = PackedByteArray("AAAAAAAAAAACAAIAAAABAAAAAAAHAAAAAAACAAAAAAAHAAAAAAADAAAAAAAHAAAAAAAEAAAAAAAHAAAAAAAFAAAAAAAHAAAAAAAGAAAAAAAHAAAAAAAHAAAAAAAHAAAAAAAIAAAAAAAHAAAAAAAJAAAAAAAHAAAAAAAKAAAAAAAHAAAAAAALAAAAAAAHAAAAAAAMAAAAAAAFAAQAAAANAAAAAAAHAAAAAAAOAAAAAAAHAAAAAAAPAAAAAAAHAAAAAAAQAAAAAAAHAAAAAAARAAAAAAAHAAAAAAASAAAAAAAHAAAAAAATAAAAAAADAAIAAAAUAAAAAAACAAIAAAAVAAAAAAAHAAAAAAAWAAAAAAAHAAAAAAAXAAAAAAAHAAAAAAAYAAAAAAAHAAAAAAAZAAAAAAAHAAAAAAAaAAAAAAAHAAAAAAAbAAAAAAAHAAAAAAAcAAAAAAAHAAAAAAAdAAAAAAAHAAAAAAAeAAAAAAAHAAAAAAAfAAAAAAAHAAAAAAAgAAAAAAAHAAAAAAAhAAAAAAAHAAAAAAAiAAAAAAAHAAAAAAAjAAAAAAADAAIAAAAAAAEAAAAFAAAAAAAMAAEAAAABAAEAAAATAAEAAAADAAAAAAAUAAEAAAAFAAAAAAAjAAEAAAADAAAAAAAAAAIAAAAFAAAAAAAMAAIAAAABAAEAAAATAAIAAAADAAAAAAAUAAIAAAAFAAAAAAAjAAIAAAADAAAAAAAAAAMAAAAFAAAAAAAMAAMAAAABAAEAAAATAAMAAAADAAAAAAAUAAMAAAAFAAAAAAAjAAMAAAADAAAAAAAAAAQAAAAFAAAAAAAMAAQAAAABAAUAAAANAAQAAAACAAEAAAAOAAQAAAAEAAEAAAATAAQAAAADAAAAAAAUAAQAAAAFAAAAAAAjAAQAAAADAAAAAAAAAAUAAAAFAAAAAAADAAUAAAAFAAEAAAAMAAUAAAABAAEAAAATAAUAAAADAAAAAAAUAAUAAAAFAAAAAAAYAAUAAAAGAAEAAAAZAAUAAAACAAEAAAAaAAUAAAACAAEAAAAbAAUAAAACAAEAAAAcAAUAAAACAAEAAAAdAAUAAAAEAAEAAAAjAAUAAAADAAAAAAAAAAYAAAAFAAAAAAADAAYAAAABAAEAAAAMAAYAAAABAAEAAAATAAYAAAADAAAAAAAUAAYAAAAFAAAAAAAjAAYAAAADAAAAAAAAAAcAAAAFAAAAAAADAAcAAAABAAEAAAAMAAcAAAABAAEAAAATAAcAAAADAAAAAAAUAAcAAAAFAAAAAAAjAAcAAAADAAAAAAAAAAgAAAAFAAAAAAADAAgAAAABAAEAAAAMAAgAAAADAAEAAAATAAgAAAADAAAAAAAUAAgAAAAFAAAAAAAfAAgAAAAGAAEAAAAgAAgAAAACAAEAAAAhAAgAAAAEAAEAAAAjAAgAAAADAAAAAAAAAAkAAAAFAAAAAAACAAkAAAAGAAEAAAADAAkAAAAGAAUAAAAEAAkAAAACAAEAAAAFAAkAAAAEAAEAAAATAAkAAAADAAAAAAAUAAkAAAAFAAAAAAAjAAkAAAADAAAAAAAAAAoAAAAFAAAAAAADAAoAAAABAAEAAAATAAoAAAADAAAAAAAUAAoAAAAFAAAAAAAjAAoAAAADAAAAAAAAAAsAAAAFAAAAAAADAAsAAAABAAEAAAAMAAsAAAAFAAEAAAATAAsAAAADAAAAAAAUAAsAAAAFAAAAAAAbAAsAAAAGAAEAAAAcAAsAAAAEAAEAAAAjAAsAAAADAAAAAAAAAAwAAAAFAAAAAAADAAwAAAABAAEAAAAJAAwAAAAGAAEAAAAKAAwAAAAEAAEAAAAMAAwAAAABAAEAAAATAAwAAAADAAAAAAAUAAwAAAAFAAAAAAAjAAwAAAADAAAAAAAAAA0AAAAFAAAAAAADAA0AAAABAAEAAAAMAA0AAAABAAEAAAATAA0AAAADAAAAAAAUAA0AAAAFAAAAAAAjAA0AAAADAAAAAAAAAA4AAAAFAAAAAAADAA4AAAABAAEAAAAMAA4AAAABAAEAAAATAA4AAAADAAAAAAAUAA4AAAAFAAAAAAAgAA4AAAAGAAEAAAAhAA4AAAAEAAEAAAAjAA4AAAADAAAAAAAAAA8AAAAFAAAAAAADAA8AAAABAAEAAAAMAA8AAAACAAMAAAANAA8AAAABAAAAAAAOAA8AAAABAAAAAAAPAA8AAAABAAAAAAAQAA8AAAABAAAAAAARAA8AAAABAAAAAAASAA8AAAABAAAAAAATAA8AAAABAAIAAAAUAA8AAAAFAAAAAAAjAA8AAAADAAAAAAAAABAAAAAFAAAAAAADABAAAAABAAEAAAAMABAAAAADAAMAAAANABAAAAAHAAAAAAAOABAAAAAHAAAAAAAPABAAAAAHAAAAAAAQABAAAAAHAAAAAAARABAAAAAHAAAAAAASABAAAAAHAAAAAAATABAAAAAHAAAAAAAUABAAAAAAAAEAAAAjABAAAAADAAAAAAAAABEAAAAFAAAAAAACABEAAAAGAAEAAAADABEAAAAAAAUAAAAEABEAAAACAAEAAAAFABEAAAACAAEAAAAGABEAAAACAAEAAAAHABEAAAACAAEAAAAIABEAAAACAAEAAAAJABEAAAACAAEAAAAKABEAAAACAAEAAAALABEAAAACAAEAAAAMABEAAAAEAAMAAAAbABEAAAAGAAEAAAAcABEAAAAEAAEAAAAjABEAAAADAAAAAAAAABIAAAAFAAAAAAAjABIAAAADAAAAAAAAABMAAAAFAAAAAAAjABMAAAADAAAAAAAAABQAAAAFAAAAAAAgABQAAAAGAAEAAAAhABQAAAAEAAEAAAAjABQAAAADAAAAAAAAABUAAAAFAAAAAAAjABUAAAADAAAAAAAAABYAAAAFAAAAAAAJABYAAAAGAAEAAAAKABYAAAAEAAEAAAAjABYAAAADAAAAAAAAABcAAAAFAAAAAAAcABcAAAAGAAEAAAAdABcAAAACAAEAAAAeABcAAAAEAAEAAAAjABcAAAADAAAAAAAAABgAAAAFAAAAAAAjABgAAAADAAAAAAAAABkAAAAAAAQAAAABABkAAAACAAEAAAACABkAAAACAAEAAAADABkAAAACAAEAAAAEABkAAAACAAEAAAAFABkAAAAEAAEAAAAjABkAAAADAAAAAAAAABoAAAAFAAAAAAAOABoAAAAGAAEAAAAPABoAAAAEAAEAAAAhABoAAAAGAAEAAAAiABoAAAACAAEAAAAjABoAAAAEAAQAAAAAABsAAAAFAAAAAAAjABsAAAADAAAAAAAAABwAAAAFAAAAAAAjABwAAAADAAAAAAAAAB0AAAAFAAAAAAAcAB0AAAAGAAEAAAAdAB0AAAAEAAEAAAAjAB0AAAADAAAAAAAAAB4AAAAFAAAAAAAjAB4AAAADAAAAAAAAAB8AAAAFAAAAAAAjAB8AAAADAAAAAAAAACAAAAAFAAAAAAAUACAAAAAGAAEAAAAVACAAAAAEAAEAAAAjACAAAAADAAAAAAAAACEAAAAFAAAAAAAjACEAAAADAAAAAAAAACIAAAAFAAAAAAAjACIAAAADAAAAAAAAACMAAAAFAAAAAAAjACMAAAADAAAAAAAAACQAAAAFAAAAAAAjACQAAAADAAAAAAAAACUAAAAFAAAAAAAjACUAAAADAAAAAAAAACYAAAAFAAAAAAAjACYAAAADAAAAAAAAACcAAAAFAAIAAAAjACcAAAADAAMAAAA=")
+tile_map_data = PackedByteArray("AAAAAAAAAAACAAIAAAABAAAAAAAHAAAAAAACAAAAAAAHAAAAAAADAAAAAAAHAAAAAAAEAAAAAAAHAAAAAAAFAAAAAAAHAAAAAAAGAAAAAAAHAAAAAAAHAAAAAAAHAAAAAAAIAAAAAAAHAAAAAAAJAAAAAAAHAAAAAAAKAAAAAAAHAAAAAAALAAAAAAAHAAAAAAAMAAAAAAAFAAQAAAANAAAAAAAHAAAAAAAOAAAAAAAHAAAAAAAPAAAAAAAHAAAAAAAQAAAAAAAHAAAAAAARAAAAAAAHAAAAAAASAAAAAAAHAAAAAAATAAAAAAADAAIAAAAUAAAAAAACAAIAAAAVAAAAAAAHAAAAAAAWAAAAAAAHAAAAAAAXAAAAAAAHAAAAAAAYAAAAAAAHAAAAAAAZAAAAAAAHAAAAAAAaAAAAAAAHAAAAAAAbAAAAAAAHAAAAAAAcAAAAAAAHAAAAAAAdAAAAAAAHAAAAAAAeAAAAAAAHAAAAAAAfAAAAAAAHAAAAAAAgAAAAAAAHAAAAAAAhAAAAAAAHAAAAAAAiAAAAAAAHAAAAAAAjAAAAAAADAAIAAAAAAAEAAAAFAAAAAAAMAAEAAAABAAEAAAATAAEAAAADAAAAAAAUAAEAAAAFAAAAAAAjAAEAAAADAAAAAAAAAAIAAAAFAAAAAAAMAAIAAAABAAEAAAATAAIAAAADAAAAAAAUAAIAAAAFAAAAAAAjAAIAAAADAAAAAAAAAAMAAAAFAAAAAAAMAAMAAAABAAEAAAATAAMAAAADAAAAAAAUAAMAAAAFAAAAAAAjAAMAAAADAAAAAAAAAAQAAAAFAAAAAAAMAAQAAAABAAUAAAANAAQAAAACAAEAAAAOAAQAAAAEAAEAAAATAAQAAAADAAAAAAAUAAQAAAAFAAAAAAAjAAQAAAADAAAAAAAAAAUAAAAFAAAAAAADAAUAAAAFAAEAAAAMAAUAAAABAAEAAAATAAUAAAADAAAAAAAUAAUAAAAFAAAAAAAYAAUAAAAGAAEAAAAZAAUAAAACAAEAAAAaAAUAAAACAAEAAAAbAAUAAAACAAEAAAAcAAUAAAACAAEAAAAdAAUAAAAEAAEAAAAjAAUAAAADAAAAAAAAAAYAAAAFAAAAAAADAAYAAAABAAEAAAAMAAYAAAADAAEAAAATAAYAAAADAAAAAAAUAAYAAAAFAAAAAAAjAAYAAAADAAAAAAAAAAcAAAAFAAAAAAADAAcAAAABAAEAAAATAAcAAAADAAAAAAAUAAcAAAAFAAAAAAAjAAcAAAADAAAAAAAAAAgAAAAFAAAAAAADAAgAAAABAAEAAAATAAgAAAADAAAAAAAUAAgAAAAFAAAAAAAfAAgAAAAGAAEAAAAgAAgAAAACAAEAAAAhAAgAAAAEAAEAAAAjAAgAAAADAAAAAAAAAAkAAAAFAAAAAAACAAkAAAAGAAEAAAADAAkAAAAGAAUAAAAEAAkAAAACAAEAAAAFAAkAAAAEAAEAAAATAAkAAAADAAAAAAAUAAkAAAAFAAAAAAAjAAkAAAADAAAAAAAAAAoAAAAFAAAAAAADAAoAAAABAAEAAAATAAoAAAADAAAAAAAUAAoAAAAFAAAAAAAjAAoAAAADAAAAAAAAAAsAAAAFAAAAAAADAAsAAAABAAEAAAAMAAsAAAAFAAEAAAATAAsAAAADAAAAAAAUAAsAAAAFAAAAAAAbAAsAAAAGAAEAAAAcAAsAAAAEAAEAAAAjAAsAAAADAAAAAAAAAAwAAAAFAAAAAAADAAwAAAABAAEAAAAJAAwAAAAGAAEAAAAKAAwAAAAEAAEAAAAMAAwAAAABAAEAAAATAAwAAAADAAAAAAAUAAwAAAAFAAAAAAAjAAwAAAADAAAAAAAAAA0AAAAFAAAAAAADAA0AAAABAAEAAAAMAA0AAAABAAEAAAATAA0AAAADAAAAAAAUAA0AAAAFAAAAAAAjAA0AAAADAAAAAAAAAA4AAAAFAAAAAAADAA4AAAABAAEAAAAMAA4AAAABAAEAAAATAA4AAAADAAAAAAAUAA4AAAAFAAAAAAAgAA4AAAAGAAEAAAAhAA4AAAAEAAEAAAAjAA4AAAADAAAAAAAAAA8AAAAFAAAAAAADAA8AAAABAAEAAAAMAA8AAAACAAMAAAANAA8AAAABAAAAAAAOAA8AAAABAAAAAAAPAA8AAAABAAAAAAAQAA8AAAABAAAAAAARAA8AAAABAAAAAAASAA8AAAABAAAAAAATAA8AAAABAAIAAAAUAA8AAAAFAAAAAAAjAA8AAAADAAAAAAAAABAAAAAFAAAAAAADABAAAAABAAEAAAAMABAAAAADAAMAAAANABAAAAAHAAAAAAAOABAAAAAHAAAAAAAPABAAAAAHAAAAAAAQABAAAAAHAAAAAAARABAAAAAHAAAAAAASABAAAAAHAAAAAAATABAAAAAHAAAAAAAUABAAAAAAAAEAAAAjABAAAAADAAAAAAAAABEAAAAFAAAAAAACABEAAAAGAAEAAAADABEAAAAAAAUAAAAEABEAAAACAAEAAAAFABEAAAACAAEAAAAGABEAAAACAAEAAAAHABEAAAACAAEAAAAIABEAAAACAAEAAAAJABEAAAACAAEAAAAKABEAAAACAAEAAAALABEAAAACAAEAAAAMABEAAAAEAAMAAAAbABEAAAAGAAEAAAAcABEAAAAEAAEAAAAjABEAAAADAAAAAAAAABIAAAAFAAAAAAAjABIAAAADAAAAAAAAABMAAAAFAAAAAAAjABMAAAADAAAAAAAAABQAAAAFAAAAAAAgABQAAAAGAAEAAAAhABQAAAAEAAEAAAAjABQAAAADAAAAAAAAABUAAAAFAAAAAAAjABUAAAADAAAAAAAAABYAAAAFAAAAAAAJABYAAAAGAAEAAAAKABYAAAAEAAEAAAAjABYAAAADAAAAAAAAABcAAAAFAAAAAAAcABcAAAAGAAEAAAAdABcAAAACAAEAAAAeABcAAAAEAAEAAAAjABcAAAADAAAAAAAAABgAAAAFAAAAAAAjABgAAAADAAAAAAAAABkAAAAAAAQAAAABABkAAAACAAEAAAACABkAAAACAAEAAAADABkAAAACAAEAAAAEABkAAAACAAEAAAAFABkAAAAEAAEAAAAjABkAAAADAAAAAAAAABoAAAAFAAAAAAAOABoAAAAGAAEAAAAPABoAAAAEAAEAAAAhABoAAAAGAAEAAAAiABoAAAACAAEAAAAjABoAAAAEAAQAAAAAABsAAAAFAAAAAAAjABsAAAADAAAAAAAAABwAAAAFAAAAAAAjABwAAAADAAAAAAAAAB0AAAAFAAAAAAAcAB0AAAAGAAEAAAAdAB0AAAAEAAEAAAAjAB0AAAADAAAAAAAAAB4AAAAFAAAAAAAjAB4AAAADAAAAAAAAAB8AAAAFAAAAAAAjAB8AAAADAAAAAAAAACAAAAAFAAAAAAAUACAAAAAGAAEAAAAVACAAAAAEAAEAAAAjACAAAAADAAAAAAAAACEAAAAFAAAAAAAjACEAAAADAAAAAAAAACIAAAAFAAAAAAAjACIAAAADAAAAAAAAACMAAAAFAAAAAAAjACMAAAADAAAAAAAAACQAAAAFAAAAAAAjACQAAAADAAAAAAAAACUAAAAFAAAAAAAjACUAAAADAAAAAAAAACYAAAAFAAAAAAAjACYAAAADAAAAAAAAACcAAAAFAAIAAAAjACcAAAADAAMAAAA=")
 tile_set = ExtResource("2_tileset")
 rendering_quadrant_size = 8
 
-[node name="Exit" type="Node2D" parent="."]
+[node name="Exit" type="Node2D" parent="World"]
 position = Vector2(2160, 402)
 
-[node name="Arch" type="Sprite2D" parent="Exit"]
+[node name="Arch" type="Sprite2D" parent="World/Exit"]
 z_index = -1
 modulate = Color(0.75, 0.75, 0.8, 1)
 scale = Vector2(1.15, 1.15)
 texture = ExtResource("23_arch")
 offset = Vector2(0, -88)
 
-[node name="Glow" type="Sprite2D" parent="Exit"]
+[node name="Glow" type="Sprite2D" parent="World/Exit"]
 modulate = Color(0.6, 1, 0.9, 0.3)
 material = SubResource("CanvasItemMaterial_add")
 position = Vector2(0, -70)
 scale = Vector2(1.3, 1.5)
 texture = SubResource("GradientTexture2D_exit")
 
-[node name="Decor" type="Node2D" parent="."]
+[node name="Decor" type="Node2D" parent="World"]
 modulate = Color(0.72, 0.82, 0.76, 1)
 
-[node name="PillarGoal" type="Sprite2D" parent="Decor"]
+[node name="PillarGoal" type="Sprite2D" parent="World/Decor"]
 z_index = -1
 modulate = Color(0.7, 0.68, 0.72, 1)
 position = Vector2(1960, 402)
@@ -108,7 +111,7 @@ scale = Vector2(0.8, 0.8)
 texture = ExtResource("21_pillar_l")
 offset = Vector2(0, -80)
 
-[node name="PillarL1" type="Sprite2D" parent="Decor"]
+[node name="PillarL1" type="Sprite2D" parent="World/Decor"]
 z_index = -1
 modulate = Color(0.7, 0.68, 0.72, 1)
 position = Vector2(130, 2002)
@@ -116,550 +119,553 @@ scale = Vector2(0.7, 0.7)
 texture = ExtResource("22_pillar_r")
 offset = Vector2(0, -88)
 
-[node name="VineCeiling1" type="Sprite2D" parent="Decor"]
+[node name="VineCeiling1" type="Sprite2D" parent="World/Decor"]
 position = Vector2(560, 80)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("14_vine2")
 offset = Vector2(0, 104)
 
-[node name="VineCeiling2" type="Sprite2D" parent="Decor"]
+[node name="VineCeiling2" type="Sprite2D" parent="World/Decor"]
 position = Vector2(760, 80)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("13_vine1")
 offset = Vector2(0, 108)
 
-[node name="VineCeiling3" type="Sprite2D" parent="Decor"]
+[node name="VineCeiling3" type="Sprite2D" parent="World/Decor"]
 position = Vector2(1340, 80)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("13_vine1")
 offset = Vector2(0, 108)
 
-[node name="VineCeiling4" type="Sprite2D" parent="Decor"]
+[node name="VineCeiling4" type="Sprite2D" parent="World/Decor"]
 position = Vector2(1880, 80)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("15_vine3")
 offset = Vector2(0, 118)
 
-[node name="VineCeiling5" type="Sprite2D" parent="Decor"]
+[node name="VineCeiling5" type="Sprite2D" parent="World/Decor"]
 position = Vector2(2520, 80)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("14_vine2")
 offset = Vector2(0, 104)
 
-[node name="VineBox1" type="Sprite2D" parent="Decor"]
+[node name="VineBox1" type="Sprite2D" parent="World/Decor"]
 position = Vector2(520, 1440)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("13_vine1")
 offset = Vector2(0, 108)
 
-[node name="VineBox2" type="Sprite2D" parent="Decor"]
+[node name="VineBox2" type="Sprite2D" parent="World/Decor"]
 position = Vector2(660, 1440)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("15_vine3")
 offset = Vector2(0, 118)
 
-[node name="VineShaft" type="Sprite2D" parent="Decor"]
+[node name="VineShaft" type="Sprite2D" parent="World/Decor"]
 position = Vector2(1440, 1360)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("14_vine2")
 offset = Vector2(0, 104)
 
-[node name="VineL1a" type="Sprite2D" parent="Decor"]
+[node name="VineL1a" type="Sprite2D" parent="World/Decor"]
 position = Vector2(160, 2080)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("15_vine3")
 offset = Vector2(0, 118)
 
-[node name="VineL1b" type="Sprite2D" parent="Decor"]
+[node name="VineL1b" type="Sprite2D" parent="World/Decor"]
 position = Vector2(420, 2080)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("13_vine1")
 offset = Vector2(0, 108)
 
-[node name="VineM" type="Sprite2D" parent="Decor"]
+[node name="VineM" type="Sprite2D" parent="World/Decor"]
 position = Vector2(1150, 2160)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("14_vine2")
 offset = Vector2(0, 104)
 
-[node name="VineN" type="Sprite2D" parent="Decor"]
+[node name="VineN" type="Sprite2D" parent="World/Decor"]
 position = Vector2(1720, 2640)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("13_vine1")
 offset = Vector2(0, 108)
 
-[node name="VineP" type="Sprite2D" parent="Decor"]
+[node name="VineP" type="Sprite2D" parent="World/Decor"]
 position = Vector2(2440, 1920)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("15_vine3")
 offset = Vector2(0, 118)
 
-[node name="VineR5" type="Sprite2D" parent="Decor"]
+[node name="VineR5" type="Sprite2D" parent="World/Decor"]
 position = Vector2(2520, 720)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("14_vine2")
 offset = Vector2(0, 104)
 
-[node name="VineGoal1" type="Sprite2D" parent="Decor"]
+[node name="VineGoal1" type="Sprite2D" parent="World/Decor"]
 position = Vector2(1980, 480)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("13_vine1")
 offset = Vector2(0, 108)
 
-[node name="VineGoal2" type="Sprite2D" parent="Decor"]
+[node name="VineGoal2" type="Sprite2D" parent="World/Decor"]
 position = Vector2(2380, 480)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("15_vine3")
 offset = Vector2(0, 118)
 
-[node name="MossSpawn" type="Sprite2D" parent="Decor"]
+[node name="MossSpawn" type="Sprite2D" parent="World/Decor"]
 position = Vector2(1120, 322)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("11_moss2")
 
-[node name="MossWindow" type="Sprite2D" parent="Decor"]
+[node name="MossWindow" type="Sprite2D" parent="World/Decor"]
 position = Vector2(1000, 882)
 scale = Vector2(0.45, 0.45)
 texture = ExtResource("12_moss3")
 
-[node name="MossSafe" type="Sprite2D" parent="Decor"]
+[node name="MossSafe" type="Sprite2D" parent="World/Decor"]
 position = Vector2(800, 962)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("10_moss1")
 
-[node name="MossLedge" type="Sprite2D" parent="Decor"]
+[node name="MossLedge" type="Sprite2D" parent="World/Decor"]
 position = Vector2(400, 722)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("11_moss2")
 
-[node name="MossBoxTop" type="Sprite2D" parent="Decor"]
+[node name="MossBoxTop" type="Sprite2D" parent="World/Decor"]
 position = Vector2(280, 402)
 scale = Vector2(0.45, 0.45)
 texture = ExtResource("12_moss3")
 
-[node name="MossL1a" type="Sprite2D" parent="Decor"]
+[node name="MossL1a" type="Sprite2D" parent="World/Decor"]
 position = Vector2(200, 2002)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("10_moss1")
 
-[node name="MossL1b" type="Sprite2D" parent="Decor"]
+[node name="MossL1b" type="Sprite2D" parent="World/Decor"]
 position = Vector2(380, 2002)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("11_moss2")
 
-[node name="MossL2" type="Sprite2D" parent="Decor"]
+[node name="MossL2" type="Sprite2D" parent="World/Decor"]
 position = Vector2(800, 1762)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("12_moss3")
 
-[node name="MossM" type="Sprite2D" parent="Decor"]
+[node name="MossM" type="Sprite2D" parent="World/Decor"]
 position = Vector2(1200, 2082)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("10_moss1")
 
-[node name="MossN" type="Sprite2D" parent="Decor"]
+[node name="MossN" type="Sprite2D" parent="World/Decor"]
 position = Vector2(1680, 2562)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("11_moss2")
 
-[node name="MossO" type="Sprite2D" parent="Decor"]
+[node name="MossO" type="Sprite2D" parent="World/Decor"]
 position = Vector2(2320, 2322)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("12_moss3")
 
-[node name="MossQ" type="Sprite2D" parent="Decor"]
+[node name="MossQ" type="Sprite2D" parent="World/Decor"]
 position = Vector2(2720, 2082)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("10_moss1")
 
-[node name="MossP" type="Sprite2D" parent="Decor"]
+[node name="MossP" type="Sprite2D" parent="World/Decor"]
 position = Vector2(2360, 1842)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("11_moss2")
 
-[node name="MossR1" type="Sprite2D" parent="Decor"]
+[node name="MossR1" type="Sprite2D" parent="World/Decor"]
 position = Vector2(2640, 1602)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("12_moss3")
 
-[node name="MossR2" type="Sprite2D" parent="Decor"]
+[node name="MossR2" type="Sprite2D" parent="World/Decor"]
 position = Vector2(2240, 1362)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("10_moss1")
 
-[node name="MossR3" type="Sprite2D" parent="Decor"]
+[node name="MossR3" type="Sprite2D" parent="World/Decor"]
 position = Vector2(2640, 1122)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("11_moss2")
 
-[node name="MossR4" type="Sprite2D" parent="Decor"]
+[node name="MossR4" type="Sprite2D" parent="World/Decor"]
 position = Vector2(2240, 882)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("12_moss3")
 
-[node name="MossR5" type="Sprite2D" parent="Decor"]
+[node name="MossR5" type="Sprite2D" parent="World/Decor"]
 position = Vector2(2600, 642)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("10_moss1")
 
-[node name="MossGoalA" type="Sprite2D" parent="Decor"]
+[node name="MossGoalA" type="Sprite2D" parent="World/Decor"]
 position = Vector2(2000, 402)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("11_moss2")
 
-[node name="MossGoalB" type="Sprite2D" parent="Decor"]
+[node name="MossGoalB" type="Sprite2D" parent="World/Decor"]
 position = Vector2(2320, 402)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("12_moss3")
 
-[node name="GrassL1" type="Sprite2D" parent="Decor"]
+[node name="GrassL1" type="Sprite2D" parent="World/Decor"]
 position = Vector2(300, 2004)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("17_grass2")
 offset = Vector2(0, -28)
 
-[node name="GrassGoal" type="Sprite2D" parent="Decor"]
+[node name="GrassGoal" type="Sprite2D" parent="World/Decor"]
 position = Vector2(2100, 404)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("16_grass1")
 offset = Vector2(0, -24)
 
-[node name="GrassR5" type="Sprite2D" parent="Decor"]
+[node name="GrassR5" type="Sprite2D" parent="World/Decor"]
 position = Vector2(2680, 644)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("16_grass1")
 offset = Vector2(0, -24)
 
-[node name="RockSpawn" type="Sprite2D" parent="Decor"]
+[node name="RockSpawn" type="Sprite2D" parent="World/Decor"]
 position = Vector2(1060, 324)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("19_rock2")
 offset = Vector2(0, -20)
 
-[node name="RockL1" type="Sprite2D" parent="Decor"]
+[node name="RockL1" type="Sprite2D" parent="World/Decor"]
 position = Vector2(230, 2004)
 scale = Vector2(0.4, 0.4)
 texture = ExtResource("20_rock3")
 offset = Vector2(0, -37)
 
-[node name="RockN" type="Sprite2D" parent="Decor"]
+[node name="RockN" type="Sprite2D" parent="World/Decor"]
 position = Vector2(1625, 2564)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("19_rock2")
 offset = Vector2(0, -20)
 
-[node name="RockGoal" type="Sprite2D" parent="Decor"]
+[node name="RockGoal" type="Sprite2D" parent="World/Decor"]
 position = Vector2(1935, 404)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("18_rock1")
 offset = Vector2(0, -28)
 
-[node name="SpikePits" type="Node2D" parent="."]
+[node name="SpikePits" type="Node2D" parent="World"]
 
-[node name="ShaftSpike1" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="ShaftSpike1" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(1080, 1200)
 
-[node name="ShaftSpike2" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="ShaftSpike2" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(1160, 1200)
 
-[node name="ShaftSpike3" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="ShaftSpike3" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(1240, 1200)
 
-[node name="ShaftSpike4" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="ShaftSpike4" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(1320, 1200)
 
-[node name="ShaftSpike5" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="ShaftSpike5" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(1400, 1200)
 
-[node name="ShaftSpike6" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="ShaftSpike6" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(1480, 1200)
 
-[node name="BoxSpike1" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="BoxSpike1" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(360, 1360)
 
-[node name="BoxSpike2" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="BoxSpike2" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(440, 1360)
 
-[node name="BoxSpike3" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="BoxSpike3" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(520, 1360)
 
-[node name="BoxSpike4" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="BoxSpike4" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(600, 1360)
 
-[node name="BoxSpike5" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="BoxSpike5" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(680, 1360)
 
-[node name="BoxSpike6" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="BoxSpike6" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(760, 1360)
 
-[node name="BoxSpike7" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="BoxSpike7" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(840, 1360)
 
-[node name="BoxSpike8" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="BoxSpike8" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(920, 1360)
 
-[node name="ToothSpikeA" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="ToothSpikeA" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(200, 720)
 
-[node name="ToothSpikeB" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="ToothSpikeB" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(200, 1360)
 
-[node name="WallSpike1" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="WallSpike1" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(1680, 920)
 rotation = 1.5707964
 
-[node name="WallSpike2" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="WallSpike2" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(1680, 1000)
 rotation = 1.5707964
 
-[node name="WallSpike3" parent="SpikePits" instance=ExtResource("5_spike")]
+[node name="WallSpike3" parent="World/SpikePits" instance=ExtResource("5_spike")]
 position = Vector2(1680, 1080)
 rotation = 1.5707964
 
-[node name="FallingSpikes" type="Node2D" parent="."]
+[node name="FallingSpikes" type="Node2D" parent="World"]
 
-[node name="UnderShaftA" parent="FallingSpikes" instance=ExtResource("3_falling")]
+[node name="UnderShaftA" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
 position = Vector2(1120, 1360)
 trigger_depth = 720.0
 
-[node name="UnderShaftB" parent="FallingSpikes" instance=ExtResource("3_falling")]
+[node name="UnderShaftB" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
 position = Vector2(1280, 1360)
 trigger_depth = 720.0
 
-[node name="UnderBox" parent="FallingSpikes" instance=ExtResource("3_falling")]
+[node name="UnderBox" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
 position = Vector2(800, 1440)
 trigger_depth = 320.0
 
-[node name="OverP" parent="FallingSpikes" instance=ExtResource("3_falling")]
+[node name="OverP" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
 position = Vector2(2280, 1440)
 trigger_depth = 400.0
 
-[node name="OverR2" parent="FallingSpikes" instance=ExtResource("3_falling")]
+[node name="OverR2" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
 position = Vector2(2240, 960)
 trigger_depth = 400.0
 
-[node name="OverR4" parent="FallingSpikes" instance=ExtResource("3_falling")]
+[node name="OverR4" parent="World/FallingSpikes" instance=ExtResource("3_falling")]
 position = Vector2(2240, 480)
 trigger_depth = 400.0
 
-[node name="Turrets" type="Node2D" parent="."]
+[node name="Turrets" type="Node2D" parent="World"]
 
-[node name="ShaftTurret" parent="Turrets" instance=ExtResource("6_turret")]
+[node name="ShaftTurret" parent="World/Turrets" instance=ExtResource("6_turret")]
 position = Vector2(1520, 820)
 rotation = 3.1415927
 fire_interval = 2.4
 first_shot_delay = 0.6
 
-[node name="LeftShaftTurret" parent="Turrets" instance=ExtResource("6_turret")]
+[node name="LeftShaftTurret" parent="World/Turrets" instance=ExtResource("6_turret")]
 position = Vector2(80, 1100)
 fire_interval = 1.6
 
-[node name="LeftLowTurret" parent="Turrets" instance=ExtResource("6_turret")]
+[node name="LeftLowTurret" parent="World/Turrets" instance=ExtResource("6_turret")]
 position = Vector2(80, 1700)
 fire_interval = 2.4
 first_shot_delay = 0.8
 
-[node name="RightTurretBottom" parent="Turrets" instance=ExtResource("6_turret")]
+[node name="RightTurretBottom" parent="World/Turrets" instance=ExtResource("6_turret")]
 position = Vector2(2800, 2270)
 rotation = 3.1415927
 first_shot_delay = 0.4
 
-[node name="RightTurretLow" parent="Turrets" instance=ExtResource("6_turret")]
+[node name="RightTurretLow" parent="World/Turrets" instance=ExtResource("6_turret")]
 position = Vector2(2800, 1480)
 rotation = 3.1415927
 
-[node name="RightTurretMid" parent="Turrets" instance=ExtResource("6_turret")]
+[node name="RightTurretMid" parent="World/Turrets" instance=ExtResource("6_turret")]
 position = Vector2(2800, 1000)
 rotation = 3.1415927
 first_shot_delay = 0.7
 
-[node name="RightTurretHigh" parent="Turrets" instance=ExtResource("6_turret")]
+[node name="RightTurretHigh" parent="World/Turrets" instance=ExtResource("6_turret")]
 position = Vector2(2800, 760)
 rotation = 3.1415927
 fire_interval = 2.0
 first_shot_delay = 0.3
 
-[node name="KillZone" type="Area2D" parent="."]
+[node name="KillZone" type="Area2D" parent="World"]
+unique_name_in_owner = true
 position = Vector2(1440, 3300)
 collision_layer = 32
 collision_mask = 2
 monitorable = false
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="KillZone"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/KillZone"]
 shape = SubResource("RectangleShape2D_kill")
 
-[node name="Goal" type="Area2D" parent="."]
+[node name="Goal" type="Area2D" parent="World"]
+unique_name_in_owner = true
 position = Vector2(2160, 340)
 collision_layer = 32
 collision_mask = 2
 monitorable = false
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Goal"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/Goal"]
 shape = SubResource("RectangleShape2D_goal")
 
-[node name="Markers" type="Node2D" parent="."]
+[node name="Markers" type="Node2D" parent="World"]
 
-[node name="PlayerSpawn" type="Marker2D" parent="Markers"]
+[node name="PlayerSpawn" type="Marker2D" parent="World/Markers"]
+unique_name_in_owner = true
 position = Vector2(1120, 320)
 
-[node name="Guide" type="Node2D" parent="."]
+[node name="Guide" type="Node2D" parent="World"]
 
-[node name="Route" type="Node2D" parent="Guide"]
+[node name="Route" type="Node2D" parent="World/Guide"]
 
-[node name="SpawnMushroom" parent="Guide/Route" instance=ExtResource("7_mushroom")]
+[node name="SpawnMushroom" parent="World/Guide/Route" instance=ExtResource("7_mushroom")]
 position = Vector2(1180, 320)
 
-[node name="Point01" type="Marker2D" parent="Guide/Route"]
+[node name="Point01" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(1260, 330)
 
-[node name="Point02" type="Marker2D" parent="Guide/Route"]
+[node name="Point02" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(1250, 560)
 
-[node name="Point03" type="Marker2D" parent="Guide/Route"]
+[node name="Point03" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(1090, 760)
 
-[node name="WindowMushroom" parent="Guide/Route" instance=ExtResource("7_mushroom")]
+[node name="WindowMushroom" parent="World/Guide/Route" instance=ExtResource("7_mushroom")]
 position = Vector2(985, 880)
 
-[node name="SafeMushroom" parent="Guide/Route" instance=ExtResource("7_mushroom")]
+[node name="SafeMushroom" parent="World/Guide/Route" instance=ExtResource("7_mushroom")]
 position = Vector2(770, 960)
 
-[node name="Point04" type="Marker2D" parent="Guide/Route"]
+[node name="Point04" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(600, 760)
 
-[node name="LedgeMushroom" parent="Guide/Route" instance=ExtResource("7_mushroom")]
+[node name="LedgeMushroom" parent="World/Guide/Route" instance=ExtResource("7_mushroom")]
 position = Vector2(430, 720)
 
-[node name="Point05" type="Marker2D" parent="Guide/Route"]
+[node name="Point05" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(350, 560)
 
-[node name="Point06" type="Marker2D" parent="Guide/Route"]
+[node name="Point06" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(350, 360)
 
-[node name="BoxTopMushroom" parent="Guide/Route" instance=ExtResource("7_mushroom")]
+[node name="BoxTopMushroom" parent="World/Guide/Route" instance=ExtResource("7_mushroom")]
 position = Vector2(280, 400)
 
-[node name="Point07" type="Marker2D" parent="Guide/Route"]
+[node name="Point07" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(150, 420)
 
-[node name="Point08" type="Marker2D" parent="Guide/Route"]
+[node name="Point08" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(115, 600)
 
-[node name="Point09" type="Marker2D" parent="Guide/Route"]
+[node name="Point09" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(115, 880)
 
-[node name="Point10" type="Marker2D" parent="Guide/Route"]
+[node name="Point10" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(205, 980)
 
-[node name="Point11" type="Marker2D" parent="Guide/Route"]
+[node name="Point11" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(205, 1200)
 
-[node name="Point12" type="Marker2D" parent="Guide/Route"]
+[node name="Point12" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(115, 1300)
 
-[node name="Point13" type="Marker2D" parent="Guide/Route"]
+[node name="Point13" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(115, 1520)
 
-[node name="Point14" type="Marker2D" parent="Guide/Route"]
+[node name="Point14" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(210, 1620)
 
-[node name="Point15" type="Marker2D" parent="Guide/Route"]
+[node name="Point15" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(260, 1900)
 
-[node name="L1Mushroom" parent="Guide/Route" instance=ExtResource("7_mushroom")]
+[node name="L1Mushroom" parent="World/Guide/Route" instance=ExtResource("7_mushroom")]
 position = Vector2(400, 2000)
 
-[node name="Point16" type="Marker2D" parent="Guide/Route"]
+[node name="Point16" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(600, 1690)
 
-[node name="L2Mushroom" parent="Guide/Route" instance=ExtResource("7_mushroom")]
+[node name="L2Mushroom" parent="World/Guide/Route" instance=ExtResource("7_mushroom")]
 position = Vector2(800, 1760)
 
-[node name="Point17" type="Marker2D" parent="Guide/Route"]
+[node name="Point17" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(1000, 1740)
 
-[node name="MMushroom" parent="Guide/Route" instance=ExtResource("7_mushroom")]
+[node name="MMushroom" parent="World/Guide/Route" instance=ExtResource("7_mushroom")]
 position = Vector2(1200, 2080)
 
-[node name="Point18" type="Marker2D" parent="Guide/Route"]
+[node name="Point18" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(1440, 2060)
 
-[node name="NMushroom" parent="Guide/Route" instance=ExtResource("7_mushroom")]
+[node name="NMushroom" parent="World/Guide/Route" instance=ExtResource("7_mushroom")]
 position = Vector2(1680, 2560)
 
-[node name="Point19" type="Marker2D" parent="Guide/Route"]
+[node name="Point19" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(1820, 2300)
 
-[node name="Point20" type="Marker2D" parent="Guide/Route"]
+[node name="Point20" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(2160, 2260)
 
-[node name="OMushroom" parent="Guide/Route" instance=ExtResource("7_mushroom")]
+[node name="OMushroom" parent="World/Guide/Route" instance=ExtResource("7_mushroom")]
 position = Vector2(2320, 2320)
 
-[node name="Point21" type="Marker2D" parent="Guide/Route"]
+[node name="Point21" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(2540, 2120)
 
-[node name="QMushroom" parent="Guide/Route" instance=ExtResource("7_mushroom")]
+[node name="QMushroom" parent="World/Guide/Route" instance=ExtResource("7_mushroom")]
 position = Vector2(2720, 2080)
 
-[node name="Point22" type="Marker2D" parent="Guide/Route"]
+[node name="Point22" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(2560, 1800)
 
-[node name="PMushroom" parent="Guide/Route" instance=ExtResource("7_mushroom")]
+[node name="PMushroom" parent="World/Guide/Route" instance=ExtResource("7_mushroom")]
 position = Vector2(2420, 1840)
 
-[node name="Point23" type="Marker2D" parent="Guide/Route"]
+[node name="Point23" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(2520, 1570)
 
-[node name="R1Mushroom" parent="Guide/Route" instance=ExtResource("7_mushroom")]
+[node name="R1Mushroom" parent="World/Guide/Route" instance=ExtResource("7_mushroom")]
 position = Vector2(2640, 1600)
 
-[node name="Point24" type="Marker2D" parent="Guide/Route"]
+[node name="Point24" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(2420, 1330)
 
-[node name="R2Mushroom" parent="Guide/Route" instance=ExtResource("7_mushroom")]
+[node name="R2Mushroom" parent="World/Guide/Route" instance=ExtResource("7_mushroom")]
 position = Vector2(2240, 1360)
 
-[node name="Point25" type="Marker2D" parent="Guide/Route"]
+[node name="Point25" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(2420, 1090)
 
-[node name="R3Mushroom" parent="Guide/Route" instance=ExtResource("7_mushroom")]
+[node name="R3Mushroom" parent="World/Guide/Route" instance=ExtResource("7_mushroom")]
 position = Vector2(2640, 1120)
 
-[node name="Point26" type="Marker2D" parent="Guide/Route"]
+[node name="Point26" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(2420, 850)
 
-[node name="R4Mushroom" parent="Guide/Route" instance=ExtResource("7_mushroom")]
+[node name="R4Mushroom" parent="World/Guide/Route" instance=ExtResource("7_mushroom")]
 position = Vector2(2240, 880)
 
-[node name="Point27" type="Marker2D" parent="Guide/Route"]
+[node name="Point27" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(2420, 610)
 
-[node name="R5Mushroom" parent="Guide/Route" instance=ExtResource("7_mushroom")]
+[node name="R5Mushroom" parent="World/Guide/Route" instance=ExtResource("7_mushroom")]
 position = Vector2(2600, 640)
 
-[node name="Point28" type="Marker2D" parent="Guide/Route"]
+[node name="Point28" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(2440, 380)
 
-[node name="GoalMushroom" parent="Guide/Route" instance=ExtResource("7_mushroom")]
+[node name="GoalMushroom" parent="World/Guide/Route" instance=ExtResource("7_mushroom")]
 position = Vector2(2340, 400)
 
-[node name="Point29" type="Marker2D" parent="Guide/Route"]
+[node name="Point29" type="Marker2D" parent="World/Guide/Route"]
 position = Vector2(2160, 330)
 
-[node name="Butterfly" parent="Guide" node_paths=PackedStringArray("route") instance=ExtResource("8_butterfly")]
+[node name="Butterfly" parent="World/Guide" node_paths=PackedStringArray("route") instance=ExtResource("8_butterfly")]
 route = NodePath("../Route")
 
 [node name="Player" parent="." instance=ExtResource("4_player")]
-position = Vector2(1120, 320)
+position = Vector2(560, 160)
 
 [node name="Camera" type="Camera2D" parent="."]
-position = Vector2(1120, 240)
-zoom = Vector2(0.8, 0.8)
+position = Vector2(560, 120)
+zoom = Vector2(1.6, 1.6)
 limit_left = 0
 limit_top = 0
-limit_right = 2880
-limit_bottom = 3200
+limit_right = 1440
+limit_bottom = 1600
 position_smoothing_enabled = true
 position_smoothing_speed = 7.0
 

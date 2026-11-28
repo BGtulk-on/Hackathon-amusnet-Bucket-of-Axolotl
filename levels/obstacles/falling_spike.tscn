@@ -23,7 +23,6 @@ position = Vector2(0, 70)
 collision_layer = 16
 collision_mask = 2
 script = ExtResource("3_hitbox")
-active = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Body/Hitbox"]
 shape = SubResource("RectangleShape2D_spike")

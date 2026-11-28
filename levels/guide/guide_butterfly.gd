@@ -5,7 +5,8 @@ extends Node2D
 ## lights it for good, so the path behind it stays marked. When the player respawns
 ## it returns to the start of the route.
 ## The route is a Node2D whose children, in order, are Marker2D waypoints (flown
-## through) and GlowMushroom stops (landed on). Placeholder art: shapes only.
+## through) and GlowMushroom stops (landed on). Distances are in the butterfly's
+## own (local) units, so it works inside a scaled World node. Placeholder art.
 
 ## Holds the waypoints and mushrooms, in route order.
 @export var route: Node2D
@@ -16,6 +17,8 @@ extends Node2D
 @export var land_time: float = 0.45
 ## How far from the route the player can be and still count as following it.
 @export var follow_radius: float = 520.0
+## Height of the player's middle above its feet, in screen pixels.
+@export var player_body_height: float = 20.0
 
 ## How far back and ahead of the last known spot the player is looked for, so a
 ## part of the route that passes close to another is not mistaken for it.
@@ -23,7 +26,7 @@ const _SEARCH_BACK: float = 500.0
 const _SEARCH_AHEAD: float = 700.0
 
 var _points: PackedVector2Array = PackedVector2Array()
-## Distance along the route at each point.
+## Distance along the route at each point (global units).
 var _distances: PackedFloat32Array = PackedFloat32Array()
 var _stops: Array[GlowMushroom] = []
 var _stop_distances: PackedFloat32Array = PackedFloat32Array()
@@ -33,6 +36,7 @@ var _player_distance: float = 0.0
 var _land_timer: float = 0.0
 var _time: float = 0.0
 var _flap: float = 0.0
+var _scale: float = 1.0
 var _player: Node2D
 
 @onready var _visual: Node2D = $Visual
@@ -41,6 +45,7 @@ var _player: Node2D
 
 
 func _ready() -> void:
+	_scale = absf(global_scale.x)
 	_build_route()
 	Events.player_respawned.connect(_on_player_respawned)
 	if not _points.is_empty():
@@ -57,11 +62,11 @@ func _process(delta: float) -> void:
 		_track_player()
 	while _next_stop < _stops.size() and _stops[_next_stop].is_lit():
 		_next_stop += 1
-	var target: float = minf(_player_distance + lead_distance, _distances[-1])
+	var target: float = minf(_player_distance + lead_distance * _scale, _distances[-1])
 	var landed: bool = false
 	if _next_stop < _stops.size() and target >= _stop_distances[_next_stop]:
 		target = _stop_distances[_next_stop]
-		if absf(_distance - target) < 2.0:
+		if absf(_distance - target) < 2.0 * _scale:
 			landed = true
 			_land_timer += delta
 			if _land_timer >= land_time:
@@ -69,14 +74,15 @@ func _process(delta: float) -> void:
 				_next_stop += 1
 				_land_timer = 0.0
 	var gap: float = absf(target - _distance)
-	_distance = move_toward(_distance, target, (fly_speed + gap * 3.0) * delta)
+	_distance = move_toward(_distance, target, (fly_speed * _scale + gap * 3.0) * delta)
 	var previous: Vector2 = global_position
-	var hover: float = 0.0 if landed else clampf(1.0 - gap / 120.0, 0.0, 1.0)
-	global_position = _point_at(_distance) + Vector2(sin(_time * 1.7) * 14.0, sin(_time * 2.9) * 9.0) * hover
+	var hover: float = 0.0 if landed else clampf(1.0 - gap / (120.0 * _scale), 0.0, 1.0)
+	var wobble: Vector2 = Vector2(sin(_time * 1.7) * 14.0, sin(_time * 2.9) * 9.0) * _scale
+	global_position = _point_at(_distance) + wobble * hover
 	_animate(delta, global_position - previous, landed)
 
 
-## Distance along the route that the player has reached.
+## Distance along the route that the player has reached, in global units.
 func get_player_progress() -> float:
 	return _player_distance
 
@@ -122,9 +128,9 @@ func _point_at(distance: float) -> Vector2:
 
 
 func _track_player() -> void:
-	var body: Vector2 = _player.global_position + Vector2(0.0, -48.0)
-	var low: float = _player_distance - _SEARCH_BACK
-	var high: float = _player_distance + _SEARCH_AHEAD
+	var body: Vector2 = _player.global_position + Vector2(0.0, -player_body_height)
+	var low: float = _player_distance - _SEARCH_BACK * _scale
+	var high: float = _player_distance + _SEARCH_AHEAD * _scale
 	var best_distance: float = _player_distance
 	var best_gap: float = INF
 	for i: int in range(1, _points.size()):
@@ -140,7 +146,8 @@ func _track_player() -> void:
 		if gap < best_gap:
 			best_gap = gap
 			best_distance = along
-	if best_gap <= follow_radius * follow_radius:
+	var radius: float = follow_radius * _scale
+	if best_gap <= radius * radius:
 		_player_distance = best_distance
 
 
@@ -149,7 +156,8 @@ func _animate(delta: float, moved: Vector2, landed: bool) -> void:
 	var open: float = 0.3 + 0.7 * absf(cos(_flap))
 	_wing_left.scale.x = open
 	_wing_right.scale.x = open
-	var tilt: float = 0.0 if landed or delta <= 0.0 else clampf(moved.x / delta * 0.0007, -0.35, 0.35)
+	var speed_x: float = 0.0 if delta <= 0.0 else moved.x / delta / _scale
+	var tilt: float = 0.0 if landed else clampf(speed_x * 0.0007, -0.35, 0.35)
 	_visual.rotation = lerpf(_visual.rotation, tilt, minf(delta * 8.0, 1.0))
 
 

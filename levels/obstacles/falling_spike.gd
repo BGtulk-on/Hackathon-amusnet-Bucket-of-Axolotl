@@ -33,7 +33,7 @@ func _ready() -> void:
 	_trigger_shape.shape = shape
 	_trigger_shape.position = Vector2(0.0, trigger_depth * 0.5)
 	_trigger.body_entered.connect(_on_trigger_body_entered)
-	_hitbox.hit.connect(_on_hitbox_hit)
+	_hitbox.hit_landed.connect(_on_hitbox_hit)
 	Events.player_respawned.connect(_reset)
 	_reset()
 
@@ -46,7 +46,7 @@ func _physics_process(delta: float) -> void:
 			if _timer <= 0.0:
 				_body.position.x = 0.0
 				_phase = Phase.FALLING
-				_hitbox.set_active(true)
+				_hitbox.set_deferred(&"monitoring", true)
 		Phase.FALLING:
 			_fall(delta)
 		Phase.BROKEN:
@@ -59,7 +59,7 @@ func _fall(delta: float) -> void:
 	_velocity += gravity * delta
 	var step: float = _velocity * delta
 	var from: Vector2 = _tip.global_position
-	var query: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(from, from + Vector2(0.0, step), 1)
+	var query: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(from, from + Vector2(0.0, step * global_scale.y), 1)
 	var result: Dictionary = get_world_2d().direct_space_state.intersect_ray(query)
 	if not result.is_empty():
 		_body.global_position.y += (result[&"position"] as Vector2).y - from.y
@@ -73,7 +73,7 @@ func _fall(delta: float) -> void:
 func _shatter() -> void:
 	_phase = Phase.BROKEN
 	_timer = reset_time
-	_hitbox.set_active(false)
+	_hitbox.set_deferred(&"monitoring", false)
 	_body.visible = false
 	Events.camera_shake_requested.emit(3.0, 0.1)
 
@@ -83,7 +83,7 @@ func _reset() -> void:
 	_velocity = 0.0
 	_body.position = Vector2.ZERO
 	_body.visible = true
-	_hitbox.set_active(false)
+	_hitbox.set_deferred(&"monitoring", false)
 
 
 func _on_trigger_body_entered(body: Node2D) -> void:

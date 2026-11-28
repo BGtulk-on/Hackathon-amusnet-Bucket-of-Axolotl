@@ -12,7 +12,7 @@ size = Vector2(60, 110)
 [node name="Level" parent="." instance=ExtResource("1_level")]
 
 [node name="Dummy" type="Node2D" parent="."]
-position = Vector2(6600, 1040)
+position = Vector2(3300, 520)
 
 [node name="Body" type="Polygon2D" parent="Dummy"]
 color = Color(0.55, 0.25, 0.25, 1)

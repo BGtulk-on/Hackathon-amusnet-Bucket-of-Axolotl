@@ -53,7 +53,7 @@ func is_lit() -> bool:
 
 ## Where the butterfly sits while it lights this mushroom.
 func get_landing_point() -> Vector2:
-	return global_position + Vector2(0.0, -cap_height)
+	return global_position + Vector2(0.0, -cap_height * global_scale.y)
 
 
 func light_up(instant: bool = false) -> void:

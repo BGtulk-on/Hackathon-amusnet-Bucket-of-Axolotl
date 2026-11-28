@@ -12,7 +12,7 @@ var velocity: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
-	_hitbox.hit.connect(_on_hit_player)
+	_hitbox.hit_landed.connect(_on_hit_player)
 	_health.died.connect(queue_free)
 	Events.player_respawned.connect(queue_free)
 

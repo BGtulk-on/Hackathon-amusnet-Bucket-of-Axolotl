@@ -45,7 +45,7 @@ func _physics_process(delta: float) -> void:
 	_visual.modulate = _HURT_FLASH if _flash_timer > 0.0 else Color.WHITE
 	if _player == null:
 		_player = get_tree().get_first_node_in_group(&"player") as Node2D
-	if _player == null or global_position.distance_to(_player.global_position) > activation_range:
+	if _player == null or global_position.distance_to(_player.global_position) > activation_range * global_scale.x:
 		_eye.color = _IDLE_EYE
 		return
 	_timer -= delta
@@ -62,21 +62,21 @@ func is_destroyed() -> bool:
 func _fire() -> void:
 	var direction: Vector2 = global_transform.x.normalized()
 	if aim_at_player:
-		direction = (_player.global_position + Vector2(0.0, -48.0) - _muzzle.global_position).normalized()
+		direction = (_player.global_position + Vector2(0.0, -20.0) - _muzzle.global_position).normalized()
 	var bolt: Bolt = bolt_scene.instantiate() as Bolt
-	bolt.velocity = direction * bolt_speed
+	bolt.velocity = direction * bolt_speed * global_scale.x
 	get_parent().add_child(bolt)
 	bolt.global_position = _muzzle.global_position
 
 
-func _on_hurt(_hitbox: Hitbox) -> void:
+func _on_hurt(_amount: int, _source: Hitbox) -> void:
 	_flash_timer = 0.08
 
 
 func _on_died() -> void:
 	visible = false
 	_hurtbox.set_deferred(&"monitorable", false)
-	_contact.set_active(false)
+	_contact.set_deferred(&"monitoring", false)
 	Events.camera_shake_requested.emit(4.0, 0.15)
 
 
@@ -84,5 +84,5 @@ func _revive() -> void:
 	_health.reset()
 	visible = true
 	_hurtbox.set_deferred(&"monitorable", true)
-	_contact.set_active(true)
+	_contact.set_deferred(&"monitoring", true)
 	_timer = fire_interval + first_shot_delay
