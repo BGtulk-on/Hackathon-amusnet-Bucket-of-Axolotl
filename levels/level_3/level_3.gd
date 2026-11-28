@@ -93,8 +93,8 @@ func _ready() -> void:
 	if game_flow != null and game_flow.get("current_step") != null:
 		_flow = game_flow
 	_add_backdrop()
-	# Pitch black like Room 1 and Level 2: only the hero, the butterfly, the mushrooms
-	# and the hazards that glow can be seen.
+	_add_cave_dressing()
+	# The ceiling seeps light the stone and vines. The guide lights the route below.
 	var darkness: CanvasModulate = CanvasModulate.new()
 	darkness.name = &"DarknessModulate"
 	darkness.color = Color.BLACK
@@ -177,6 +177,39 @@ func _add_backdrop() -> void:
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	backdrop.material = material_override
 	add_child(backdrop)
+
+
+func _add_cave_dressing() -> void:
+	var detail: CaveDressing = CaveDressing.new()
+	detail.roots = [
+		Rect2(151, 29, 94, 87), Rect2(481, 29, 84, 90),
+		Rect2(785, 253, 73, 96), Rect2(961, 157, 86, 88),
+		Rect2(1177, 157, 96, 113), Rect2(1356, 157, 72, 78),
+		Rect2(1513, 157, 70, 76), Rect2(1813, 157, 103, 105),
+		Rect2(1961, 157, 78, 74), Rect2(2318, 157, 114, 98),
+		Rect2(2530, 157, 75, 78), Rect2(2684, 29, 101, 94),
+		Rect2(2926, 125, 110, 101), Rect2(3202, 157, 96, 74),
+		Rect2(3356, 157, 68, 77),
+	]
+	detail.moss = [
+		Rect2(40, 116, 65, 15), Rect2(113, 116, 15, 13),
+		Rect2(420, 369, 50, 18), Rect2(555, 371, 48, 16),
+		Rect2(690, 368, 80, 20), Rect2(878, 371, 43, 16),
+		Rect2(943, 370, 61, 17), Rect2(1444, 371, 29, 16),
+		Rect2(1544, 337, 89, 19), Rect2(1724, 367, 61, 21),
+		Rect2(2212, 370, 43, 17), Rect2(2413, 401, 78, 19),
+		Rect2(2602, 398, 90, 22), Rect2(2731, 402, 72, 18),
+		Rect2(2887, 403, 42, 17), Rect2(3017, 339, 74, 17),
+		Rect2(3179, 369, 72, 18), Rect2(3337, 400, 94, 20),
+	]
+	detail.plant_tint = Color("#b3c392", 0.86)
+	add_child(detail)
+	detail.material = null
+	var springs: Array[Vector2] = [
+		Vector2(521, 32), Vector2(820, 256), Vector2(1225, 160),
+		Vector2(1864, 160), Vector2(2400, 160), Vector2(2970, 128),
+	]
+	CaveSeepage.add_drips(detail, springs, -20, -4)
 
 
 func _add_camera() -> void:

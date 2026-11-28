@@ -36,6 +36,7 @@ func _ready() -> void:
 		_cap.flip_h = false
 		_cap.rotation = direction * PI * 0.5
 		_cap.position = Vector2(direction * 23.0, 0.0)
+		WallMushroomRock.attach(self, float(direction))
 	_timer = fire_interval + first_shot_delay
 
 
