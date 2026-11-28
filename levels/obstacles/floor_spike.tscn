@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/spikes/stalagmites_14.png" id="1_spikes"]
+[ext_resource type="Script" path="res://core/components/hitbox.gd" id="2_hitbox"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_spike"]
+size = Vector2(56, 36)
+
+[node name="FloorSpike" type="Node2D"]
+
+[node name="Sprite" type="Sprite2D" parent="."]
+position = Vector2(0, -33)
+scale = Vector2(0.28, 0.28)
+texture = ExtResource("1_spikes")
+
+[node name="Hitbox" type="Area2D" parent="."]
+position = Vector2(0, -18)
+collision_layer = 16
+collision_mask = 2
+script = ExtResource("2_hitbox")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hitbox"]
+shape = SubResource("RectangleShape2D_spike")
