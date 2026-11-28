@@ -6,7 +6,7 @@ signal settings_requested
 signal intro_flashback_finished
 
 @export var settings_panel_scene: PackedScene
-@export_file("*.tscn") var next_scene_path: String = ""
+@export_file("*.tscn") var next_scene_path: String = "res://levels/room_1/room_1.tscn"
 @export var butterfly_flight_seconds: float = 6.5
 
 @onready var _new_game_button: Button = %NewGameButton
