@@ -5,8 +5,8 @@ const FORMATIONS: Array[Texture2D] = [
 	preload("res://assets/environments/modular/details/spikes/stalactite_16.png"),
 	preload("res://assets/environments/modular/details/spikes/stalactite_17.png"),
 ]
-const ROOF_SHADOW: Color = Color("#080c17", 0.93)
-const EDGE_SHADOW: Color = Color("#10182b", 0.68)
+const ROOF_SHADOW: Color = Color("#0c0c0c", 0.90)
+const EDGE_SHADOW: Color = Color("#1a1a1a", 0.54)
 
 var _ledges: Array[Rect2] = []
 var _trap_mounts: PackedVector2Array = []
@@ -51,13 +51,13 @@ func _draw_formations(ledge: Rect2, rng: RandomNumberGenerator, recessed: bool) 
 		var height: float = rng.randf_range(32.0, 69.0)
 		if not recessed and rng.randf() < 0.27:
 			height = rng.randf_range(76.0, 104.0)
+		width = minf(width, 2.0 * minf(x - ledge.position.x, ledge.end.x - x))
 		var mount: Vector2 = Vector2(x, ledge.end.y)
-		# Leave a visible break in the stone fringe around each breakaway spike.
-		if _near_trap(mount, width * 0.5 + 14.0):
-			width *= 0.68
-			height *= 0.44 if recessed else 0.35
+		# Short rock teeth behind the trap caps preserve a continuous roof edge.
+		if _near_trap(mount, width * 0.5 + 8.0):
+			height *= 0.52 if recessed else 0.46
 		var texture: Texture2D = FORMATIONS[rng.randi_range(0, FORMATIONS.size() - 1)]
-		var tint: Color = Color("#647ba5") if recessed else Color("#3e527f")
+		var tint: Color = Color("#666666") if recessed else Color("#4c4846")
 		tint = tint.lightened(rng.randf_range(0.0, 0.18))
 		var y: float = mount.y - (8.0 if recessed else 18.0)
 		draw_texture_rect(texture, Rect2(x - width * 0.5, y, width, height), false, tint)
@@ -78,7 +78,7 @@ func _draw_roof_face(ledge: Rect2, rng: RandomNumberGenerator) -> void:
 		var right_x: float = minf(left.x + rng.randf_range(14.0, 34.0), ledge.end.x)
 		var edge: float = ledge.end.y
 		if right_x < ledge.end.x:
-			edge += rng.randf_range(-3.0, 8.0)
+			edge += rng.randf_range(0.0, 8.0)
 		var right: Vector2 = Vector2(right_x, edge)
 		var right_tint: Color = EDGE_SHADOW.darkened(rng.randf_range(0.0, 0.26))
 		var face: PackedVector2Array = [Vector2(left.x, 0), Vector2(right.x, 0), right, left]

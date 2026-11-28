@@ -63,12 +63,22 @@ func _verify_spike() -> void:
 	await _frames(38)
 	_check(is_instance_valid(spike) and spike.velocity.y > 0.0, "entering the lane releases the spike")
 	await _frames(18)
-	_check(not is_instance_valid(hit_platform),
-		"the falling spike removes the impacted platform")
+	_check(spike.get("_phase") == FallingSpike.Phase.EMBEDDED and spike.velocity.is_zero_approx()
+		and spike.position.y + (23.0 * spike.size_factor) > 416.0,
+		"the falling spike pierces the platform and stays lodged")
+	_check(is_instance_valid(hit_platform.get_node(^"Slab")) and hit_platform.collision_layer == 1,
+		"the impacted platform stays intact and solid")
+	_check(room.has_node(^"ImpactDust"), "the impact releases a dust cloud")
 	_check(is_instance_valid(nearby_platform.get_node(^"Slab")),
 		"the impact leaves neighboring platforms in place")
 	await _frames(34)
-	_check(ori.is_dead(), "the broken platform loses collision and Ori falls into the void")
+	var health: Health = ori.get_node("Health")
+	_check(ori.is_on_floor() and health.current == health.max_health,
+		"Ori can stand safely on the platform outside the embedded spike's reach")
+	await _walk_to(ori, 2456)
+	await _frames(6)
+	_check(health.current == health.max_health - 1 and not ori.is_dead(),
+		"approaching the embedded spike costs one vitality")
 	room.queue_free()
 	await _frames(2)
 
@@ -77,17 +87,40 @@ func _verify_spike() -> void:
 	ori = room.get("_player")
 	ori.respawn_at(Vector2(2448, 416))
 	await _frames(61)
-	var health: Health = ori.get_node("Health")
+	health = ori.get_node("Health")
 	_check(health.current == health.max_health - 2 and not ori.is_dead(),
 		"a falling spike costs two vitality on contact")
 	room.queue_free()
 	await _frames(2)
 
+	room = LEVEL.instantiate() as Node2D
+	add_child(room)
+	ori = room.get("_player")
+	var gap_spike: FallingSpike
+	for child: Node in room.get_children():
+		if child is FallingSpike and absf(child.position.x - 2102.4) < 1.0:
+			gap_spike = child
+			break
+	ori.respawn_at(Vector2(2102.4, 290))
+	await _frames(4)
+	_check(is_instance_valid(gap_spike) and gap_spike.get("_phase") == FallingSpike.Phase.WARNING,
+		"the spike over the gap detects Ori")
+	ori.respawn_at(Vector2(3408, 416))
+	await _frames(110)
+	_check(not is_instance_valid(gap_spike), "a spike over a gap falls out of the level")
+	room.queue_free()
+	await _frames(2)
+
 
 func _platform_at(room: Node2D, cell: Vector2i) -> StaticBody2D:
-	var platforms: Dictionary[StaticBody2D, Rect2i] = room.get("_breakable")
-	for platform: StaticBody2D in platforms:
-		if platforms[platform].has_point(cell):
+	var world_point: Vector2 = Vector2(cell) * 32.0 + Vector2(16, 16)
+	for child: Node in room.get_children():
+		var platform: StaticBody2D = child as StaticBody2D
+		if platform == null or not platform.has_node(^"Slab"):
+			continue
+		var collider: CollisionShape2D = platform.get_child(0) as CollisionShape2D
+		var size: Vector2 = (collider.shape as RectangleShape2D).size
+		if Rect2(platform.position - size * 0.5, size).has_point(world_point):
 			return platform
 	return null
 

@@ -12,10 +12,9 @@ const FLOOR_SPIKES: Texture2D = preload("res://assets/environments/modular/detai
 const SMALL_SLAB: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_short.png")
 const MEDIUM_SLAB: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_medium.png")
 const LARGE_SLAB: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_long.png")
-const MOSS: Texture2D = preload("res://assets/environments/modular/details/foliage/moss_patch_25.png")
-const ROOTS: Texture2D = preload("res://assets/environments/modular/details/foliage/hanging_vine_06.png")
 const CHASM_ROCK: Texture2D = preload("res://assets/environments/modular/details/rocks/rocks_09.png")
 const CRYSTAL: Texture2D = preload("res://assets/environments/props/mineral_stalactite.webp")
+const CRYSTAL_BASE: Texture2D = preload("res://assets/environments/modular/details/spikes/stalactite_16.png")
 const CELL: int = 32
 const ROOM_WIDTH: int = 109
 const SIZE: Vector2 = Vector2(ROOM_WIDTH * CELL, 720)
@@ -27,12 +26,11 @@ const STONE: Array[Rect2i] = [
 	Rect2i(90, 1, 18, 3), Rect2i(97, 4, 11, 1), Rect2i(104, 13, 4, 5),
 	Rect2i(1, 4, 3, 1), Rect2i(4, 3, 1, 12), Rect2i(9, 6, 1, 3), Rect2i(9, 11, 1, 4),
 ]
-# The long shelf uses adjoining sections so a strike only breaks the section it hits.
 const PLATFORMS: Array[Rect2i] = [
 	Rect2i(11, 11, 1, 1), Rect2i(13, 12, 2, 1), Rect2i(17, 13, 2, 1),
 	Rect2i(21, 12, 4, 1), Rect2i(25, 12, 4, 1), Rect2i(29, 12, 3, 1),
 	Rect2i(45, 12, 2, 1), Rect2i(48, 11, 4, 1), Rect2i(55, 12, 1, 1),
-	Rect2i(69, 12, 3, 1), Rect2i(75, 13, 3, 1),
+	Rect2i(69, 12, 3, 1), Rect2i(75, 13, 3, 1), Rect2i(81, 13, 7, 1),
 	Rect2i(90, 13, 2, 1), Rect2i(94, 11, 3, 1), Rect2i(99, 12, 3, 1),
 ]
 # Grid X, ceiling row, and the pillar's size relative to the standard trap.
@@ -53,8 +51,7 @@ var _player: Player
 var _camera: Camera2D
 var _hint: Label
 var _vitality: Label
-var _breakable: Dictionary[StaticBody2D, Rect2i] = {}
-var _floor_traps: Dictionary[StaticBody2D, Area2D] = {}
+var _dust_texture: GradientTexture2D
 var _flow: Node
 var _finished: bool = false
 
@@ -135,7 +132,6 @@ func _build_terrain() -> void:
 				occupied[Vector2i(x, y)] = true
 	for area: Rect2i in PLATFORMS:
 		_add_platform(area)
-	_add_platform(Rect2i(81, 13, 7, 1), false)
 	var atlas: TileSetAtlasSource = TileSetAtlasSource.new()
 	atlas.texture = ATLAS
 	atlas.texture_region_size = Vector2i(256, 256)
@@ -168,10 +164,8 @@ func _add_surface(area: Rect2i) -> StaticBody2D:
 	return body
 
 
-func _add_platform(area: Rect2i, breakable: bool = true) -> void:
+func _add_platform(area: Rect2i) -> void:
 	var body: StaticBody2D = _add_surface(area)
-	if breakable:
-		_breakable[body] = area
 	var slab: Sprite2D = Sprite2D.new()
 	slab.name = &"Slab"
 	slab.texture = SMALL_SLAB
@@ -185,13 +179,6 @@ func _add_platform(area: Rect2i, breakable: bool = true) -> void:
 	slab.scale = Vector2(width, clampf(width * 0.40, 24.0, 46.0)) / slab.texture.get_size()
 	slab.modulate = Color("#d3dce0")
 	body.add_child(slab)
-	if area.size.x >= 2:
-		var moss: Sprite2D = Sprite2D.new()
-		moss.texture = MOSS
-		moss.position = Vector2(-width * 0.22, -CELL * 0.5 + 3)
-		moss.scale = Vector2(minf(width * 0.43, 61.0), 14.0) / MOSS.get_size()
-		moss.modulate = Color("#75928c", 0.86)
-		body.add_child(moss)
 
 
 func _build_hazards() -> void:
@@ -202,7 +189,7 @@ func _build_hazards() -> void:
 		spike.player = _player
 		spike.void_y = VOID_Y
 		CaveRoomEffects.keep_lit(spike)
-		spike.impacted.connect(_on_spike_impact)
+		spike.impacted.connect(_puff_dust)
 		add_child(spike)
 	for point: Vector2 in POGO_CRYSTALS:
 		_add_pogo_crystal(point)
@@ -212,16 +199,11 @@ func _build_hazards() -> void:
 			Rect2(floor_position - Vector2(12, 14), Vector2(24, 14)), _on_floor_spikes_entered)
 		var art: Sprite2D = Sprite2D.new()
 		art.texture = FLOOR_SPIKES
-		art.position.y = -7
+		art.position.y = -5
 		art.scale = Vector2(29, 25) / FLOOR_SPIKES.get_size()
 		art.modulate = Color("#9d9eab")
 		CaveRoomEffects.keep_lit(art)
 		trap.add_child(art)
-		for platform: StaticBody2D in _breakable:
-			var cells: Rect2i = _breakable[platform]
-			if cells.has_point(Vector2i(point)):
-				_floor_traps[platform] = trap
-				break
 
 
 func _add_pogo_crystal(point: Vector2) -> void:
@@ -245,7 +227,8 @@ func _add_pogo_crystal(point: Vector2) -> void:
 	art.texture = CRYSTAL
 	art.scale = Vector2(36, 62) / CRYSTAL.get_size()
 	art.position.y = 13
-	art.modulate = Color("#a6ffdf")
+	art.flip_v = true
+	art.modulate = Color("#d3c4d7")
 	CaveRoomEffects.keep_lit(art)
 	crystal.add_child(art)
 	add_child(crystal)
@@ -270,16 +253,45 @@ func _add_trigger(bounds: Rect2, callback: Callable) -> Area2D:
 	return area
 
 
-func _on_spike_impact(surface: StaticBody2D, point: Vector2) -> void:
-	if not _breakable.has(surface):
-		return
-	_breakable.erase(surface)
-	surface.set_deferred(&"collision_layer", 0)
-	surface.queue_free()
-	if _floor_traps.has(surface):
-		_floor_traps[surface].queue_free()
-		_floor_traps.erase(surface)
-	_scatter_stone(point)
+func _puff_dust(point: Vector2) -> void:
+	if _dust_texture == null:
+		var falloff: Gradient = Gradient.new()
+		falloff.colors = PackedColorArray([Color.WHITE, Color(1.0, 1.0, 1.0, 0.0)])
+		_dust_texture = GradientTexture2D.new()
+		_dust_texture.width = 32
+		_dust_texture.height = 32
+		_dust_texture.gradient = falloff
+		_dust_texture.fill = GradientTexture2D.FILL_RADIAL
+		_dust_texture.fill_from = Vector2(0.5, 0.5)
+		_dust_texture.fill_to = Vector2(1.0, 0.5)
+	var fade: Gradient = Gradient.new()
+	fade.colors = PackedColorArray([Color("#b6aca3", 0.40), Color("#8b827b", 0.0)])
+	var dust: CPUParticles2D = CPUParticles2D.new()
+	dust.name = &"ImpactDust"
+	dust.position = point - Vector2(0, 3)
+	dust.z_index = 2
+	dust.texture = _dust_texture
+	dust.color_ramp = fade
+	dust.emitting = false
+	dust.amount = 18
+	dust.one_shot = true
+	dust.lifetime = 0.68
+	dust.explosiveness = 0.90
+	dust.direction = Vector2.UP
+	dust.spread = 75.0
+	dust.gravity = Vector2(0, -24)
+	dust.initial_velocity_min = 38.0
+	dust.initial_velocity_max = 108.0
+	dust.scale_amount_min = 0.45
+	dust.scale_amount_max = 1.15
+	var expansion: Curve = Curve.new()
+	expansion.add_point(Vector2(0, 0.48))
+	expansion.add_point(Vector2(1, 1.0))
+	dust.scale_amount_curve = expansion
+	dust.finished.connect(dust.queue_free)
+	CaveRoomEffects.keep_lit(dust)
+	add_child(dust)
+	dust.emitting = true
 
 
 func _scatter_stone(point: Vector2) -> void:
@@ -355,22 +367,18 @@ func _build_hud() -> void:
 
 func _draw() -> void:
 	for bounds: Rect2 in [
-		Rect2(175, 32, 95, 145), Rect2(492, 32, 105, 158), Rect2(793, 256, 62, 105),
-		Rect2(1040, 160, 105, 146), Rect2(1490, 160, 88, 132), Rect2(1700, 160, 103, 136),
-		Rect2(1900, 160, 94, 128), Rect2(2250, 160, 90, 145), Rect2(2662, 32, 104, 153),
-		Rect2(2942, 128, 75, 136), Rect2(3135, 160, 70, 147), Rect2(3290, 160, 116, 159),
-	]:
-		draw_texture_rect(ROOTS, bounds, false, Color("#8a9685", 0.80))
-	for bounds: Rect2 in [
 		Rect2(185, 652, 256, 158), Rect2(708, 630, 345, 187), Rect2(1300, 658, 315, 143),
 		Rect2(1995, 642, 267, 166), Rect2(2810, 656, 312, 133), Rect2(3178, 635, 222, 156),
 	]:
 		draw_texture_rect(CHASM_ROCK, bounds, false, Color("#414555", 0.55))
 	for point: Vector2 in POGO_CRYSTALS:
-		draw_circle(point, 28.0, Color("#6edec6", 0.11), true, -1.0, true)
-		draw_arc(point, 19.0, PI, TAU, 21, Color("#9be2d6", 0.54), 1.4, true)
+		draw_set_transform(point - Vector2(0, 18), PI)
+		draw_texture_rect(CRYSTAL_BASE, Rect2(-49, -356, 98, 356), false, Color("#aaa5af"))
+		draw_set_transform(Vector2.ZERO)
+		draw_circle(point, 28.0, Color("#d1b3e1", 0.11), true, -1.0, true)
+		draw_arc(point, 19.0, PI, TAU, 21, Color("#dbc5ea", 0.54), 1.4, true)
 	var crown: Vector2 = EXIT - Vector2(0, 34)
-	var glow: Color = Color("#91c2c3")
+	var glow: Color = Color("#b9aac9")
 	draw_rect(Rect2(crown - Vector2(18, 0), Vector2(36, 34)), Color("#22232e"))
 	draw_arc(crown, 18.0, PI, TAU, 24, glow, 2.5, true)
 	for side: float in [-1.0, 1.0]:
