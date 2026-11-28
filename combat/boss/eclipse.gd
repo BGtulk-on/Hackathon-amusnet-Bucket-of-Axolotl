@@ -29,14 +29,17 @@ const WEAK_POINT_RADIUS: Array[float] = [0.0, 32.0, 24.0, 24.0, 22.0, 22.0, 24.0
 const WEAK_POINT_BONUS: Array[int] = [0, 2, 1, 1, 1, 1, 0, 0]
 const REACH: float = 618.0
 const LOCK_TIME: float = 0.48
-# Where the arms meet the trunk on the armless painting (stretched arms/boss_body.png). Every
-# limb attack starts here, so the thrust and the sweep leave from the painted shoulders.
-const LEFT_SHOULDER: Vector2 = Vector2(-58, -212)
+# The whip arm grows from the shoulder stub of the no-left-arm painting
+# (whip_arm/boss_body_no_left_arm*.png). The thrust leaves from here.
+const LEFT_SHOULDER: Vector2 = Vector2(-50, -178)
+# Shoulder stubs of the fully armless painting (stretched arms/boss_body.png), used while both
+# arms act: the sweep and the right weak points.
+const ARMLESS_LEFT_SHOULDER: Vector2 = Vector2(-58, -212)
 const RIGHT_SHOULDER: Vector2 = Vector2(66, -218)
-# Resting arm poses copied from the idle painting: the left arm reaches out to its blade, the
-# right arm is raised to the dripping hand.
-const LEFT_REST_JOINT: Vector2 = Vector2(-126, -200)
-const LEFT_REST_TIP: Vector2 = Vector2(-176, -214)
+# The whip's resting curve hangs out to the left like the old painted blade arm; the right arm's
+# rest copies the idle painting's raised hand.
+const LEFT_REST_JOINT: Vector2 = Vector2(-150, -205)
+const LEFT_REST_TIP: Vector2 = Vector2(-262, -112)
 const RIGHT_REST_JOINT: Vector2 = Vector2(122, -292)
 const RIGHT_REST_TIP: Vector2 = Vector2(128, -380)
 const JAB_ROOT: Vector2 = LEFT_SHOULDER
@@ -55,6 +58,18 @@ const CAST_BALL_SCALE: Array[float] = [1.5, 1.44]
 const CAST_BALL_OFFSET: Array[Vector2] = [Vector2(-4, 11), Vector2(-14, 8)]
 # arm_shaft.png is 24 px tall but only 17 px of it is painted limb.
 const ARM_ART_RATIO: float = 24.0 / 17.0
+# The whip spike frames (whip_arm_frames.tres) are drawn along WhipArm, stretched end to end.
+# The painted tip stops at 86% of the frame, so the line runs past the intended tip by the rest.
+const WHIP_FRAMES: SpriteFrames = preload("res://combat/boss/whip_arm_frames.tres")
+const WHIP_PAINTED_FRACTION: float = 0.86
+# Width keeps the frame near its painted proportions (length = 2 x width) within these limits;
+# at full reach the shaft (18 of 128 px) matches the 34 px jab hitbox.
+const WHIP_MIN_WIDTH: float = 150.0
+const WHIP_MAX_WIDTH: float = 242.0
+# Spike frame indices in erupt order: 0-4 rise, 5 full, 6-8 hold, 9-10 retract.
+const WHIP_RISE: Array[int] = [1, 2, 3, 4, 5]
+const WHIP_HOLD: Array[int] = [5, 6, 7, 8]
+const WHIP_RETRACTED: int = 10
 const FALLEN_TINT: Color = Color(0.42, 0.38, 0.47)
 const INK: Color = Color("#181424")
 const AMBER: Color = Color("#ffb76b")
@@ -115,11 +130,13 @@ var _orb: CinderOrb
 var _clock: float = 0.0
 var _hurt_flash: float = 0.0
 var _started: bool = false
-var _limbs_in_front: bool = false
+
+# The spike frames rotated so each frame's base (bottom edge) starts the WhipArm line.
+static var _whip_textures: Array[Texture2D] = []
 
 @onready var _weak_point_hurtbox: Area2D = $CrownHurtbox
 @onready var _body: AnimatedSprite2D = $Body
-@onready var _jab_arm: Line2D = $JabArm
+@onready var _whip_arm: Line2D = $WhipArm
 @onready var _magic_arm: Line2D = $MagicArm
 @onready var _floor_arm: AnimatedSprite2D = $FloorArm
 @onready var _cast_ball: AnimatedSprite2D = $CastBall
@@ -127,9 +144,11 @@ var _limbs_in_front: bool = false
 
 func _ready() -> void:
 	_random.randomize()
-	# The painted art draws behind this node so the telegraphs in _draw() stay on top.
-	for art: CanvasItem in [_jab_arm, _magic_arm, _body, _floor_arm, _cast_ball]:
+	# The painted art draws behind this node so the telegraphs in _draw() stay on top. WhipArm
+	# sits before Body in the tree, so the spike's base tucks under the shoulder stub.
+	for art: CanvasItem in [_whip_arm, _magic_arm, _body, _floor_arm, _cast_ball]:
 		art.show_behind_parent = true
+	_load_whip_textures()
 	if challenge_mode:
 		_fit_rooted_body()
 		var collider: CollisionShape2D = _weak_point_hurtbox.get_node("CollisionShape2D")
@@ -681,11 +700,9 @@ func _emit_event(event: StringName, arguments: Array) -> void:
 
 func _update_visuals() -> void:
 	var fallen: bool = _phase == Phase.DEFEATED
-	var sprite_arms: bool = not fallen and _uses_sprite_arms()
+	var armless: bool = not fallen and _armless_body()
 	if fallen:
-		_show_body_frame(&"idle", 0)
-	elif sprite_arms:
-		_show_body_frame(&"body", 0)
+		_show_body_frame(&"body_no_left", 0)
 	elif _phase == Phase.CAST and _remaining <= CAST_DROP:
 		_show_body_frame(&"idle", 0)
 	elif _phase == Phase.CAST:
@@ -693,8 +710,10 @@ func _update_visuals() -> void:
 		_show_body_frame(&"cast_purple" if is_delayed_cast() else &"cast_blue", floori(progress * 8.0))
 	elif _phase in [Phase.RIFT_WINDUP, Phase.RIFT]:
 		_show_body_frame(&"cast_purple", 7)
-	elif _body.animation != &"idle" or not _body.is_playing():
-		_body.play(&"idle")
+	elif armless:
+		_show_body_frame(&"body", 0)
+	elif _body.animation != &"body_no_left" or not _body.is_playing():
+		_body.play(&"body_no_left")
 
 	var tint: Color = Color.WHITE
 	if fallen:
@@ -702,9 +721,10 @@ func _update_visuals() -> void:
 	elif is_desperate():
 		tint = Color.WHITE.lerp(Color("#ffaaaf"), 0.25 + sin(_clock * 6.0) * 0.25)
 	tint = tint.lerp(Color(2.2, 2.2, 2.2), _hurt_flash / 0.18)
-	for art: CanvasItem in [_body, _jab_arm, _magic_arm]:
+	for art: CanvasItem in [_body, _whip_arm, _magic_arm]:
 		art.modulate = tint
-	_update_arms(sprite_arms)
+	_update_whip()
+	_update_magic_arm(armless)
 	_update_floor_arm()
 	_update_cast_ball()
 
@@ -734,39 +754,85 @@ func _show_body_frame(animation: StringName, frame: int) -> void:
 	_body.frame = clampi(frame, 0, _body.sprite_frames.get_frame_count(animation) - 1)
 
 
-## The idle and cast paintings include both arms. Limb attacks swap to the armless body.
-func _uses_sprite_arms() -> bool:
-	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP, Phase.FEINT, Phase.JAB, Phase.FAULT_WINDUP,
-			Phase.FAULT, Phase.SWEEP_WINDUP, Phase.SWEEP]:
+## The no-left-arm painting carries the raised right arm. Only when the right arm acts too (the
+## sweep and the right weak points) does Eclipse switch to the fully armless painting.
+func _armless_body() -> bool:
+	if _phase in [Phase.SWEEP_WINDUP, Phase.SWEEP]:
 		return true
+	return challenge_mode and _phase in [Phase.RECOVER, Phase.STAGGERED] \
+		and _weak_point in [WeakPoint.RIGHT_ROOT, WeakPoint.RIGHT_TIP]
+
+
+static func _load_whip_textures() -> void:
+	if not _whip_textures.is_empty():
+		return
+	for index: int in range(WHIP_FRAMES.get_frame_count(&"spike")):
+		var image: Image = WHIP_FRAMES.get_frame_texture(&"spike", index).get_image()
+		image.decompress()
+		# Clockwise turns the frame's bottom edge (the spike's base) into the left edge, which
+		# STRETCH maps to the start of the line.
+		image.rotate_90(CLOCKWISE)
+		_whip_textures.append(ImageTexture.create_from_image(image))
+
+
+## The left arm is always the painted spike growing out of the shoulder stub, except while a
+## cast painting shows its own left arm.
+func _update_whip() -> void:
+	var cast_painting: bool = _phase in [Phase.CAST, Phase.RIFT_WINDUP, Phase.RIFT]
+	_whip_arm.visible = not cast_painting
+	if cast_painting:
+		return
+	var points: PackedVector2Array
+	if _sweep_active():
+		var strike: Rect2 = _strikes[_strike_index]
+		points = _pattern_paths(strike, _duration - _remaining - _strike_index * SWEEP_BEAT)[0]
+	else:
+		var pose: PackedVector2Array = _tentacle_pose()
+		points = _limb_points(pose[0], pose[1], pose[2])
+	_set_whip(points, _whip_frame())
+
+
+func _whip_frame() -> int:
+	if _phase == Phase.DEFEATED:
+		return WHIP_RETRACTED
+	if _phase == Phase.JAB:
+		# The painted spike grows with the hitbox over the jab's extension.
+		var grown: float = clampf((_duration - _remaining) / 0.065, 0.0, 1.0)
+		return WHIP_RISE[mini(WHIP_RISE.size() - 1, floori(grown * WHIP_RISE.size()))]
 	if _phase == Phase.RECOVER and _attack in [Attack.JAB, Attack.DOUBLE_JAB] \
 			and _duration - _remaining < 0.22:
-		return true
-	return challenge_mode and _phase in [Phase.RECOVER, Phase.STAGGERED] and _weak_point in [
-		WeakPoint.LEFT_ROOT, WeakPoint.LEFT_TIP, WeakPoint.RIGHT_ROOT, WeakPoint.RIGHT_TIP,
-	]
+		return WHIP_HOLD[1 + mini(2, floori((_duration - _remaining) / 0.22 * 3.0))]
+	if _phase in [Phase.INTRO, Phase.REST, Phase.ORB, Phase.RECOVER, Phase.STAGGERED]:
+		return WHIP_HOLD[floori(_clock * 6.0) % WHIP_HOLD.size()]
+	return WHIP_HOLD[0]
 
 
-func _update_arms(visible_arms: bool) -> void:
-	var paths: Array[PackedVector2Array] = []
-	var widths: Array[float] = [23.0, 17.0]
-	if visible_arms:
-		if _sweep_active():
-			var strike: Rect2 = _strikes[_strike_index]
-			paths = _pattern_paths(strike, _duration - _remaining - _strike_index * SWEEP_BEAT)
-			var width: float = minf(42.0, strike.size.y * 0.40)
-			widths = [width, width]
-		else:
-			var pose: PackedVector2Array = _tentacle_pose()
-			paths = [_limb_points(pose[0], pose[1], pose[2]), _limb_points(pose[3], pose[4], pose[5])]
-	_set_arm(_jab_arm, paths[0] if paths.size() > 0 else PackedVector2Array(), widths[0])
-	_set_arm(_magic_arm, paths[1] if paths.size() > 1 else PackedVector2Array(), widths[1])
+## Lays the spike frame along points so its painted tip lands on the last point.
+func _set_whip(points: PackedVector2Array, frame: int) -> void:
+	var length: float = 0.0
+	for index: int in range(1, points.size()):
+		length += points[index - 1].distance_to(points[index])
+	var overshoot: float = length * (1.0 / WHIP_PAINTED_FRACTION - 1.0)
+	points.append(points[-1] + points[-2].direction_to(points[-1]) * overshoot)
+	_whip_arm.points = points
+	_whip_arm.width = clampf((length + overshoot) * 0.5, WHIP_MIN_WIDTH, WHIP_MAX_WIDTH)
+	_whip_arm.texture = _whip_textures[clampi(frame, 0, _whip_textures.size() - 1)]
 
-	var in_front: bool = _phase in [Phase.JAB, Phase.FAULT_WINDUP, Phase.FAULT,
-		Phase.SWEEP_WINDUP, Phase.SWEEP]
-	if in_front != _limbs_in_front:
-		_limbs_in_front = in_front
-		move_child(_body, _jab_arm.get_index() if in_front else _magic_arm.get_index())
+
+func _update_magic_arm(armless: bool) -> void:
+	if not armless:
+		_magic_arm.visible = false
+		return
+	var points: PackedVector2Array
+	var width: float = 17.0
+	if _sweep_active():
+		var strike: Rect2 = _strikes[_strike_index]
+		points = _pattern_paths(strike, _duration - _remaining - _strike_index * SWEEP_BEAT)[1]
+		width = minf(42.0, strike.size.y * 0.40)
+	else:
+		var pose: PackedVector2Array = _tentacle_pose()
+		points = _limb_points(pose[3], pose[4], pose[5])
+	_set_arm(_magic_arm, points, width)
 
 
 func _set_arm(arm: Line2D, points: PackedVector2Array, hit_width: float) -> void:
@@ -871,17 +937,20 @@ func _draw_weak_point() -> void:
 
 ## Returns the jab limb's root, joint and tip, then the magic limb's root, joint and tip.
 func _tentacle_pose() -> PackedVector2Array:
-	# Both limbs grow from the painted shoulders and rest in the idle painting's pose.
+	# Both limbs grow from the painted shoulder stubs; the whip hangs out to the left at rest
+	# and the right arm rests in the idle painting's raised pose.
+	var left_root: Vector2 = ARMLESS_LEFT_SHOULDER if _armless_body() else LEFT_SHOULDER
 	var jab_joint: Vector2 = LEFT_REST_JOINT + Vector2(0, sin(_clock * 3.0) * 4.0)
 	var jab_tip: Vector2 = LEFT_REST_TIP + Vector2(0, sin(_clock * 3.0) * 8.0)
 	var magic_joint: Vector2 = RIGHT_REST_JOINT + Vector2(cos(_clock * 3.0) * 4.0, 0)
 	var magic_tip: Vector2 = RIGHT_REST_TIP + Vector2(0, cos(_clock * 3.0) * 9.0)
 	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP]:
-		jab_tip = JAB_ROOT - _direction * 29.0 + Vector2(-83, -25)
-		jab_joint = JAB_ROOT + Vector2(-107, 54)
+		# The whip is cocked up beside the head, leaning away from the aim, then snaps forward.
+		jab_tip = JAB_ROOT + Vector2(-60, -195) - _direction * 40.0
+		jab_joint = JAB_ROOT + Vector2(-112, -62)
 	elif _phase == Phase.FEINT:
-		jab_tip = JAB_ROOT - _direction * 30.0 + Vector2(-78, -18)
-		jab_joint = JAB_ROOT + Vector2(-107, 54)
+		jab_tip = JAB_ROOT + Vector2(-52, -172) - _direction * 36.0
+		jab_joint = JAB_ROOT + Vector2(-104, -55)
 	elif _phase == Phase.JAB:
 		jab_tip = JAB_ROOT + _direction * _jab_extension()
 		jab_joint = JAB_ROOT
@@ -909,7 +978,7 @@ func _tentacle_pose() -> PackedVector2Array:
 			WeakPoint.RIGHT_ROOT, WeakPoint.RIGHT_TIP:
 				magic_tip = WEAK_POINT_POSITIONS[_weak_point]
 				magic_joint = Vector2(150, -150)
-	return PackedVector2Array([LEFT_SHOULDER, jab_joint, jab_tip, RIGHT_SHOULDER, magic_joint, magic_tip])
+	return PackedVector2Array([left_root, jab_joint, jab_tip, RIGHT_SHOULDER, magic_joint, magic_tip])
 
 
 func _jab_color() -> Color:
@@ -1006,7 +1075,7 @@ func _pattern_paths(strike: Rect2, elapsed: float) -> Array[PackedVector2Array]:
 	else:
 		var reach: float = lerpf(0.88, 1.0, clampf(elapsed / 0.08, 0.0, 1.0))
 		for side: float in [-1.0, 1.0]:
-			var root: Vector2 = LEFT_SHOULDER if side < 0.0 else RIGHT_SHOULDER
+			var root: Vector2 = ARMLESS_LEFT_SHOULDER if side < 0.0 else RIGHT_SHOULDER
 			var lane: float = strike.get_center().y
 			var joint: Vector2 = Vector2(150.0 * side, lane + strike.size.y * 0.15)
 			var tip: Vector2 = Vector2(strike.size.x * 0.5 * reach * side, lane)

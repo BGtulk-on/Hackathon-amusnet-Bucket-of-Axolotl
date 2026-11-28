@@ -3,7 +3,6 @@
 [ext_resource type="Script" uid="uid://gfxww20reh5n" path="res://combat/boss/eclipse.gd" id="1"]
 [ext_resource type="Script" uid="uid://ctrbw5400s2br" path="res://combat/boss/combat_hurtbox.gd" id="2"]
 [ext_resource type="Texture2D" uid="uid://h1cnvcvifjbx" path="res://assets/characters/boss/stretched arms/arm_shaft_var/arm_shaft.png" id="3_e4c6k"]
-[ext_resource type="Texture2D" uid="uid://sefleqrn4j8u" path="res://assets/characters/boss/stretched arms/arm_tip_spear.png" id="4_1asew"]
 [ext_resource type="Texture2D" uid="uid://vtjc1s38g30s" path="res://assets/characters/boss/stretched arms/arm_tip_claw.png" id="5_glfoc"]
 [ext_resource type="SpriteFrames" uid="uid://cf2ak8hmqxcgq" path="res://combat/boss/eclipse_frames.tres" id="6_ay6jb"]
 [ext_resource type="SpriteFrames" uid="uid://cqphv7lhbybmw" path="res://combat/boss/floor_arm_frames.tres" id="7_md4fl"]
@@ -37,19 +36,18 @@ script = ExtResource("2")
 [node name="CollisionShape2D" type="CollisionShape2D" parent="CrownHurtbox" unique_id=550774623]
 shape = SubResource("CrownShape")
 
-[node name="JabArm" type="Line2D" parent="." unique_id=655811241]
+[node name="WhipArm" type="Line2D" parent="." unique_id=655811241]
 visible = false
-texture_repeat = 2
-width = 26.0
-texture = ExtResource("3_e4c6k")
-texture_mode = 1
+width = 160.0
+texture_mode = 2
 joint_mode = 2
-begin_cap_mode = 2
 
-[node name="Tip" type="Sprite2D" parent="JabArm" unique_id=2032338656]
-texture = ExtResource("4_1asew")
-centered = false
-offset = Vector2(-59, -10)
+[node name="Body" type="AnimatedSprite2D" parent="." unique_id=211892936]
+scale = Vector2(1.85, 1.85)
+sprite_frames = ExtResource("6_ay6jb")
+animation = &"idle"
+autoplay = "idle"
+offset = Vector2(-3, -128)
 
 [node name="MagicArm" type="Line2D" parent="." unique_id=712457660]
 visible = false
@@ -64,13 +62,6 @@ begin_cap_mode = 2
 texture = ExtResource("5_glfoc")
 centered = false
 offset = Vector2(-4, -60)
-
-[node name="Body" type="AnimatedSprite2D" parent="." unique_id=211892936]
-scale = Vector2(1.85, 1.85)
-sprite_frames = ExtResource("6_ay6jb")
-animation = &"idle"
-autoplay = "idle"
-offset = Vector2(-3, -128)
 
 [node name="FloorArm" type="AnimatedSprite2D" parent="." unique_id=1317012060]
 visible = false
