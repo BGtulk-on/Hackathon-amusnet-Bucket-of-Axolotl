@@ -1,0 +1,63 @@
+extends Node2D
+## Long parkour level: platforms over a pit, falling stalactites, a low spike
+## corridor and a wall-jump climb to the exit arch.
+## Falling into the pit or dying sends the player back to the start.
+## Runs alone with F6.
+
+@export var respawn_delay: float = 0.8
+## How far above the player's feet the camera looks.
+@export var camera_height: float = 80.0
+
+var _completed: bool = false
+
+@onready var _player: Player = $Player
+@onready var _spawn: Marker2D = $Markers/PlayerSpawn
+@onready var _camera: Camera2D = $Camera
+@onready var _kill_zone: Area2D = $KillZone
+@onready var _goal: Area2D = $Goal
+@onready var _complete_label: Label = $Hud/CompleteLabel
+
+
+func _ready() -> void:
+	_kill_zone.body_entered.connect(_on_kill_zone_body_entered)
+	_goal.body_entered.connect(_on_goal_body_entered)
+	_player.died.connect(_on_player_died)
+	_complete_label.visible = false
+	_player.global_position = _spawn.global_position
+	_player.facing = -1
+	_snap_camera()
+
+
+func _process(_delta: float) -> void:
+	_camera.global_position = _player.global_position + Vector2(0.0, -camera_height)
+
+
+func _respawn() -> void:
+	_player.respawn_at(_spawn.global_position)
+	_snap_camera()
+
+
+func _snap_camera() -> void:
+	_camera.global_position = _player.global_position + Vector2(0.0, -camera_height)
+	_camera.reset_smoothing()
+
+
+func _on_kill_zone_body_entered(body: Node2D) -> void:
+	if body == _player:
+		_respawn()
+
+
+func _on_player_died() -> void:
+	await get_tree().create_timer(respawn_delay).timeout
+	_respawn()
+
+
+func _on_goal_body_entered(body: Node2D) -> void:
+	if body != _player or _completed:
+		return
+	_completed = true
+	_complete_label.visible = true
+	_player.set_controls_enabled(false)
+	var flow: Node = get_node_or_null(^"/root/GameFlow")
+	if flow != null and flow.has_method(&"advance"):
+		flow.call(&"advance")

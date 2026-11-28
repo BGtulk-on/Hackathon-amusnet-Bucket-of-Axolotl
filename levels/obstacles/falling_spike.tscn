@@ -1,0 +1,39 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/obstacles/falling_spike.gd" id="1_spike"]
+[ext_resource type="Texture2D" path="res://assets/environments/stone_cave/details/spikes/stalactite_15.png" id="2_stalactite"]
+[ext_resource type="Script" path="res://core/components/hitbox.gd" id="3_hitbox"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_spike"]
+size = Vector2(34, 90)
+
+[node name="FallingSpike" type="Node2D"]
+script = ExtResource("1_spike")
+
+[node name="Body" type="Node2D" parent="."]
+
+[node name="Sprite" type="Sprite2D" parent="Body"]
+position = Vector2(-26, -6)
+scale = Vector2(0.45, 0.45)
+texture = ExtResource("2_stalactite")
+centered = false
+
+[node name="Hitbox" type="Area2D" parent="Body"]
+position = Vector2(0, 70)
+collision_layer = 16
+collision_mask = 2
+script = ExtResource("3_hitbox")
+active = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body/Hitbox"]
+shape = SubResource("RectangleShape2D_spike")
+
+[node name="Tip" type="Marker2D" parent="Body"]
+position = Vector2(0, 122)
+
+[node name="Trigger" type="Area2D" parent="."]
+collision_layer = 32
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Trigger"]
