@@ -5,16 +5,11 @@ signal cleared
 const ORI: PackedScene = preload("res://core/player/player.tscn")
 const DEATH_SCREEN: PackedScene = preload("res://levels/level_3/death_screen.tscn")
 const VOID_MUSIC: AudioStream = preload("res://assets/music/three_note_descent.mp3")
-const CAVE_PANORAMA: Texture2D = preload("res://assets/environments/backdrops/abyss_cavern.webp")
 const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
 const CaveRoof = preload("res://levels/level_3/cave_roof.gd")
 const StoneFormation = preload("res://levels/level_3/stone_formation.gd")
-const ATLAS: Texture2D = preload("res://assets/environments/modular/terrain_expansion/terrain_atlas_47_256.png")
 const SELECTOR: Script = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
 const FLOOR_SPIKES: Texture2D = preload("res://assets/environments/modular/details/spikes/stalagmites_12.png")
-const SMALL_SLAB: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_short.png")
-const MEDIUM_SLAB: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_medium.png")
-const LARGE_SLAB: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_long.png")
 const CHASM_ROCK: Texture2D = preload("res://assets/environments/modular/details/rocks/rocks_09.png")
 const CELL: int = 32
 const ROOM_WIDTH: int = 109
@@ -127,7 +122,8 @@ func _update_void_music(in_void: bool) -> void:
 func _add_backdrop() -> void:
 	var material_override: ShaderMaterial = ShaderMaterial.new()
 	material_override.shader = ABYSS_ATMOSPHERE
-	material_override.set_shader_parameter(&"panorama", CAVE_PANORAMA)
+	material_override.set_shader_parameter(&"panorama", CaveDressing.CAVERN_PANORAMA)
+	material_override.set_shader_parameter(&"cavern_tint", CaveDressing.CAVERN_TINT)
 	material_override.set_shader_parameter(&"void_height", VOID_MIST_Y / VIEW_HEIGHT)
 	material_override.set_shader_parameter(&"cavern_height", VIEW_HEIGHT / BACKDROP_SIZE.y)
 	var backdrop: ColorRect = ColorRect.new()
@@ -161,7 +157,7 @@ func _build_terrain() -> void:
 	for area: Rect2i in PLATFORMS:
 		_add_platform(area)
 	var atlas: TileSetAtlasSource = TileSetAtlasSource.new()
-	atlas.texture = ATLAS
+	atlas.texture = CaveDressing.STONE_ATLAS
 	atlas.texture_region_size = Vector2i(256, 256)
 	for coords: Vector2i in SELECTOR.COORDS.values():
 		atlas.create_tile(coords)
@@ -194,18 +190,10 @@ func _add_surface(area: Rect2i) -> StaticBody2D:
 
 func _add_platform(area: Rect2i) -> void:
 	var body: StaticBody2D = _add_surface(area)
-	var slab: Sprite2D = Sprite2D.new()
+	var slab: Node2D = Node2D.new()
 	slab.name = &"Slab"
-	slab.texture = SMALL_SLAB
-	if area.size.x >= 5:
-		slab.texture = LARGE_SLAB
-	elif area.size.x >= 3:
-		slab.texture = MEDIUM_SLAB
-	slab.centered = false
-	var width: float = float(area.size.x * CELL)
-	slab.position = Vector2(-width * 0.5, -CELL * 0.5)
-	slab.scale = Vector2(width, clampf(width * 0.40, 24.0, 46.0)) / slab.texture.get_size()
-	slab.modulate = Color("#d3dce0")
+	var size: Vector2 = Vector2(area.size) * CELL
+	slab.draw.connect(CaveDressing.draw_stone_ledge.bind(slab, Rect2(-size * 0.5, size), area.size.x))
 	body.add_child(slab)
 
 

@@ -11,7 +11,7 @@ const _GLOW_ALPHA: float = 0.55
 
 ## Height above the origin where the butterfly lands (the top of the big cap).
 @export var cap_height: float = 64.0
-@export var glow_color: Color = Color(0.45, 1.0, 0.85)
+@export var glow_color: Color = Color("#b59ae5")
 @export var light_energy: float = 0.9
 @export var start_lit: bool = false
 

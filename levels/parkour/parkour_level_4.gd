@@ -2,7 +2,6 @@ extends "res://levels/common/platform_level.gd"
 
 signal cleared
 
-const CAVERN: Texture2D = preload("res://assets/environments/backdrops/abyss_cavern.webp")
 const DEATH_SCREEN: PackedScene = preload("res://levels/level_3/death_screen.tscn")
 const VOID_MUSIC: AudioStream = preload("res://assets/music/three_note_descent.mp3")
 const DEATH_LEAD_IN: float = 4.0
@@ -19,9 +18,10 @@ var _void_music: AudioStreamPlayer
 func _ready() -> void:
 	super()
 	var backdrop: ColorRect = $Backdrop
-	CaveDressing.set_backdrop(backdrop, CAVERN, Vector3(0.51, 0.54, 0.67))
+	CaveDressing.set_backdrop(backdrop)
+	CaveRoomEffects.add_ambient_light(self)
 	var material: ShaderMaterial = backdrop.material as ShaderMaterial
-	var aspect: float = (backdrop.size.x / backdrop.size.y) / CAVERN.get_size().aspect()
+	var aspect: float = backdrop.size.aspect() / CaveDressing.CAVERN_PANORAMA.get_size().aspect()
 	material.set_shader_parameter(&"panorama_scale", Vector2(aspect, 1.0))
 	$World/Background/BackWall.modulate.a = 0.16
 	_make_platform(&"DescentShuttle", Vector2i(9, 22), Vector2i(2, 1), Vector2(44, 0), ^"L2Mushroom")

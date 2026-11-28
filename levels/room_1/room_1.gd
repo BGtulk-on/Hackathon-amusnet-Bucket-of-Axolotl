@@ -5,7 +5,6 @@ extends Node2D
 signal goal_reached
 
 const TerrainSelector = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
-const CAVE_GALLERY: Texture2D = preload("res://assets/environments/backdrops/cave_gallery.webp")
 const BUTTERFLY_FRAMES: SpriteFrames = preload("res://presentation/menu/butterfly_frames.tres")
 const WHITE_FLASHBACK_SHADER: Shader = preload("res://presentation/menu/white_flashback.gdshader")
 const GUBA_GLOW_TEX: Texture2D = preload("res://assets/environments/gubi_glow/guba_glow.png")
@@ -102,10 +101,11 @@ func _setup_shaded_backdrop() -> void:
 		tex_rect.name = &"BackdropTexture"
 		tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tex_rect.stretch_mode = TextureRect.STRETCH_SCALE
+		tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		tex_rect.material = null
-		tex_rect.modulate = Color(0.80, 0.82, 0.88, 1.0)
-		tex_rect.texture = CAVE_GALLERY
+		var tint: Vector3 = CaveDressing.CAVERN_TINT
+		tex_rect.modulate = Color(tint.x, tint.y, tint.z)
+		tex_rect.texture = CaveDressing.CAVERN_PANORAMA
 		_background.add_child(tex_rect)
 		tex_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 

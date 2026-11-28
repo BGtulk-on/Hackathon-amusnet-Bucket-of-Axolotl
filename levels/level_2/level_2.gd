@@ -3,10 +3,7 @@ extends Node2D
 signal cleared
 
 const ORI: PackedScene = preload("res://core/player/player.tscn")
-const STAIR_GROTTO: Texture2D = preload("res://assets/environments/backdrops/stair_grotto.webp")
-const ATLAS: Texture2D = preload("res://assets/environments/modular/terrain_expansion/terrain_atlas_47_256.png")
 const SELECTOR: Script = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
-const PLATFORM_ART: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_short.png")
 const SPIKE_ART: Texture2D = preload("res://assets/environments/modular/details/spikes/stalagmites_12.png")
 const CELL: float = 50.0
 const ORIGIN: Vector2 = Vector2(40.0, 10.0)
@@ -101,7 +98,7 @@ func _add_background() -> void:
 	backdrop.size = get_viewport_rect().size
 	backdrop.z_index = -10
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	CaveDressing.set_backdrop(backdrop, STAIR_GROTTO, Vector3(0.72, 0.76, 0.82))
+	CaveDressing.set_backdrop(backdrop)
 	add_child(backdrop)
 
 
@@ -126,7 +123,7 @@ func _build_stone() -> void:
 			for y: int in range(area.position.y, area.end.y):
 				occupied[Vector2i(x, y)] = true
 	var atlas: TileSetAtlasSource = TileSetAtlasSource.new()
-	atlas.texture = ATLAS
+	atlas.texture = CaveDressing.STONE_ATLAS
 	atlas.texture_region_size = Vector2i(256, 256)
 	for coords: Vector2i in SELECTOR.COORDS.values():
 		atlas.create_tile(coords)
@@ -221,4 +218,4 @@ func _build_hud() -> void:
 
 func _draw() -> void:
 	for platform: Rect2 in PLATFORMS:
-		draw_texture_rect(PLATFORM_ART, Rect2(platform.position, Vector2(platform.size.x, 26)), false)
+		CaveDressing.draw_stone_ledge(self, Rect2(platform.position, Vector2(platform.size.x, 26)), 3)
