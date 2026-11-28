@@ -43,8 +43,16 @@ var _anim_time: float = 0.0
 
 
 ## Adds the heart HUD and gives the player the run's carried health.
-## Pass new_run = true in the first level of the campaign to start at full hearts.
-static func attach(parent: Node, player: Node, hearts: int = HEARTS, new_run: bool = false) -> HeartHud:
+## Pass new_run = true in the first level of the campaign to start at full hearts
+## (it also clears the run's blessings). hearts < 0 means the run's current count
+## (3, changed by blessings).
+static func attach(parent: Node, player: Node, hearts: int = -1, new_run: bool = false) -> HeartHud:
+	if new_run:
+		_carried_hp = -1
+		_level_path = ""
+		Blessings.reset()
+	if hearts < 0:
+		hearts = Blessings.max_hearts()
 	var hud: HeartHud = HeartHud.new()
 	hud.heart_count = hearts
 	parent.add_child(hud)
@@ -52,9 +60,6 @@ static func attach(parent: Node, player: Node, hearts: int = HEARTS, new_run: bo
 	if health == null:
 		return hud
 	health.max_health = hearts * 2
-	if new_run:
-		_carried_hp = -1
-		_level_path = ""
 	var path: String = parent.scene_file_path
 	if path != _level_path or _entry_hp <= 0:
 		_level_path = path
@@ -70,6 +75,15 @@ static func attach(parent: Node, player: Node, hearts: int = HEARTS, new_run: bo
 ## Health the run carries into the next fight, or -1 if no run is going.
 static func carried_health() -> int:
 	return _carried_hp
+
+
+## A blessing adds (or takes) whole hearts: the carried health changes with it, so the
+## next level starts with them. Never drops below half a heart.
+static func change_carried_hearts(hearts: int) -> void:
+	if _carried_hp < 0:
+		_carried_hp = Blessings.max_hearts() * 2
+		return
+	_carried_hp = maxi(1, _carried_hp + hearts * 2)
 
 
 static func _remember(current: int, _maximum: int) -> void:

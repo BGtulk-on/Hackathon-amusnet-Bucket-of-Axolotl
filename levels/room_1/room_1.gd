@@ -81,7 +81,7 @@ func _ready() -> void:
 
 	_configure_camera()
 	_spawn_or_place_player()
-	HeartHud.attach(self, _player, HeartHud.HEARTS, true)
+	HeartHud.attach(self, _player, -1, true)
 	# The level starts when the butterfly reaches the end: no moving until then.
 	_set_player_controls(false)
 	_setup_prompt_hover()
@@ -481,6 +481,8 @@ func _play_flashback_and_advance() -> void:
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	await flash_tween.finished
 	await get_tree().create_timer(0.35).timeout
+	# The white holds while Vesper offers her blessing.
+	await BlessingMenu.ask(self, 1)
 
 	var game_flow: Node = get_node_or_null("/root/GameFlow")
 	if game_flow != null and game_flow.get("current_step") != null and game_flow.has_method("advance"):

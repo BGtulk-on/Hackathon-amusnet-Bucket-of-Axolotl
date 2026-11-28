@@ -271,6 +271,8 @@ func _on_goal_body_entered(body: Node2D) -> void:
 	_player.set_controls_enabled(false)
 	# Room 1's white flash from the butterfly, then on to the boss fight.
 	await _trail.play_flash()
+	# The white holds while Vesper offers her blessing.
+	await BlessingMenu.ask(self, 4)
 	var flow: Node = get_node_or_null(^"/root/GameFlow")
 	if flow != null and flow.has_method(&"advance") and flow.get("current_step") != null:
 		flow.call_deferred(&"advance")

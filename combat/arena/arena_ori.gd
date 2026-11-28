@@ -6,6 +6,8 @@ signal echo_changed(charged: bool)
 var _echo_charged: bool = false
 var _echo_lift: bool = false
 var _health_before: int
+## Damage taken is multiplied by this (God Mode doubles it once it has worn off).
+var damage_taken_scale: int = 1
 
 
 func _ready() -> void:
@@ -24,11 +26,11 @@ func combat_center() -> Vector2:
 func take_damage(amount: int) -> void:
 	if amount > 0 and _state_machine.get_state_name() == &"Dash" and not _echo_lift:
 		_set_echo(true)
-	super.take_damage(amount)
+	super.take_damage(amount * damage_taken_scale)
 
 
 func take_contact_damage(amount: int) -> void:
-	super.take_damage(amount)
+	super.take_damage(amount * damage_taken_scale)
 
 
 func reward_timed_reflection() -> void:

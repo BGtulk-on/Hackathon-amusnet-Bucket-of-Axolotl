@@ -252,6 +252,8 @@ func _on_exit_entered(body: Node2D) -> void:
 	_finish("")
 	# Room 1's white flash from the butterfly, then on to Level 3.
 	await _trail.play_flash()
+	# The white holds while Vesper offers her blessing.
+	await BlessingMenu.ask(self, 2)
 	if _active_flow != null:
 		_active_flow.call_deferred(&"advance")
 	elif cleared.get_connections().is_empty():
