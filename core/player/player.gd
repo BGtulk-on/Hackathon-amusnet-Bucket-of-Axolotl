@@ -51,7 +51,7 @@ const ANIM_DASH: StringName = &"dash"
 @export var wall_slide_speed: float = 85.0
 @export var wall_jump_horizontal_speed: float = 460.0
 @export var wall_jump_vertical_velocity: float = -660.0
-@export var wall_kick_duration: float = 0.15
+@export var wall_kick_duration: float = 0.18
 @export var stop_deceleration: float = 1250.0
 @export var pogo_bounce_velocity: float = -580.0
 @export var pogo_ground_ray_length: float = 44.0
@@ -104,8 +104,8 @@ const ANIM_DASH: StringName = &"dash"
 @export var pogo_groups: Array[StringName] = [&"boss", &"projectile"]
 
 @export_group("Dash")
-@export var dash_speed: float = 720.0
-@export var dash_time: float = 0.16
+@export var dash_speed: float = 780.0
+@export var dash_time: float = 0.30
 ## Time from the start of one dash until the next is allowed.
 @export var dash_cooldown: float = 0.45
 ## Dashes per airtime. Landing or a pogo gives them back.
@@ -144,6 +144,7 @@ var _controls_enabled: bool = true
 var _dead: bool = false
 var _last_wall_normal_x: float = 0.0
 var _inertia_vx: float = 0.0
+var _last_step_msec: int = 0
 var _coyote_left: float = 0.0
 var _jump_buffer_left: float = 0.0
 var _attack_buffer_left: float = 0.0
@@ -176,12 +177,15 @@ var _sprite: AnimatedSprite2D
 @onready var _swing_sfx: AudioStreamPlayer2D = $SwingSfx
 @onready var _hit_sfx: AudioStreamPlayer2D = $HitSfx
 @onready var _dash_sfx: AudioStreamPlayer2D = get_node_or_null(^"DashSfx") as AudioStreamPlayer2D
+@onready var _footstep_sfx: AudioStreamPlayer2D = get_node_or_null(^"FootstepSfx") as AudioStreamPlayer2D
 
 
 func _ready() -> void:
 	add_to_group(&"player")
 	_tint = cool_tint
 	_sprite = _find_sprite()
+	if _sprite != null:
+		_sprite.frame_changed.connect(_on_sprite_frame_changed)
 	_side_hitbox.hit_landed.connect(_on_hit_landed.bind(KIND_SIDE))
 	_down_hitbox.hit_landed.connect(_on_hit_landed.bind(KIND_DOWN))
 	_down_hitbox.area_touched.connect(_on_down_area_touched)
@@ -224,6 +228,24 @@ func _physics_process(delta: float) -> void:
 			_attack_request_down = true
 		if Input.is_action_just_pressed(&"dash"):
 			_dash_buffer_left = dash_buffer_time
+
+
+func _on_sprite_frame_changed() -> void:
+	if _sprite == null or not is_on_floor() or _sprite.animation != &"run":
+		return
+	if _sprite.frame == 0 or _sprite.frame == 6:
+		_play_footstep()
+
+
+func _play_footstep() -> void:
+	if _footstep_sfx == null or _footstep_sfx.stream == null:
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - _last_step_msec < 140:
+		return
+	_last_step_msec = now
+	_footstep_sfx.pitch_scale = randf_range(0.95, 1.05)
+	_footstep_sfx.play()
 
 
 func _process(_delta: float) -> void:
@@ -345,6 +367,12 @@ func apply_horizontal(multiplier: float = 1.0) -> void:
 
 
 func update_facing() -> void:
+	if is_on_wall_only():
+		var wall_dir := -signf(get_wall_normal().x)
+		if not is_zero_approx(wall_dir):
+			facing = wall_dir
+			_apply_facing()
+		return
 	var axis := get_move_axis()
 	if absf(axis) > 0.1:
 		facing = signf(axis)
@@ -496,9 +524,13 @@ func play_visual(animation: StringName, restart: bool = false) -> void:
 	if _sprite == null or _sprite.sprite_frames == null \
 			or not _sprite.sprite_frames.has_animation(animation):
 		return
+	var was_running: bool = _sprite.animation == &"run" and _sprite.is_playing()
 	if restart:
 		_sprite.stop()
+	_sprite.offset.y = -79.0 if animation == &"run" else -88.0
 	_sprite.play(animation)
+	if animation == &"run" and not was_running and is_on_floor():
+		_play_footstep()
 
 
 # --- Internals -----------------------------------------------------------------
@@ -615,6 +647,26 @@ func _on_health_died() -> void:
 func _apply_facing() -> void:
 	var art_sign := facing if art_faces_right else -facing
 	_visual.scale.x = absf(_visual.scale.x) * art_sign
+
+
+func get_approaching_wall_dir(distance: float = 24.0) -> float:
+	if is_on_floor():
+		return 0.0
+	var axis := get_move_axis()
+	if absf(axis) <= 0.1:
+		return 0.0
+	var dir := signf(axis)
+	var space := get_world_2d().direct_space_state
+	var origin := global_position + Vector2(0.0, -20.0)
+	var query := PhysicsRayQueryParameters2D.create(
+		origin,
+		origin + Vector2(dir * distance, 0.0),
+		1
+	)
+	query.exclude = [get_rid()]
+	if not space.intersect_ray(query).is_empty():
+		return dir
+	return 0.0
 
 
 func _has_ground_below_for_pogo() -> bool:

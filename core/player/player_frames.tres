@@ -1,4 +1,4 @@
-[gd_resource type="SpriteFrames" load_steps=33 format=3]
+[gd_resource type="SpriteFrames" load_steps=57 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/characters/main/idle/player_idle.png" id="1_tex"]
 [ext_resource type="Texture2D" path="res://assets/characters/main/idle/player_idle_2.png" id="2_tex"]
@@ -32,6 +32,30 @@
 [ext_resource type="Texture2D" path="res://assets/characters/main/jump/player_jump_4.png" id="30_tex"]
 [ext_resource type="Texture2D" path="res://assets/characters/main/jump/player_jump_5.png" id="31_tex"]
 [ext_resource type="Texture2D" path="res://assets/characters/main/jump/player_jump_6.png" id="32_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/dash/transform/player_dash_transform_1.png" id="33_dt1"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/dash/transform/player_dash_transform_2.png" id="34_dt2"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/dash/player_dash.png" id="35_d1"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/dash/player_dash_2.png" id="36_d2"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/dash/player_dash_3.png" id="37_d3"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/dash/player_dash_4.png" id="38_d4"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/dash/player_dash_5.png" id="39_d5"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/dash/player_dash_6.png" id="40_d6"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/dash/transform/player_dash_transform_reverse_1.png" id="41_dtr1"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/dash/transform/player_dash_transform_reverse_2.png" id="42_dtr2"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/fall/player_fall.png" id="43_f1"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/fall/player_fall_2.png" id="44_f2"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/fall/player_fall_3.png" id="45_f3"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/fall/player_fall_4.png" id="46_f4"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/fall/player_fall_5.png" id="47_f5"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/fall/player_fall_6.png" id="48_f6"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/wall/player_wall_transform.png" id="49_wt0"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/wall/player_wall_transform_1.png" id="50_wt1"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/wall/player_wall_transform_2.png" id="51_wt2"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/wall/player_wall_transform_3.png" id="52_wt3"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/wall/player_wall_idle.png" id="53_wi1"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/wall/player_wall_idle_2.png" id="54_wi2"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/wall/player_wall_idle_3.png" id="55_wi3"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/wall/player_wall_idle_4.png" id="56_wi4"]
 
 [resource]
 animations = [{
@@ -120,6 +144,9 @@ animations = [{
 }, {
 "duration": 1.0,
 "texture": ExtResource("31_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("32_tex")
 }],
 "loop": false,
 "name": &"jump",
@@ -127,19 +154,95 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
-"texture": ExtResource("32_tex")
+"texture": ExtResource("43_f1")
+}, {
+"duration": 1.0,
+"texture": ExtResource("44_f2")
+}, {
+"duration": 1.0,
+"texture": ExtResource("45_f3")
+}, {
+"duration": 1.0,
+"texture": ExtResource("46_f4")
+}, {
+"duration": 1.0,
+"texture": ExtResource("47_f5")
+}, {
+"duration": 1.0,
+"texture": ExtResource("48_f6")
 }],
-"loop": false,
+"loop": true,
 "name": &"fall",
-"speed": 1.0
+"speed": 12.0
 }, {
 "frames": [{
+"duration": 1.4,
+"texture": ExtResource("33_dt1")
+}, {
+"duration": 1.4,
+"texture": ExtResource("34_dt2")
+}, {
 "duration": 1.0,
-"texture": ExtResource("16_tex")
+"texture": ExtResource("35_d1")
+}, {
+"duration": 1.0,
+"texture": ExtResource("36_d2")
+}, {
+"duration": 1.0,
+"texture": ExtResource("37_d3")
+}, {
+"duration": 1.0,
+"texture": ExtResource("38_d4")
+}, {
+"duration": 1.0,
+"texture": ExtResource("39_d5")
+}, {
+"duration": 1.0,
+"texture": ExtResource("40_d6")
+}, {
+"duration": 1.4,
+"texture": ExtResource("41_dtr1")
+}, {
+"duration": 1.4,
+"texture": ExtResource("42_dtr2")
 }],
 "loop": false,
 "name": &"dash",
-"speed": 1.0
+"speed": 32.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("49_wt0")
+}, {
+"duration": 1.0,
+"texture": ExtResource("50_wt1")
+}, {
+"duration": 1.0,
+"texture": ExtResource("51_wt2")
+}, {
+"duration": 1.0,
+"texture": ExtResource("52_wt3")
+}],
+"loop": false,
+"name": &"wall_transform",
+"speed": 20.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("53_wi1")
+}, {
+"duration": 1.0,
+"texture": ExtResource("54_wi2")
+}, {
+"duration": 1.0,
+"texture": ExtResource("55_wi3")
+}, {
+"duration": 1.0,
+"texture": ExtResource("56_wi4")
+}],
+"loop": true,
+"name": &"wall_idle",
+"speed": 10.0
 }, {
 "frames": [{
 "duration": 1.0,

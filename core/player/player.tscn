@@ -15,9 +15,10 @@
 [ext_resource type="Script" uid="uid://brnfbosgt7ifp" path="res://core/player/states/attack_up.gd" id="12_540dg"]
 [ext_resource type="Script" uid="uid://q3d7m3t5du8k" path="res://core/feel/hit_stop.gd" id="12_hit_stop"]
 [ext_resource type="Script" uid="uid://dxmgrursx07r0" path="res://core/player/states/dash.gd" id="13_4yh11"]
+[ext_resource type="AudioStream" path="res://assets/sfx/player_footsteps.wav" id="14_footsteps"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_body"]
-radius = 13.0
+radius = 14.0
 height = 40.0
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
@@ -85,7 +86,7 @@ scale = Vector2(0.4, 0.4)
 sprite_frames = ExtResource("2_4yh11")
 animation = &"idle"
 autoplay = "idle"
-offset = Vector2(6, -97)
+offset = Vector2(6, -88)
 
 [node name="EarsAnchor" type="Marker2D" parent="." unique_id=744738839]
 position = Vector2(0, -74)
@@ -167,3 +168,7 @@ libraries/ = SubResource("AnimationLibrary_attacks")
 script = ExtResource("12_hit_stop")
 
 [node name="DashSfx" type="AudioStreamPlayer2D" parent="." unique_id=1734369505]
+
+[node name="FootstepSfx" type="AudioStreamPlayer2D" parent="." unique_id=1734369506]
+stream = ExtResource("14_footsteps")
+volume_db = -4.0
