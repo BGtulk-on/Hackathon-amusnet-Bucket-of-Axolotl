@@ -61,8 +61,8 @@ const BUTTERFLY_ROUTE: PackedVector2Array = [
 	Vector2(384, 296), Vector2(375, 244), Vector2(380, 174), Vector2(358, 140),
 	Vector2(296, 131), Vector2(209, 113), Vector2(140, 91), Vector2(96, 78), Vector2(60, 80),
 ]
-## Glow mushrooms on the drawn spots: platform tops, the exit ledge, and one growing
-## out of the right face of the short wall at x = 320.
+## Glow mushrooms on the drawn spots: platform tops, the exit ledge, and one on a rock
+## ledge by the short wall at x = 320, leaning away from it.
 const GLOW_MUSHROOMS: Array[Dictionary] = [
 	{"pos": Vector2(3040, 352), "scale_mul": 0.9},
 	{"pos": Vector2(2705, 416), "scale_mul": 1.05, "flip": true},
@@ -72,7 +72,7 @@ const GLOW_MUSHROOMS: Array[Dictionary] = [
 	{"pos": Vector2(1000, 384), "scale_mul": 0.95, "flip": true},
 	{"pos": Vector2(685, 384), "scale_mul": 1.0},
 	{"pos": Vector2(430, 384), "scale_mul": 0.9, "flip": true},
-	{"pos": Vector2(320, 223), "rot": PI * 0.5, "scale_mul": 0.85},
+	{"pos": Vector2(332, 223), "rot": 0.3, "scale_mul": 0.85},
 	{"pos": Vector2(100, 128), "scale_mul": 0.9},
 ]
 

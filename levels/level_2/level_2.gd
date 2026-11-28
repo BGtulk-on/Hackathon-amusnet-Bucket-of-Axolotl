@@ -21,13 +21,13 @@ const BUTTERFLY_ROUTE: PackedVector2Array = [
 	Vector2(531, 184), Vector2(452, 171), Vector2(373, 134), Vector2(268, 157),
 	Vector2(189, 144), Vector2(149, 131), Vector2(129, 111), Vector2(120, 82),
 ]
-## Glow mushrooms the butterfly lights as it passes. The rotated one grows out of the
-## pillar's right face.
+## Glow mushrooms the butterfly lights as it passes. The tilted one stands on a rock
+## ledge by the pillar's right face.
 const GLOW_MUSHROOMS: Array[Dictionary] = [
 	{"pos": Vector2(499, 610), "scale_mul": 0.95},
 	{"pos": Vector2(936, 560), "scale_mul": 1.05, "flip": true},
 	{"pos": Vector2(1035, 445), "scale_mul": 0.85},
-	{"pos": Vector2(890, 256), "rot": PI * 0.5, "scale_mul": 0.85},
+	{"pos": Vector2(902, 256), "rot": 0.3, "scale_mul": 0.85},
 	{"pos": Vector2(1004, 210), "scale_mul": 0.9, "flip": true},
 	{"pos": Vector2(567, 260), "scale_mul": 1.0},
 ]
