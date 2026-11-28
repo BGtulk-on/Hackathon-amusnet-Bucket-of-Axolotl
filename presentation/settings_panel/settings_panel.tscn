@@ -1,0 +1,223 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://presentation/settings_panel/settings_panel.gd" id="1_panel_script"]
+[ext_resource type="Script" path="res://presentation/settings_panel/mushroom_slider.gd" id="2_mushroom_script"]
+[ext_resource type="Texture2D" path="res://assets/ui/title_terrain_line.png" id="3_floor_tex"]
+
+[sub_resource type="SystemFont" id="SystemFont_serif"]
+font_names = PackedStringArray("Palatino Linotype", "Georgia", "Times New Roman", "serif")
+subpixel_positioning = 0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_window"]
+bg_color = Color(0.05, 0.05, 0.06, 0.78)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.28)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+shadow_color = Color(0, 0, 0, 0.7)
+shadow_size = 24
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_stone_floor"]
+atlas = ExtResource("3_floor_tex")
+region = Rect2(0, 195, 1024, 146)
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_close"]
+content_margin_left = 14.0
+content_margin_top = 4.0
+content_margin_right = 14.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_close_hover"]
+content_margin_left = 14.0
+content_margin_top = 4.0
+content_margin_right = 14.0
+content_margin_bottom = 4.0
+bg_color = Color(1, 1, 1, 0.12)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="Theme" id="Theme_settings"]
+default_font = SubResource("SystemFont_serif")
+Button/colors/font_color = Color(0.75, 0.75, 0.78, 1)
+Button/colors/font_hover_color = Color(1, 1, 1, 1)
+Button/colors/font_focus_color = Color(1, 1, 1, 1)
+Button/font_sizes/font_size = 20
+Button/styles/focus = SubResource("StyleBoxFlat_close_hover")
+Button/styles/hover = SubResource("StyleBoxFlat_close_hover")
+Button/styles/normal = SubResource("StyleBoxEmpty_close")
+Button/styles/pressed = SubResource("StyleBoxFlat_close_hover")
+
+[node name="SettingsPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = SubResource("Theme_settings")
+script = ExtResource("1_panel_script")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.55)
+
+[node name="CenterContainer" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Window" type="Panel" parent="CenterContainer"]
+clip_contents = true
+custom_minimum_size = Vector2(560, 420)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_window")
+
+[node name="FloorTexture" type="TextureRect" parent="CenterContainer/Window"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -92.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_stone_floor")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="TitleLabel" type="Label" parent="CenterContainer/Window"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 18.0
+offset_bottom = 52.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.85, 0.85, 0.88, 0.9)
+theme_override_font_sizes/font_size = 26
+text = "SETTINGS"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CloseButton" type="Button" parent="CenterContainer/Window"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -56.0
+offset_top = 12.0
+offset_right = -12.0
+offset_bottom = 48.0
+grow_horizontal = 0
+text = "X"
+
+[node name="MushroomsRow" type="HBoxContainer" parent="CenterContainer/Window"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 48.0
+offset_top = 56.0
+offset_right = -48.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 2
+alignment = 1
+theme_override_constants/separation = 80
+
+[node name="SoundColumn" type="VBoxContainer" parent="CenterContainer/Window/MushroomsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 2
+theme_override_constants/separation = 4
+
+[node name="SoundPercent" type="Label" parent="CenterContainer/Window/MushroomsRow/SoundColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8, 0.8, 0.85, 0.75)
+theme_override_font_sizes/font_size = 15
+text = "80%"
+horizontal_alignment = 1
+
+[node name="SoundMushroom" type="Control" parent="CenterContainer/Window/MushroomsRow/SoundColumn"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 260)
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("2_mushroom_script")
+value = 0.8
+
+[node name="SoundLabel" type="Label" parent="CenterContainer/Window/MushroomsRow/SoundColumn"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.92, 0.95, 1)
+theme_override_font_sizes/font_size = 20
+text = "SOUND"
+horizontal_alignment = 1
+
+[node name="BrightnessColumn" type="VBoxContainer" parent="CenterContainer/Window/MushroomsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 2
+theme_override_constants/separation = 4
+
+[node name="BrightnessPercent" type="Label" parent="CenterContainer/Window/MushroomsRow/BrightnessColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8, 0.8, 0.85, 0.75)
+theme_override_font_sizes/font_size = 15
+text = "50%"
+horizontal_alignment = 1
+
+[node name="BrightnessMushroom" type="Control" parent="CenterContainer/Window/MushroomsRow/BrightnessColumn"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 260)
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("2_mushroom_script")
+value = 0.5
+
+[node name="BrightnessLabel" type="Label" parent="CenterContainer/Window/MushroomsRow/BrightnessColumn"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.92, 0.95, 1)
+theme_override_font_sizes/font_size = 20
+text = "BRIGHTNESS"
+horizontal_alignment = 1
+
+[node name="BrightnessLayer" type="CanvasLayer" parent="."]
+layer = 100
+
+[node name="DimOverlay" type="ColorRect" parent="BrightnessLayer"]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0)
+
+[node name="BrightOverlay" type="ColorRect" parent="BrightnessLayer"]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 0)
