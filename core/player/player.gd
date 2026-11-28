@@ -61,7 +61,7 @@ const ANIM_DASH: StringName = &"dash"
 ## Push back when the side slash hits something.
 @export var recoil_speed: float = 120.0
 @export var recoil_time: float = 0.08
-## Upward velocity of a pogo bounce (negative = up).
+## Upward velocity of a pogo bounce, also used as the down slash's recoil (negative = up).
 @export var pogo_velocity: float = -420.0
 ## Real seconds of freeze on hit (Events.hit_stop_requested).
 @export var hit_stop_duration: float = 0.06
@@ -79,12 +79,16 @@ const ANIM_DASH: StringName = &"dash"
 ## (-90 = straight up). Uses the side hitbox.
 @export var up_slash_angle_deg: float = -90.0
 ## Down crescent (a U under Ori), relative to EarsAnchor. Arc runs from behind to in front.
-@export var down_slash_offset: Vector2 = Vector2(0, 80)
-## Full width of the U. About 1.6x Ori's 40 px body.
-@export var down_slash_width: float = 64.0
-@export var down_slash_thickness: float = 20.0
+## The default puts the centre of the U at Ori's feet.
+@export var down_slash_offset: Vector2 = Vector2(0, 72)
+## Full width of the U.
+@export var down_slash_width: float = 128.0
+@export var down_slash_thickness: float = 32.0
 @export var down_slash_arc_start_deg: float = 200.0
 @export var down_slash_arc_end_deg: float = -20.0
+## The down slash bounces Ori up (pogo_velocity) off anything it damages, like recoil.
+## When false, it only bounces off pogo targets (below).
+@export var down_hit_bounces: bool = true
 ## Hurtboxes/areas whose node or owner is in one of these groups are pogo targets.
 ## Any Hitbox with pogo_able = true is one too.
 @export var pogo_groups: Array[StringName] = [&"boss", &"projectile"]
@@ -473,8 +477,8 @@ func _on_hit_landed(_hurtbox_hit: Hurtbox, kind: StringName) -> void:
 	attack_connected.emit(kind)
 	if kind == KIND_SIDE:
 		_push(-facing * recoil_speed, recoil_time)
-	elif kind == KIND_DOWN and _is_pogo_target(_hurtbox_hit):
-		_pogo()
+	elif kind == KIND_DOWN and (down_hit_bounces or _is_pogo_target(_hurtbox_hit)):
+		_pogo()  # Upward recoil off whatever the down slash hit.
 
 
 func _on_down_area_touched(area: Area2D) -> void:
