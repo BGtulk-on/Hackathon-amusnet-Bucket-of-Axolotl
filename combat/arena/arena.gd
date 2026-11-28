@@ -2,6 +2,19 @@ extends Node2D
 
 enum Difficulty { ECLIPSE, CATACLYSM }
 
+const FLOOR_TILE: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/floor_top.png")
+const FLOOR_LEFT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/outer_corner_top_left.png")
+const FLOOR_RIGHT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/outer_corner_top_right.png")
+const LEDGE_BLOCK: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/isolated_stone_block.png")
+const PLATFORM_SHORT: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/terrain/pieces/platform_short.png")
+const PLATFORM_MEDIUM: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/terrain/pieces/platform_medium.png")
+const PLATFORM_LONG: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/terrain/pieces/platform_long.png")
+const ARCH: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/architecture/ruined_arch.png")
+const PILLAR: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/architecture/broken_pillar_left.png")
+const VINES: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/foliage/hanging_vine_03.png")
+const MUSHROOM: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/mushrooms/glowing_mushroom_43.png")
+const STALACTITE: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/spikes/stalactite_16.png")
+
 const PRACTICE_PLAYER: Script = preload("res://combat/arena/practice_player.gd")
 const PRACTICE_ENEMY: PackedScene = preload("res://combat/enemy/ash_crawler.tscn")
 const SOLIDS: Array[Rect2] = [
@@ -42,7 +55,7 @@ var _previous_canvas: Vector2i
 var _islands: Array[Rect2] = []
 var _island_bodies: Array[StaticBody2D] = []
 var _floor_bodies: Array[StaticBody2D] = []
-var _floor_art: Array[Polygon2D] = []
+var _floor_art: Array[Node2D] = []
 var _remaining_islands: Array[int] = []
 var _remaining_floor: Array[int] = []
 var _marked_island: int = -1
@@ -210,20 +223,32 @@ func _add_surface(rect: Rect2, one_way: bool) -> StaticBody2D:
 	return surface
 
 
-func _add_foreground(bounds: Rect2) -> Polygon2D:
-	var ground: Polygon2D = Polygon2D.new()
-	var right_edge: Vector2 = Vector2(bounds.end.x, bounds.position.y)
-	ground.polygon = PackedVector2Array([
-		bounds.position, right_edge, bounds.end, Vector2(bounds.position.x, bounds.end.y),
-	])
-	ground.color = Color("#251b30")
+func _add_foreground(bounds: Rect2) -> Node2D:
+	var ground: Node2D = Node2D.new()
+	ground.position = bounds.position
 	ground.z_index = 4
-	var edge: Line2D = Line2D.new()
-	edge.points = PackedVector2Array([bounds.position, right_edge])
-	edge.width = 3.0 * _layout_scale
-	edge.default_color = Color("#735470")
-	ground.add_child(edge)
 	add_child(ground)
+	var columns: int = maxi(2, roundi(bounds.size.x / (94.0 * _layout_scale)))
+	var width: float = bounds.size.x / columns
+	for index: int in range(columns):
+		var tile: Sprite2D = Sprite2D.new()
+		tile.texture = FLOOR_TILE
+		if index == 0:
+			tile.texture = FLOOR_LEFT
+		elif index == columns - 1:
+			tile.texture = FLOOR_RIGHT
+		tile.centered = false
+		tile.region_enabled = true
+		tile.region_rect = Rect2(0, 3, 256, 253)
+		tile.scale = Vector2(width, bounds.size.y) / tile.region_rect.size
+		tile.position.x = width * index
+		tile.modulate = Color(1.22, 1.20, 1.32)
+		ground.add_child(tile)
+	var edge: Line2D = Line2D.new()
+	edge.points = PackedVector2Array([Vector2.ZERO, Vector2(bounds.size.x, 0)])
+	edge.width = 1.5 * _layout_scale
+	edge.default_color = Color("#a397a5", 0.65)
+	ground.add_child(edge)
 	return ground
 
 
@@ -378,13 +403,15 @@ func _draw() -> void:
 		var point: Vector2 = Vector2(fposmod(index * 193.7, 1280.0), fposmod(index * 83.3, 495.0))
 		draw_circle(point, 0.7 + float(index % 3) * 0.4, Color("#ae8eaa", 0.22), true, -1.0, true)
 	for side: float in [-1.0, 1.0]:
-		for tier: int in range(3):
-			var x: float = 640.0 + side * (320.0 + tier * 142.0)
-			var top: float = 98.0 + tier * 57.0
-			draw_rect(Rect2(x - 22, top, 44, 620 - top), Color("#151725"))
-			draw_rect(Rect2(x - 24, top, 5, 620 - top), Color("#343044"))
-			draw_line(Vector2(x - 29, top), Vector2(x + 29, top), Color("#6f5267", 0.45), 5.0)
-			draw_arc(Vector2(x, top + 96), 91.0, PI, TAU, 48, Color("#393044"), 8.0, true)
+		var arch_center: float = 640.0 + side * 372.0
+		draw_texture_rect(ARCH, Rect2(arch_center - 181.0, 178, 362, 342), false,
+			Color("#8f899e"))
+		draw_texture_rect(PILLAR, Rect2(640.0 + side * 551.0 - 37.0, 324, 74, 247), false,
+			Color("#676275"))
+		var vine_x: float = 640.0 + side * 311.0 - 47.0
+		draw_texture_rect(VINES, Rect2(vine_x, 22, 94, 198), false, Color("#9c9f8e"))
+		var spike_x: float = 640.0 + side * 514.0
+		draw_texture_rect(STALACTITE, Rect2(spike_x, 0, 33, 82), false, Color("#787183"))
 	draw_circle(Vector2(640, 309), 212.0, Color("#21182f"), true, -1.0, true)
 	draw_circle(Vector2(640, 309), 164.0, Color("#2c1d39"), true, -1.0, true)
 	draw_arc(Vector2(640, 309), 214.0, 0.0, TAU, 100, Color("#a07b84", 0.32), 1.5, true)
@@ -402,25 +429,11 @@ func _draw() -> void:
 	for index: int in range(_islands.size()):
 		if not is_instance_valid(_island_bodies[index]):
 			continue
-		var island: Rect2 = _islands[index]
-		draw_colored_polygon(PackedVector2Array([
-			island.position, Vector2(island.end.x, island.position.y),
-			island.end - Vector2(14, 0), island.get_center() + Vector2(11, 33),
-			Vector2(island.position.x + 20, island.end.y + 13),
-		]), Color("#46334d"))
-		draw_line(island.position, Vector2(island.end.x, island.position.y),
-			Color("#d4b7a5"), 3.0, true)
-		var center: Vector2 = island.get_center()
-		draw_colored_polygon(PackedVector2Array([
-			island.position + Vector2(9, 5), center + Vector2(-6, 20),
-			Vector2(island.position.x + 20, island.end.y + 13),
-		]), Color("#6d4b64"))
-		draw_line(island.position + Vector2(6, 5), Vector2(island.end.x - 6, island.position.y + 5),
-			Color("#87727e"), 2.0, true)
-		for mark: int in range(3):
-			var x: float = center.x - 15 + mark * 15
-			draw_line(Vector2(x, center.y + 2), Vector2(x + 3, center.y + 9),
-				Color("#c1a98f", 0.50), 1.5, true)
+		# The narrow survivors sit just below the original upper ledges.
+		if (index == 9 and is_instance_valid(_island_bodies[1])) \
+				or (index == 10 and is_instance_valid(_island_bodies[3])):
+			continue
+		_draw_island(_islands[index], index)
 	if difficulty == Difficulty.CATACLYSM:
 		draw_rect(Rect2(0, 620, 1280, 100), Color("#170d19"))
 		for band: int in range(4):
@@ -432,6 +445,29 @@ func _draw() -> void:
 		_draw_break_warning(_islands[_marked_island])
 		if _marked_floor >= 0:
 			_draw_break_warning(_floor_tile(_marked_floor))
+
+
+func _draw_island(island: Rect2, index: int) -> void:
+	var texture: Texture2D = PLATFORM_SHORT
+	var height: float = island.size.x * 0.27
+	if island.size.x >= 125.0:
+		texture = PLATFORM_LONG
+		height = island.size.x * 0.19
+	elif island.size.x > 80.0:
+		texture = PLATFORM_MEDIUM
+	elif island.size.x <= 42.0:
+		texture = LEDGE_BLOCK
+		height = 24.0
+	var art: Rect2 = Rect2(island.position, Vector2(island.size.x, height))
+	var source: Rect2 = Rect2(Vector2(4, 4), texture.get_size() - Vector2(8, 8))
+	draw_texture_rect_region(texture, art, source, Color(1.48, 1.42, 1.60))
+	draw_line(island.position, Vector2(island.end.x, island.position.y),
+		Color("#cbb9aa", 0.82), 1.5, true)
+	if index in [0, 4, 5, 6]:
+		var x: float = island.position.x + island.size.x * 0.24
+		draw_circle(Vector2(x + 8, island.position.y - 14), 15.0,
+			Color("#e8c382", 0.13), true, -1.0, true)
+		draw_texture_rect(MUSHROOM, Rect2(x, island.position.y - 18, 17, 18), false)
 
 
 func _draw_debris() -> void:

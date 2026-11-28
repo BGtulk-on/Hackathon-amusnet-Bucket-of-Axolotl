@@ -40,7 +40,7 @@ A point seals after one clean hit. An Echo rupture can open a different point fo
 
 Crosslash, Rift Rain, Fault, and Pincer use collision capsules along the same sampled curves as their tentacle drawings. A warning band shows the upcoming attack region. Damage requires touching the active tentacle. The sword uses a convex shape matching its visible fan, and the body contact zone follows the tapered lower silhouette.
 
-Both difficulties use test-only graphics for Eclipse, the practice character, the arena, the HUD, and the effects. Replace them with the team's final artwork. Match the final visuals to the active hitboxes, weak-point locations, and walkable surfaces. Keep the windup, active hit, exposed weak point, and terrain-collapse warning visually distinct.
+Both difficulties use the imported painted terrain for floors, islands, and background details. Eclipse, the practice character, the HUD, and the combat effects still use test graphics. Match the final visuals to the active hitboxes, weak-point locations, and walkable surfaces. Keep the windup, active hit, exposed weak point, and terrain-collapse warning visually distinct.
 
 ## Handoff
 
