@@ -5,6 +5,7 @@ signal health_changed(current: int, maximum: int)
 signal died
 signal phase_changed(phase: int)
 signal weak_point_sealed
+signal weak_point_reopened
 
 enum Phase {
 	INTRO, REST, JAB_WINDUP, JAB, CAST, ORB, RECOVER, STAGGERED, DEFEATED,
@@ -82,6 +83,8 @@ var _contact_remaining: float = 0.0
 var _weak_point: WeakPoint = WeakPoint.NONE
 var _previous_weak_point: WeakPoint = WeakPoint.NONE
 var _weak_point_spent: bool = false
+var _follow_up_opening: bool = false
+var _flank_strained: bool = false
 var _strained_limb: int = 0
 var _weak_point_shape: CircleShape2D
 var _strikes: Array[Rect2] = []
@@ -137,6 +140,7 @@ func start_intro() -> void:
 	_late_pattern_shown = false
 	_previous_weak_point = WeakPoint.NONE
 	_strained_limb = 0
+	_flank_strained = false
 	_enter(Phase.INTRO, 1.15)
 
 
@@ -150,6 +154,14 @@ func stop_attacks() -> void:
 
 
 func take_damage(amount: int) -> void:
+	_strike_weak_point(amount, false)
+
+
+func take_echo_damage(amount: int) -> void:
+	_strike_weak_point(amount, true)
+
+
+func _strike_weak_point(amount: int, empowered: bool) -> void:
 	if amount <= 0 or not is_weak_point_open():
 		return
 	if challenge_mode:
@@ -161,8 +173,27 @@ func take_damage(amount: int) -> void:
 				_strained_limb = -1
 			WeakPoint.RIGHT_ROOT, WeakPoint.RIGHT_TIP:
 				_strained_limb = 1
+			WeakPoint.LEFT_FLANK, WeakPoint.RIGHT_FLANK:
+				_flank_strained = true
 		weak_point_sealed.emit()
 	_apply_damage(amount)
+	if challenge_mode and empowered and not _follow_up_opening and current_health > 0:
+		_open_echo_follow_up()
+
+
+func _open_echo_follow_up() -> void:
+	_follow_up_opening = true
+	var hit_point: WeakPoint = _weak_point
+	var on_left: bool = WEAK_POINT_POSITIONS[hit_point].x < 0.0
+	if hit_point == WeakPoint.CROWN and is_instance_valid(_target):
+		on_left = to_local(_target.global_position).x < 0.0
+	var root: WeakPoint = WeakPoint.LEFT_ROOT if on_left else WeakPoint.RIGHT_ROOT
+	var flank: WeakPoint = WeakPoint.LEFT_FLANK if on_left else WeakPoint.RIGHT_FLANK
+	_weak_point = flank if hit_point == root or hit_point == WeakPoint.CROWN else root
+	_previous_weak_point = _weak_point
+	_weak_point_spent = false
+	_enter(_phase, 1.34 if cataclysm else 1.72)
+	weak_point_reopened.emit()
 
 
 func is_weak_point_open() -> bool:
@@ -180,7 +211,7 @@ func strained_limb_name() -> String:
 		return "Jab tentacle strained"
 	if _strained_limb > 0:
 		return "Magic tentacle strained"
-	return ""
+	return "Next windup slowed" if _flank_strained else ""
 
 
 func weak_point_name() -> String:
@@ -398,6 +429,7 @@ func _choose_attack() -> Attack:
 
 func _begin_attack(attack: Attack) -> void:
 	_strained_limb = 0
+	_follow_up_opening = false
 	if challenge_mode:
 		_pick_weak_point(to_local(_target.global_position))
 	_attack = attack
@@ -521,6 +553,12 @@ func _check_contact(delta: float) -> void:
 
 
 func _enter(phase: Phase, seconds: float) -> void:
+	if _flank_strained and phase in [
+		Phase.JAB_WINDUP, Phase.CAST, Phase.FAULT_WINDUP, Phase.RIFT_WINDUP,
+		Phase.SWEEP_WINDUP, Phase.FEINT, Phase.PINCER_WINDUP,
+	]:
+		seconds += 0.32
+		_flank_strained = false
 	_phase = phase
 	_duration = seconds
 	_remaining = seconds

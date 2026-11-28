@@ -34,6 +34,8 @@ var _combo_step: int = 0
 var _combo_remaining: float = 0.0
 var _echo_charged: bool = false
 var _echo_swing: bool = false
+var _echo_attack_pending: bool = false
+var _echo_lift: bool = false
 var _dash_rewarded: bool = false
 var _dash_cooldown: float = 0.0
 var _swing_damage: int = 1
@@ -54,6 +56,8 @@ func _ready() -> void:
 	_bind(&"move_left", KEY_LEFT, KEY_A)
 	_bind(&"move_right", KEY_RIGHT, KEY_D)
 	_bind(&"jump", KEY_SPACE)
+	_bind(&"up", KEY_W, KEY_UP)
+	_bind(&"down", KEY_S, KEY_DOWN)
 	_bind_attack()
 	_bind(&"dash", KEY_SHIFT)
 	_bind(&"interact", KEY_R)
@@ -103,6 +107,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pending_attack_angle = _facing_angle(_pending_attack_facing) \
 				if local_click.length() < 8.0 else local_click.angle()
 			_mouse_attack_pending = true
+			_echo_attack_pending = Input.is_action_pressed(&"down")
 			_attack_buffer = 0.13
 
 
@@ -145,21 +150,21 @@ func _physics_process(delta: float) -> void:
 	if _controls_enabled and Input.is_action_just_pressed(&"attack") \
 			and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_attack_buffer = 0.13
+		_echo_attack_pending = Input.is_action_pressed(&"down")
 	var axis: float = Input.get_axis(&"move_left", &"move_right") if _controls_enabled else 0.0
 	if _dash <= 0.0 and not is_zero_approx(axis):
 		_facing = signf(axis)
-	if _controls_enabled and _dash_ready and _dash_cooldown <= 0.0 and Input.is_action_just_pressed(&"dash"):
-		_dash = DASH_TIME
-		_dash_facing = _facing
-		_dash_ready = false
-		_dash_rewarded = false
-		_dash_cooldown = 0.44
+	if _controls_enabled and _dash <= 0.0 and Input.is_action_just_pressed(&"dash"):
+		var wants_lift: bool = _echo_charged and Input.is_action_pressed(&"up")
+		if wants_lift or (_dash_ready and _dash_cooldown <= 0.0):
+			_start_dash(wants_lift)
 	if _controls_enabled and _swing_cooldown <= 0.0 and _attack_buffer > 0.0:
 		_start_swing()
 
 	if _dash > 0.0:
 		_dash = maxf(0.0, _dash - delta)
-		velocity = Vector2(_dash_facing * 610.0, 0.0)
+		velocity = Vector2(_dash_facing * 195.0, -690.0) if _echo_lift \
+			else Vector2(_dash_facing * 610.0, 0.0)
 	else:
 		velocity.x = axis * MOVE_SPEED
 		velocity.y = minf(velocity.y + GRAVITY * delta, 760.0)
@@ -168,6 +173,22 @@ func _physics_process(delta: float) -> void:
 			_coyote = 0.0
 			_jump_buffer = 0.0
 	_move_scaled()
+
+
+func _start_dash(lift: bool) -> void:
+	_dash = DASH_TIME
+	_dash_facing = _facing
+	_dash_ready = false
+	_echo_lift = lift
+	_dash_rewarded = lift
+	_dash_cooldown = 0.44
+	if lift:
+		_spend_echo()
+
+
+func _spend_echo() -> void:
+	_echo_charged = false
+	echo_changed.emit(false)
 
 
 func _start_swing() -> void:
@@ -180,11 +201,10 @@ func _start_swing() -> void:
 	_attack_buffer = 0.0
 	_swing = ATTACK_TIME
 	_swing_cooldown = 0.38 if _combo_step == 2 else 0.30
-	_echo_swing = _echo_charged
+	_echo_swing = _echo_charged and _echo_attack_pending
 	_swing_damage = _attack_damage + (1 if _combo_step == 2 else 0) + (2 if _echo_swing else 0)
-	if _echo_charged:
-		_echo_charged = false
-		echo_changed.emit(false)
+	if _echo_swing:
+		_spend_echo()
 	_attack.position = Vector2.ZERO
 	_attack.rotation = _swing_angle
 	_hit_ids.clear()
@@ -216,12 +236,22 @@ func _receive_damage(amount: int, grants_echo: bool) -> void:
 	if _dash > 0.0:
 		if grants_echo and not _dash_rewarded:
 			_dash_rewarded = true
-			_echo_charged = true
-			echo_changed.emit(true)
+			_charge_echo()
 		return
 	if _invulnerable > 0.0:
 		return
 	_lose_health(amount)
+
+
+func reward_timed_reflection() -> void:
+	if _health > 0 and not _echo_swing and _swing >= ATTACK_TIME - 0.075:
+		_charge_echo()
+
+
+func _charge_echo() -> void:
+	if not _echo_charged:
+		_echo_charged = true
+		echo_changed.emit(true)
 
 
 func force_death() -> void:
@@ -261,7 +291,10 @@ func _on_attack_area_entered(area: Area2D) -> void:
 	var id: int = body.get_instance_id()
 	if not _hit_ids.has(id):
 		_hit_ids.append(id)
-		body.call(&"take_damage", _swing_damage)
+		if _echo_swing and body.has_method(&"take_echo_damage"):
+			body.call(&"take_echo_damage", _swing_damage)
+		else:
+			body.call(&"take_damage", _swing_damage)
 
 
 func _draw() -> void:
@@ -284,6 +317,8 @@ func _draw() -> void:
 	draw_circle(Vector2(0, -11), 10.0, Color("#211a2b"), true, -1.0, true)
 	draw_line(Vector2(_facing * 2, -11), Vector2(_facing * 9, -11),
 		Color("#fce1ae"), 3.0, true)
+	if _dash > 0.0 and _echo_lift:
+		draw_line(Vector2.ZERO, Vector2(-_dash_facing * 20, 60), Color("#9ceeff", 0.62), 7.0, true)
 	if _echo_charged:
 		draw_arc(Vector2(0, -7), 25.0, _clock * 2.0, _clock * 2.0 + PI * 1.6,
 			28, Color("#9ceeff"), 2.0, true)

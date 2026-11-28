@@ -113,6 +113,8 @@ func _run() -> void:
 	await _frames(2)
 	await _test_echo_combat()
 	await _frames(2)
+	await _test_echo_choices()
+	await _frames(2)
 	await _test_precise_tentacles()
 	await _frames(2)
 	await _test_attack_direction()
@@ -383,13 +385,21 @@ func _test_echo_combat() -> void:
 	_check(player.get(&"_echo_charged") and player.get(&"_health") == 6,
 		"dashing through an attack charges Echo and avoids damage")
 	await _frames(12)
+	_place(player, Vector2(220, 900))
+	await _swing()
+	_check(player.get(&"_echo_charged"), "an ordinary slash saves the Echo charge")
+	await _frames(44)
 	boss._weak_point = Eclipse.WeakPoint.LEFT_ROOT
 	boss._weak_point_spent = false
 	boss._enter(Eclipse.Phase.RECOVER, 2.0)
 	_place(player, Vector2(655, 864))
+	Input.action_press(&"down")
 	await _swing()
+	Input.action_release(&"down")
 	_check(boss.current_health == 20 and not player.get(&"_echo_charged"),
-		"Echo is spent on a strike for two bonus damage")
+		"a deliberate Echo strike spends the charge for two bonus damage")
+	_check(boss.is_weak_point_open() and boss._weak_point == Eclipse.WeakPoint.LEFT_FLANK,
+		"Echo rupture moves the opening from the tentacle root to the flank")
 	var forbidden: bool = false
 	for index: int in range(20):
 		forbidden = forbidden or boss._choose_attack() in [
@@ -613,6 +623,54 @@ func _test_cataclysm() -> void:
 	_place(player, Vector2(260, 630) * 1.5)
 	await _frames(35)
 	_check(player.get(&"_health") == 0, "a gap in the destroyed floor is lethal")
+	arena.queue_free()
+
+
+func _test_echo_choices() -> void:
+	var arena: Node2D = ARENA.instantiate() as Node2D
+	add_child(arena)
+	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
+	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
+	await _frames(20)
+	boss.stop_attacks()
+	boss._weak_point = Eclipse.WeakPoint.LEFT_TIP
+	boss._enter(Eclipse.Phase.RECOVER, 1.20)
+	boss.take_echo_damage(3)
+	_check(boss._weak_point == Eclipse.WeakPoint.LEFT_ROOT and boss.is_weak_point_open(),
+		"a ruptured tip opens its root as the follow-up")
+	boss.take_echo_damage(3)
+	_check(not boss.is_weak_point_open(), "a rupture grants at most one follow-up")
+	boss._weak_point = Eclipse.WeakPoint.LEFT_FLANK
+	boss._weak_point_spent = false
+	boss.take_damage(1)
+	boss._begin_attack(Eclipse.Attack.SWEEP)
+	_check(is_equal_approx(boss._duration, 1.09), "a flank hit lengthens the next windup")
+	boss._begin_attack(Eclipse.Attack.SWEEP)
+	_check(is_equal_approx(boss._duration, 0.77), "the following windup returns to normal duration")
+
+	Input.action_press(&"dash")
+	await _frames(2)
+	Input.action_release(&"dash")
+	player.call(&"take_damage", 3)
+	await _frames(10)
+	var altitude: float = player.position.y
+	Input.action_press(&"up")
+	Input.action_press(&"dash")
+	await _frames(4)
+	Input.action_release(&"dash")
+	Input.action_release(&"up")
+	_check(player.position.y < altitude - 40.0 and not player.get(&"_echo_charged"),
+		"Echo lift spends the charge to rise even during dash cooldown")
+	player.call(&"take_damage", 3)
+	_check(player.get(&"_health") == 6 and not player.get(&"_echo_charged"),
+		"Echo lift avoids damage without refunding its charge")
+	await _frames(30)
+	boss._begin_attack(Eclipse.Attack.DELAYED_ORB)
+	boss._launch_orb()
+	var orb: CinderOrb = boss.get_node_or_null("CinderOrb") as CinderOrb
+	_place(player, orb.global_position - Vector2(85, 0))
+	await _swing()
+	_check(player.get(&"_echo_charged"), "a reflection at the start of a swing earns Echo")
 	arena.queue_free()
 
 

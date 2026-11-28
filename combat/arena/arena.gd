@@ -109,6 +109,7 @@ func _ready() -> void:
 	_boss.died.connect(_on_boss_died)
 	_boss.phase_changed.connect(_on_phase_changed)
 	_boss.weak_point_sealed.connect(_on_weak_point_sealed)
+	_boss.weak_point_reopened.connect(_on_weak_point_reopened)
 	_apply_consequences()
 	add_child(_boss)
 	_boss.start_intro()
@@ -327,7 +328,13 @@ func _on_phase_changed(phase: int) -> void:
 
 func _on_echo_changed(charged: bool) -> void:
 	if _echo_status != null:
-		_echo_status.text = "Echo charged · next strike +2" if charged else "Dash through a hit to charge Echo"
+		_echo_status.text = "Echo · S + click to rupture · W + Shift to rise" if charged \
+			else "Dash through a hit to charge Echo"
+
+
+func _on_weak_point_reopened() -> void:
+	if not _finished:
+		_status.text = "Echo rupture · %s exposed" % _boss.weak_point_name().to_lower()
 
 
 func _on_weak_point_sealed() -> void:

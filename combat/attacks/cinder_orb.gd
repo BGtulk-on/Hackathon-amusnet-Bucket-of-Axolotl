@@ -95,7 +95,7 @@ func _on_body_entered(body: Node2D) -> void:
 	if body.is_in_group(&"player"):
 		for area: Area2D in get_overlapping_areas():
 			if (area.collision_layer & 8) != 0:
-				try_reflect()
+				_reflect_from(area)
 				return
 		if is_charging():
 			return
@@ -106,7 +106,16 @@ func _on_body_entered(body: Node2D) -> void:
 
 func _on_area_entered(area: Area2D) -> void:
 	if (area.collision_layer & 8) != 0:
-		try_reflect()
+		_reflect_from(area)
+
+
+func _reflect_from(area: Area2D) -> void:
+	if _spent or _reflected:
+		return
+	try_reflect()
+	var striker: Node = area.get_parent()
+	if striker != null and striker.has_method(&"reward_timed_reflection"):
+		striker.call(&"reward_timed_reflection")
 
 
 func _draw() -> void:

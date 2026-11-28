@@ -22,9 +22,11 @@ Enable **Practice Enemy** on the arena root to add an Ash Crawler on the right. 
 
 Left click strikes toward the cursor's side. Three consecutive clicks form a sword sequence, with +1 damage on its final strike. Early clicks and jumps are buffered briefly, and a short grace period lets you jump just after leaving a ledge. Shift dashes through attacks, with one dash per jump and a short cooldown on the ground.
 
-Dashing through an enemy hit charges Echo. The blue ring and HUD confirm the charge. Your next strike spends it for +2 damage, including a missed strike. Taking damage removes it. Body contact cannot grant Echo.
+Dash through an enemy hit or reflect an orb at the start of a normal swing to charge Echo. A blue ring and HUD show the stored charge. Ordinary strikes save it. Taking damage clears it, and body contact cannot grant it.
 
-A clean hit to either tentacle's weak point strains that limb for Eclipse's next decision. The jab tentacle injury forces a magic attack. The magic tentacle injury forces a jab or fault. Crosslash is unavailable during that response because it needs both limbs. Watch the scar and the HUD to anticipate the response.
+Hold **S or Down** and click to spend Echo for +2 damage. In Eclipse and Cataclysm, a successful Echo strike ruptures a nearby weak point for one extra opening. Plan the second hit before the new ring runs out. Hold **W or Up** and press **Shift** to spend Echo on an upward dash, even if the normal dash is on cooldown. It can dodge an attack or save your route over a pit. This dash cannot refund its charge.
+
+A clean hit to a flank weak point lengthens the next windup by 0.32 seconds. A hit to either tentacle's weak point strains that limb for Eclipse's next decision. The jab tentacle injury forces a magic attack. The magic tentacle injury forces a jab or fault. Crosslash is unavailable during that response because it needs both limbs. Watch the scar and the HUD to anticipate the response.
 
 The character now has a trailing scarf, a visible blade, and a glowing Echo ring. These are combat-owned placeholder visuals for the practice avatar.
 
@@ -32,7 +34,7 @@ The character now has a trailing scarf, a visible blade, and a glowing Echo ring
 
 In Challenge Mode, a broken ring previews the next weak point during windup. Choose your route before the ring turns solid gold. Eclipse picks from seven spots based on your side and height, with no immediate repeats. Tentacle roots and tips are reachable from the floor with a jump or a slash, flanks from a higher jump or island, and the crown from the upper islands.
 
-A point seals after one clean hit. With the first practice sword strike, a tip hit deals 1 HP, a root or flank hit deals 2 HP, and a crown hit deals 3 HP. The outer ring shows the time left, and farther openings give you extra time to reach them. A reflected orb still deals direct damage and opens the marked point for a follow-up.
+A point seals after one clean hit. An Echo rupture can open a different point for a follow-up. With the first practice sword strike, a tip hit deals 1 HP, a root or flank hit deals 2 HP, and a crown hit deals 3 HP. The outer ring shows the time left, and farther openings give you extra time to reach them. A reflected orb still deals direct damage and opens the marked point for a follow-up.
 
 ## Collision and visuals
 
