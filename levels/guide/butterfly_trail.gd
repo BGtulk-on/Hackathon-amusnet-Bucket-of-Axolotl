@@ -166,10 +166,15 @@ func _build_mushrooms() -> void:
 		if not is_zero_approx(holder.rotation):
 			WallMushroomRock.attach(holder, signf(holder.rotation))
 			if absf(holder.rotation) < 1.0:
-				# A leaning (not sideways) mushroom stands ON its rock: the rock sits right
-				# under the stem, high enough that the stem's foot rests in its top.
+				# A leaning (not sideways) mushroom stands ON its rock. The level places
+				# it 12 px out from the wall face: the rock is centred on the face, half of
+				# it sunk into the wall, and the mushroom stands at the outer edge of the
+				# ledge that sticks out.
 				var rock: Node2D = holder.get_node(^"WallRock")
-				rock.position = Vector2(2.0 * signf(holder.rotation), 9.0).rotated(-holder.rotation)
+				rock.position = Vector2(-12.0 * signf(holder.rotation), 9.0).rotated(-holder.rotation)
+				# Drawn behind the wall (terrain is at z -5 in Level 3, 0 elsewhere).
+				rock.z_as_relative = false
+				rock.z_index = -6
 		var main_scale: float = base_scale * float(entry.get("scale_mul", 1.0))
 		var unshaded: CanvasItemMaterial = CanvasItemMaterial.new()
 		unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
