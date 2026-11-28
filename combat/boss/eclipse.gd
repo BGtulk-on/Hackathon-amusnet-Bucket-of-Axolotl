@@ -31,12 +31,22 @@ const REACH: float = 618.0
 const LOCK_TIME: float = 0.48
 const JAB_ROOT: Vector2 = Vector2(-57, -92)
 const JAB_WIDTH: float = 34.0
-const FAULT_HALF_WIDTH: float = 77.0
-const FAULT_HEIGHT: float = 72.0
+# The Fault column matches the painted floor arm's shaft (FloorArm node, 1.3x scale).
+const FAULT_HALF_WIDTH: float = 30.0
+const FAULT_HEIGHT: float = 320.0
 const FAULT_LOCK_TIME: float = 0.63
+const FLOOR_ARM_FRAME_TIME: float = 0.1
+# Painted orb centres in the cast frames, in boss space (Body: 1.85x scale, offset (-3, -128)).
+const CAST_HAND: Vector2 = Vector2(94, -408)
+const RIFT_TIP: Vector2 = Vector2(104, -398)
+# The painted ball is thrown from the hand to the orb's launch point over the end of CAST.
+const CAST_DROP: float = 0.22
+const CAST_BALL_SCALE: Array[float] = [1.5, 1.44]
+const CAST_BALL_OFFSET: Array[Vector2] = [Vector2(-4, 11), Vector2(-14, 8)]
+# arm_shaft.png is 24 px tall but only 17 px of it is painted limb.
+const ARM_ART_RATIO: float = 24.0 / 17.0
+const FALLEN_TINT: Color = Color(0.42, 0.38, 0.47)
 const INK: Color = Color("#181424")
-const SHELL: Color = Color("#59415e")
-const FLESH: Color = Color("#ad758d")
 const AMBER: Color = Color("#ffb76b")
 const CYAN: Color = Color("#82e4ff")
 const VIOLET: Color = Color("#d9a0ff")
@@ -98,12 +108,21 @@ var _orb: CinderOrb
 var _clock: float = 0.0
 var _hurt_flash: float = 0.0
 var _started: bool = false
+var _limbs_in_front: bool = false
 
 @onready var _weak_point_hurtbox: Area2D = $CrownHurtbox
+@onready var _body: AnimatedSprite2D = $Body
+@onready var _jab_arm: Line2D = $JabArm
+@onready var _magic_arm: Line2D = $MagicArm
+@onready var _floor_arm: AnimatedSprite2D = $FloorArm
+@onready var _cast_ball: AnimatedSprite2D = $CastBall
 
 
 func _ready() -> void:
 	_random.randomize()
+	# The painted art draws behind this node so the telegraphs in _draw() stay on top.
+	for art: CanvasItem in [_jab_arm, _magic_arm, _body, _floor_arm, _cast_ball]:
+		art.show_behind_parent = true
 	if challenge_mode:
 		_fit_rooted_body()
 		var collider: CollisionShape2D = _weak_point_hurtbox.get_node("CollisionShape2D")
@@ -310,6 +329,7 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	_hurt_flash = maxf(0.0, _hurt_flash - delta)
 	queue_redraw()
+	_update_visuals()
 	if not _started or _phase == Phase.DEFEATED:
 		return
 	if not is_instance_valid(_target):
@@ -333,7 +353,9 @@ func _physics_process(delta: float) -> void:
 			if _remaining > FAULT_LOCK_TIME:
 				_aim_fault()
 		Phase.FAULT:
-			_check_limb_paths(_fault_paths(), 9.0)
+			if not _landed_hit:
+				_check_attack_hit(Vector2(FAULT_HALF_WIDTH * 2.0, FAULT_HEIGHT),
+					Transform2D(0.0, Vector2(_fault_x, -FAULT_HEIGHT * 0.5)), _attack_damage())
 		Phase.RIFT, Phase.SWEEP:
 			_check_pattern()
 		Phase.PINCER_WINDUP:
@@ -650,6 +672,7 @@ func _cast_tip() -> Vector2:
 
 
 func _launch_orb() -> void:
+	_cast_ball.visible = false
 	_orb = ORB_SCENE.instantiate() as CinderOrb
 	add_child(_orb)
 	_orb.launch(to_global(_cast_tip()), self, _target, is_delayed_cast(), absf(global_scale.x))
@@ -681,50 +704,155 @@ func _emit_event(event: StringName, arguments: Array) -> void:
 		events.callv(&"emit_signal", [event] + arguments)
 
 
+func _update_visuals() -> void:
+	var fallen: bool = _phase == Phase.DEFEATED
+	var sprite_arms: bool = not fallen and _uses_sprite_arms()
+	if fallen:
+		_show_body_frame(&"idle", 0)
+	elif sprite_arms:
+		_show_body_frame(&"body", 0)
+	elif _phase == Phase.CAST and _remaining <= CAST_DROP:
+		_show_body_frame(&"idle", 0)
+	elif _phase == Phase.CAST:
+		var progress: float = 1.0 - (_remaining - CAST_DROP) / maxf(_duration - CAST_DROP, 0.001)
+		_show_body_frame(&"cast_purple" if is_delayed_cast() else &"cast_blue", floori(progress * 8.0))
+	elif _phase in [Phase.RIFT_WINDUP, Phase.RIFT]:
+		_show_body_frame(&"cast_purple", 7)
+	elif _body.animation != &"idle" or not _body.is_playing():
+		_body.play(&"idle")
+
+	var tint: Color = Color.WHITE
+	if fallen:
+		tint = FALLEN_TINT
+	elif is_desperate():
+		tint = Color.WHITE.lerp(Color("#ffaaaf"), 0.25 + sin(_clock * 6.0) * 0.25)
+	tint = tint.lerp(Color(2.2, 2.2, 2.2), _hurt_flash / 0.18)
+	for art: CanvasItem in [_body, _jab_arm, _magic_arm]:
+		art.modulate = tint
+	_update_arms(sprite_arms)
+	_update_floor_arm()
+	_update_cast_ball()
+
+
+## Throws the painted ball from the raised hand down to where CinderOrb launches, shrinking it to
+## the projectile's size, so the orb appears exactly where the ball lands.
+func _update_cast_ball() -> void:
+	_cast_ball.visible = _phase == Phase.CAST and _remaining <= CAST_DROP
+	if not _cast_ball.visible:
+		return
+	var purple: int = 1 if is_delayed_cast() else 0
+	var animation: StringName = &"purple_loop" if purple else &"blue_loop"
+	if _cast_ball.animation != animation or not _cast_ball.is_playing():
+		_cast_ball.play(animation)
+	var throw: float = ease(1.0 - _remaining / CAST_DROP, 2.0)
+	var end_scale: float = CinderOrb.PURPLE_ART_SCALE if purple else CinderOrb.BLUE_ART_SCALE
+	_cast_ball.position = CAST_HAND.lerp(_cast_tip(), throw)
+	_cast_ball.scale = Vector2.ONE * lerpf(CAST_BALL_SCALE[purple], end_scale, throw)
+	_cast_ball.offset = CAST_BALL_OFFSET[purple]
+
+
+func _show_body_frame(animation: StringName, frame: int) -> void:
+	if _body.animation != animation:
+		_body.animation = animation
+	if _body.is_playing():
+		_body.pause()
+	_body.frame = clampi(frame, 0, _body.sprite_frames.get_frame_count(animation) - 1)
+
+
+## The idle and cast paintings include both arms. Limb attacks swap to the armless body.
+func _uses_sprite_arms() -> bool:
+	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP, Phase.FEINT, Phase.JAB, Phase.FAULT_WINDUP,
+			Phase.FAULT, Phase.SWEEP_WINDUP, Phase.SWEEP, Phase.PINCER_WINDUP, Phase.PINCER]:
+		return true
+	if _phase == Phase.RECOVER and _attack in [Attack.JAB, Attack.DOUBLE_JAB] \
+			and _duration - _remaining < 0.22:
+		return true
+	return challenge_mode and _phase in [Phase.RECOVER, Phase.STAGGERED] and _weak_point in [
+		WeakPoint.LEFT_ROOT, WeakPoint.LEFT_TIP, WeakPoint.RIGHT_ROOT, WeakPoint.RIGHT_TIP,
+	]
+
+
+func _update_arms(visible_arms: bool) -> void:
+	var paths: Array[PackedVector2Array] = []
+	var widths: Array[float] = [23.0, 17.0]
+	if visible_arms:
+		if _phase == Phase.PINCER:
+			paths = _pincer_paths()
+			widths = [PINCER_WIDTH, PINCER_WIDTH]
+		elif _sweep_active():
+			var strike: Rect2 = _strikes[_strike_index]
+			paths = _pattern_paths(strike, _duration - _remaining - _strike_index * SWEEP_BEAT)
+			var width: float = minf(42.0, strike.size.y * 0.40)
+			widths = [width, width]
+		else:
+			var pose: PackedVector2Array = _tentacle_pose()
+			paths = [_limb_points(pose[0], pose[1], pose[2]), _limb_points(pose[3], pose[4], pose[5])]
+	_set_arm(_jab_arm, paths[0] if paths.size() > 0 else PackedVector2Array(), widths[0])
+	_set_arm(_magic_arm, paths[1] if paths.size() > 1 else PackedVector2Array(), widths[1])
+
+	var in_front: bool = _phase in [Phase.JAB, Phase.FAULT_WINDUP, Phase.FAULT,
+		Phase.SWEEP_WINDUP, Phase.SWEEP, Phase.PINCER]
+	if in_front != _limbs_in_front:
+		_limbs_in_front = in_front
+		move_child(_body, _jab_arm.get_index() if in_front else _magic_arm.get_index())
+
+
+func _set_arm(arm: Line2D, points: PackedVector2Array, hit_width: float) -> void:
+	arm.visible = points.size() >= 2
+	if not arm.visible:
+		return
+	arm.points = points
+	arm.width = hit_width * ARM_ART_RATIO
+	var tip: Sprite2D = arm.get_node("Tip")
+	var heading: Vector2 = points[-2].direction_to(points[-1])
+	tip.position = points[-1]
+	tip.rotation = heading.angle()
+	tip.flip_v = heading.x < 0.0
+
+
+func _sweep_active() -> bool:
+	if _phase != Phase.SWEEP or _strike_index < 0 or _strike_index >= _strikes.size():
+		return false
+	return _duration - _remaining - _strike_index * SWEEP_BEAT < PATTERN_ACTIVE
+
+
+## Plays the floor arm in step with Fault: ground glow in the lock window, the rise while the
+## column hits, then the retraction during the recovery.
+func _update_floor_arm() -> void:
+	var frame: int = -1
+	if _phase == Phase.FAULT_WINDUP and _remaining <= FAULT_LOCK_TIME:
+		frame = 0 if _remaining > FAULT_LOCK_TIME * 0.5 else 1
+	elif _phase == Phase.FAULT:
+		frame = mini(2 + floori((1.0 - _remaining / maxf(_duration, 0.001)) * 4.0), 5)
+	elif _phase == Phase.RECOVER and _attack == Attack.FAULT:
+		frame = 6 + floori((_duration - _remaining) / FLOOR_ARM_FRAME_TIME)
+	_floor_arm.visible = frame >= 0 and frame < _floor_arm.sprite_frames.get_frame_count(&"erupt")
+	if _floor_arm.visible:
+		_floor_arm.position = Vector2(_fault_x, 0.0)
+		_floor_arm.frame = frame
+
+
 func _draw() -> void:
 	var fallen: bool = _phase == Phase.DEFEATED
-	var palette: Color = SHELL.darkened(0.43) if fallen else SHELL
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.25))
-	draw_circle(Vector2.ZERO, 119.0, INK)
-	draw_set_transform(Vector2.ZERO)
-	var front_limbs: bool = _phase in [Phase.JAB, Phase.FAULT_WINDUP, Phase.FAULT,
-		Phase.RIFT_WINDUP, Phase.RIFT, Phase.SWEEP_WINDUP, Phase.SWEEP]
-	if not front_limbs:
-		_draw_tentacles(fallen)
-
-	draw_colored_polygon(PackedVector2Array(BODY_OUTLINE), INK)
-	for index: int in range(9):
-		var height: float = float(index) / 8.0
-		var center: Vector2 = Vector2(0, -lerpf(20.0, 281.0, height))
-		var radius: float = lerpf(70.0, 44.0, height)
-		draw_set_transform(center, 0.0, Vector2(1.0, 0.56))
-		draw_circle(Vector2.ZERO, radius, INK, true, -1.0, true)
-		draw_circle(Vector2(0, -4), radius - 3.0, palette.darkened(0.18), true, -1.0, true)
-		draw_arc(Vector2(0, -9), radius - 7.0, 0.15, PI - 0.15, 36, FLESH.darkened(0.23), 4.0, true)
-		draw_arc(Vector2(0, -9), radius - 13.0, 0.25, PI - 0.25, 36, palette.lightened(0.12), 2.0, true)
-		draw_set_transform(Vector2.ZERO)
-		var seam: Color = Color("#dfba9a").darkened(height * 0.15)
-		draw_colored_polygon(PackedVector2Array([
-			center + Vector2(-5, -11), center + Vector2(0, -18),
-			center + Vector2(5, -11), center + Vector2(0, -3),
-		]), seam)
-	draw_circle(CROWN, 43.0, INK, true, -1.0, true)
-	draw_arc(CROWN, 39.0, -PI, PI, 64, FLESH.darkened(0.10), 3.0, true)
-
-	var glow: Color = CRIMSON if is_desperate() else Color("#db80a3")
-	if fallen:
-		glow = Color("#463649")
 	if is_crown_open():
-		glow = Color("#ffdc86").lerp(Color.WHITE, _hurt_flash / 0.18)
+		var glow: Color = Color("#ffdc86").lerp(Color.WHITE, _hurt_flash / 0.18)
 		draw_arc(CROWN, 36.0 + sin(_clock * 11.0) * 3.0, 0.0, TAU, 40, glow, 2.0, true)
-	draw_circle(CROWN, 26.0, INK, true, -1.0, true)
-	draw_colored_polygon(PackedVector2Array([
-		CROWN + Vector2(-23, 0), CROWN + Vector2(0, -13),
-		CROWN + Vector2(23, 0), CROWN + Vector2(0, 13),
-	]), glow)
-	draw_line(CROWN + Vector2(0, -9), CROWN + Vector2(0, 9), INK, 4.0, true)
-	if front_limbs:
-		_draw_tentacles(fallen)
+	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP, Phase.JAB, Phase.FAULT_WINDUP, Phase.FAULT]:
+		var jab_tip: Vector2 = _tentacle_pose()[2]
+		var fault: bool = _phase in [Phase.FAULT_WINDUP, Phase.FAULT]
+		var claw_color: Color = CRIMSON if fault else _jab_color()
+		if _phase == Phase.JAB:
+			draw_line(JAB_ROOT, jab_tip, Color(claw_color, 0.30), JAB_WIDTH, true)
+		draw_circle(jab_tip, 13.0, Color(claw_color, 0.40), true, -1.0, true)
+		if _phase == Phase.JAB_WINDUP and _echo_pending:
+			draw_arc(jab_tip, 16.0, 0.0, TAU, 24, claw_color, 2.0, true)
+			draw_arc(jab_tip, 23.0, 0.0, TAU, 24, claw_color, 2.0, true)
+	elif _phase == Phase.CAST and _remaining > CAST_DROP:
+		var progress: float = 1.0 - _remaining / _duration
+		var charge: Color = VIOLET if is_delayed_cast() else CYAN
+		draw_arc(CAST_HAND, 52.0 - 18.0 * progress, 0.0, TAU, 42, charge, 2.0, true)
+		if is_delayed_cast():
+			draw_arc(CAST_HAND, 60.0, 0.0, TAU, 42, charge, 2.0, true)
 	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP, Phase.FEINT]:
 		_draw_jab_tell()
 	elif _phase == Phase.PINCER_WINDUP:
@@ -734,8 +862,6 @@ func _draw() -> void:
 			draw_polyline(path, Color(VIOLET, 0.15), PINCER_WIDTH, true)
 			draw_polyline(path, tint, 2.5, true)
 		draw_arc(_pincer_target, PINCER_WIDTH * 0.5, 0.0, TAU, 28, tint, 2.5, true)
-	elif _phase == Phase.PINCER:
-		_draw_attack_paths(_pincer_paths(), VIOLET, PINCER_WIDTH)
 	elif _phase in [Phase.FAULT_WINDUP, Phase.FAULT]:
 		_draw_fault()
 	elif _phase in [Phase.RIFT_WINDUP, Phase.RIFT, Phase.SWEEP_WINDUP, Phase.SWEEP]:
@@ -778,13 +904,8 @@ func _draw_weak_point() -> void:
 		draw_circle(point, 4.0, color, true, -1.0, true)
 
 
-func _draw_tentacles(fallen: bool) -> void:
-	if _phase == Phase.PINCER:
-		return
-	if _phase == Phase.SWEEP and _strike_index >= 0:
-		var elapsed: float = _duration - _remaining - _strike_index * SWEEP_BEAT
-		if elapsed < PATTERN_ACTIVE:
-			return
+## Returns the jab limb's root, joint and tip, then the magic limb's root, joint and tip.
+func _tentacle_pose() -> PackedVector2Array:
 	var jab_root: Vector2 = Vector2(-36, -42)
 	var jab_tip: Vector2 = Vector2(-133, -83.0 + sin(_clock * 3.0) * 8.0)
 	var jab_joint: Vector2 = Vector2(-109, -18)
@@ -799,7 +920,6 @@ func _draw_tentacles(fallen: bool) -> void:
 	elif _phase == Phase.JAB:
 		jab_tip = JAB_ROOT + _direction * _jab_extension()
 		jab_joint = JAB_ROOT
-		draw_line(JAB_ROOT, jab_tip, Color(_jab_color(), 0.55), JAB_WIDTH, true)
 	elif _phase in [Phase.FAULT_WINDUP, Phase.FAULT]:
 		var locked: bool = _phase == Phase.FAULT or _remaining <= FAULT_LOCK_TIME
 		var entry: float = clampf(_fault_x, -156.0, 156.0)
@@ -828,31 +948,7 @@ func _draw_tentacles(fallen: bool) -> void:
 			WeakPoint.RIGHT_ROOT, WeakPoint.RIGHT_TIP:
 				magic_tip = WEAK_POINT_POSITIONS[_weak_point]
 				magic_joint = Vector2(119, -9)
-
-	_draw_limb(jab_root, jab_joint, jab_tip, SHELL if fallen else FLESH, 23.0)
-	_draw_limb(Vector2(31, -35), magic_joint, magic_tip, SHELL, 17.0)
-	var claw_color: Color = FLESH
-	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP, Phase.JAB]:
-		claw_color = _jab_color()
-	elif _phase in [Phase.FAULT_WINDUP, Phase.FAULT]:
-		claw_color = CRIMSON
-	draw_circle(jab_tip, 9.0, claw_color, true, -1.0, true)
-	if _phase == Phase.JAB_WINDUP and _echo_pending:
-		draw_arc(jab_tip, 16.0, 0.0, TAU, 24, claw_color, 2.0, true)
-		draw_arc(jab_tip, 23.0, 0.0, TAU, 24, claw_color, 2.0, true)
-	draw_circle(magic_tip, 9.0, INK, true, -1.0, true)
-	if _phase == Phase.CAST:
-		var progress: float = 1.0 - _remaining / _duration
-		var charge: Color = VIOLET if is_delayed_cast() else CYAN
-		draw_arc(magic_tip, 40.0 - 18.0 * progress, 0.0, TAU, 42, charge, 2.0, true)
-		draw_circle(magic_tip, 5.0 + 12.0 * progress, charge, true, -1.0, true)
-		if is_delayed_cast():
-			draw_arc(magic_tip, 48.0, 0.0, TAU, 42, charge, 2.0, true)
-	elif _phase in [Phase.RIFT_WINDUP, Phase.RIFT]:
-		draw_circle(magic_tip, 11.0, RIFT_COLOR, true, -1.0, true)
-		draw_arc(magic_tip, 19.0 + sin(_clock * 15.0) * 3.0, 0.0, TAU, 24, RIFT_COLOR, 2.0, true)
-	elif not fallen:
-		draw_circle(magic_tip, 5.0, CYAN.darkened(0.30), true, -1.0, true)
+	return PackedVector2Array([jab_root, jab_joint, jab_tip, Vector2(31, -35), magic_joint, magic_tip])
 
 
 func _jab_color() -> Color:
@@ -891,8 +987,7 @@ func _draw_fault() -> void:
 			draw_line(point, point + Vector2(7, -9), color, 2.0, true)
 		return
 	draw_rect(Rect2(start.x, -FAULT_HEIGHT, FAULT_HALF_WIDTH * 2.0, FAULT_HEIGHT),
-		Color(CRIMSON, 0.22))
-	_draw_attack_paths(_fault_paths(), CRIMSON, 9.0)
+		Color(CRIMSON, 0.16))
 
 
 func _draw_pattern() -> void:
@@ -919,17 +1014,14 @@ func _draw_pattern() -> void:
 				_draw_rift_tether(gate, color, active)
 			if active:
 				_draw_attack_paths(_pattern_paths(strike, elapsed - index * beat), RIFT_COLOR, 24.0)
-		elif active:
-			_draw_attack_paths(_pattern_paths(strike, elapsed - index * beat), SWEEP_COLOR,
-				minf(42.0, strike.size.y * 0.40))
-		elif index == _strike_index + 1:
+		elif not active and index == _strike_index + 1:
 			var lane: float = strike.get_center().y
 			draw_dashed_line(Vector2(strike.position.x, lane), Vector2(strike.end.x, lane),
 				Color(SWEEP_COLOR, 0.70), 3.0, 17.0, true, true)
 
 
 func _rift_cast_tip() -> Vector2:
-	return Vector2(126.0, -213.0 + sin(_clock * 8.0) * 8.0)
+	return RIFT_TIP
 
 
 func _draw_rift_tether(gate: Vector2, color: Color, active: bool) -> void:
@@ -961,18 +1053,6 @@ func _pattern_paths(strike: Rect2, elapsed: float) -> Array[PackedVector2Array]:
 	return paths
 
 
-func _fault_paths() -> Array[PackedVector2Array]:
-	var paths: Array[PackedVector2Array] = []
-	for index: int in range(5):
-		var x: float = _fault_x - FAULT_HALF_WIDTH + (float(index) + 0.5) * FAULT_HALF_WIDTH * 0.4
-		var root: Vector2 = Vector2(x, -2.0)
-		var height: float = FAULT_HEIGHT - float(index % 3) * 11.0
-		var bend: float = sin(_clock * 20.0 + index) * 9.0
-		paths.append(_limb_points(root, root + Vector2(-bend, -height * 0.46),
-			root + Vector2(bend, -height)))
-	return paths
-
-
 func _limb_points(root: Vector2, joint: Vector2, tip: Vector2) -> PackedVector2Array:
 	var points: PackedVector2Array = PackedVector2Array()
 	for index: int in range(19):
@@ -984,11 +1064,6 @@ func _limb_points(root: Vector2, joint: Vector2, tip: Vector2) -> PackedVector2A
 func _draw_attack_paths(paths: Array[PackedVector2Array], color: Color, width: float) -> void:
 	for points: PackedVector2Array in paths:
 		_draw_limb_points(points, color, width)
-
-
-func _draw_limb(root: Vector2, joint: Vector2, tip: Vector2, color: Color,
-		width: float) -> void:
-	_draw_limb_points(_limb_points(root, joint, tip), color, width)
 
 
 func _draw_limb_points(points: PackedVector2Array, color: Color, width: float) -> void:

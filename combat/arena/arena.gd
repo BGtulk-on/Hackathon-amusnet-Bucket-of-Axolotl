@@ -555,7 +555,7 @@ func _on_phase_changed(phase: int) -> void:
 		Eclipse.Phase.ECHO_WINDUP:
 			_status.text = "Dodge the second thrust"
 		Eclipse.Phase.FAULT_WINDUP:
-			_status.text = "Jump over the burrowing tentacle"
+			_status.text = "Step out of the marked column"
 		Eclipse.Phase.RIFT_WINDUP, Eclipse.Phase.RIFT:
 			_status.text = "Rift Rain · dodge the summoned tentacles"
 		Eclipse.Phase.SWEEP_WINDUP, Eclipse.Phase.SWEEP:

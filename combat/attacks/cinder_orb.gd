@@ -6,6 +6,11 @@ const RETURN_SPEED: float = 810.0
 const DELAY: float = 0.75
 const DELAYED_SPEED: float = 385.0
 const VIOLET: Color = Color("#d9a0ff")
+# Fits for the painted balls in cinder_orb_frames.tres; the blue fit lives on the Sprite node.
+const BLUE_ART_SCALE: float = 0.8
+const BLUE_ART_OFFSET: Vector2 = Vector2(-4, 11)
+const PURPLE_ART_SCALE: float = 0.55
+const PURPLE_ART_OFFSET: Vector2 = Vector2(-14, 8)
 
 var _boss: Node2D
 var _target: Node2D
@@ -19,6 +24,8 @@ var _delayed: bool = false
 var _reflected: bool = false
 var _spent: bool = false
 
+@onready var _sprite: AnimatedSprite2D = $Sprite
+
 
 func launch(origin: Vector2, boss: Node2D, target: Node2D, delayed: bool = false,
 		speed_scale: float = 1.0) -> void:
@@ -30,6 +37,11 @@ func launch(origin: Vector2, boss: Node2D, target: Node2D, delayed: bool = false
 	_speed_scale = speed_scale
 	_delay = DELAY if delayed else 0.0
 	_aim()
+	if delayed:
+		# The purple painting is larger and sits off-centre.
+		_sprite.scale = Vector2.ONE * PURPLE_ART_SCALE
+		_sprite.offset = PURPLE_ART_OFFSET
+	_sprite.play(&"purple_loop" if delayed else &"blue_loop")
 
 
 func is_charging() -> bool:
@@ -57,6 +69,7 @@ func try_reflect() -> void:
 		_reflected = true
 		var parent: Node2D = get_parent() as Node2D
 		CombatBurst.spawn(parent, global_position, Color("#ffd189"), 36.0 * _speed_scale, 0.38)
+		_sprite.modulate = Color(2.0, 1.55, 0.7)
 		set_deferred(&"collision_layer", 0)
 		set_deferred(&"monitoring", false)
 
@@ -135,7 +148,3 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, lerpf(20.0, 50.0, progress), 0.0, TAU, 42, color, 3.0, true)
 	var motion: Vector2 = to_local(_last_position).normalized()
 	draw_line(motion * 37.0, Vector2.ZERO, Color(color, 0.35), 10.0, true)
-	draw_circle(Vector2.ZERO, 19.0, Color(color, 0.20), true, -1.0, true)
-	draw_circle(Vector2.ZERO, 12.0, color, true, -1.0, true)
-	draw_circle(Vector2.ZERO, 6.0, Color("#f5ffff"), true, -1.0, true)
-	draw_arc(Vector2.ZERO, 16.0, _age * 8.0, _age * 8.0 + 4.5, 24, color, 2.0, true)

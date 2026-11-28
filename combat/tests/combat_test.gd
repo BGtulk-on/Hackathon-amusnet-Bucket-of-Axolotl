@@ -179,9 +179,10 @@ func _test_advanced() -> void:
 	await _frames(2)
 	var health_before: int = _player_health
 	boss._begin_attack(Eclipse.Attack.FAULT)
-	await _jump_after(36)
+	await _frames(28)
+	await _move_right(30)
 	await _wait_phase(Eclipse.Phase.RECOVER)
-	_check(_player_health == health_before, "jumping over the locked ground fault avoids it")
+	_check(_player_health == health_before, "stepping out of the locked fault column avoids it")
 	await _frames(47)
 	boss._begin_attack(Eclipse.Attack.FAULT)
 	await _wait_phase(Eclipse.Phase.RECOVER)
@@ -769,8 +770,11 @@ func _test_ori_integration() -> void:
 	boss._launch_orb()
 	var orb: CinderOrb = boss.get_node_or_null("CinderOrb") as CinderOrb
 	orb.global_position = Vector2(732, 869)
+	boss.phase_changed.connect(func(phase: int) -> void: _phase = phase)
 	await _swing()
-	await _frames(55)
+	# HitStop runs on wall-clock time, so its length in headless frames varies; wait for the
+	# stagger instead of a fixed frame count.
+	await _wait_phase(Eclipse.Phase.STAGGERED)
 	_check(boss.current_health == 19 and boss.is_weak_point_open(),
 		"Ori's animated slash reflects the orb and staggers Eclipse")
 	arena.queue_free()
