@@ -4,6 +4,12 @@ extends CharacterBody2D
 signal impacted(surface: StaticBody2D, point: Vector2)
 
 const ART: Texture2D = preload("res://assets/environments/props/mineral_stalactite.webp")
+const ART_SIZE: Vector2 = Vector2(20, 49)
+const MOUNT_OFFSET: float = 22.0
+const PROFILE: Array[Vector2] = [
+	Vector2(-9, -20), Vector2(9, -20), Vector2(5, 5),
+	Vector2(0, 23), Vector2(-5, 5),
+]
 const DETECTION_RANGE: float = 58.0
 const WARNING_TIME: float = 0.54
 const FALL_GRAVITY: float = 2600.0
@@ -13,6 +19,7 @@ enum Phase { WAITING, WARNING, FALLING }
 
 var player: Player
 var void_y: float
+var size_factor: float = 1.0
 var _phase: Phase = Phase.WAITING
 var _warning_left: float
 var _hit_player: bool = false
@@ -21,16 +28,22 @@ var _hit_player: bool = false
 func _ready() -> void:
 	collision_layer = 0
 	collision_mask = 1
-	var shape: RectangleShape2D = RectangleShape2D.new()
-	shape.size = Vector2(14.0, 39.0)
+	var shape: ConvexPolygonShape2D = ConvexPolygonShape2D.new()
+	var outline: PackedVector2Array = []
+	for point: Vector2 in PROFILE:
+		outline.append(point * size_factor)
+	shape.points = outline
 	var collider: CollisionShape2D = CollisionShape2D.new()
+	collider.name = &"DropShape"
 	collider.shape = shape
 	add_child(collider)
 
 	var damage_zone: Area2D = Area2D.new()
+	damage_zone.name = &"ContactZone"
 	damage_zone.collision_layer = 0
 	damage_zone.collision_mask = 2
 	var damage_shape: CollisionShape2D = CollisionShape2D.new()
+	damage_shape.name = &"HitShape"
 	damage_shape.shape = shape
 	damage_zone.add_child(damage_shape)
 	add_child(damage_zone)
@@ -70,5 +83,7 @@ func _draw() -> void:
 	var tint: Color = Color("#d5dbe0")
 	if _phase == Phase.WARNING:
 		tint = Color("#ffd09c")
-		draw_circle(Vector2(0, -17), 16.0, Color("#e9a36c", 0.20), true, -1.0, true)
-	draw_texture_rect(ART, Rect2(Vector2(shift - 10.0, -23.0), Vector2(20.0, 49.0)), false, tint)
+		draw_circle(Vector2(0, -17) * size_factor, 16.0 * size_factor,
+			Color("#e9a36c", 0.20), true, -1.0, true)
+	var upper_left: Vector2 = Vector2(-ART_SIZE.x * 0.5, -23.0) * size_factor
+	draw_texture_rect(ART, Rect2(upper_left + Vector2(shift, 0), ART_SIZE * size_factor), false, tint)

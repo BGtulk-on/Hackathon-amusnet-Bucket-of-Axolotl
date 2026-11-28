@@ -99,7 +99,6 @@ func _plant_mushrooms() -> void:
 		mushroom.position = Vector2(placement.x, placement.y)
 		mushroom.facing = placement.z
 		mushroom.perch = index == 2
-		mushroom.paired = index < 2
 		mushroom.reach = 150.0 if mushroom.perch else 195.0
 		CaveRoomEffects.keep_lit(mushroom)
 		add_child(mushroom)

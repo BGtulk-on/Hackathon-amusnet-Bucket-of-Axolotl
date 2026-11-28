@@ -38,46 +38,50 @@ func _run() -> void:
 	var mushroom: StairSporeMushroom = mushrooms[0]
 	var health: Health = ori.get_node("Health")
 	await _frames(5)
-	_check(mushroom.get("_bloom") == null, "a mushroom stays dormant with Ori on a different stair")
+	_check(mushroom.get("_shot") == null, "a mushroom stays dormant with Ori on a different stair")
 
 	ori.respawn_at(Vector2(500, 260))
 	await _frames(2)
-	var bloom: StairSporeBloom = mushroom.get("_bloom")
-	_check(is_instance_valid(bloom) and absf(bloom.position.x - 500.0) < 1.0,
-		"approaching the mushroom marks Ori's position before launch")
-	var echo: StairSporeBloom = mushroom.get("_echo")
-	_check(is_instance_valid(echo) and is_equal_approx(echo.position.x, 420.0)
-		and echo.extra_warning > 0.0, "upper mushrooms mark a staggered second blast toward the exit")
-	await _frames(57)
-	_check(health.current == health.max_health, "the warning and traveling spore do not damage Ori")
-	await _frames(13)
-	_check(health.current == health.max_health - 1, "standing inside the marked bloom costs one vitality")
-	await _frames(21)
-	_check(health.current == health.max_health - 1, "the fading bloom deals no follow-up damage")
+	var shot: StairSporeShot = mushroom.get("_shot")
+	_check(is_instance_valid(shot) and is_equal_approx(shot.aim_point.x, 500.0),
+		"the mushroom locks its aim before releasing a shot")
+	await _frames(20)
+	_check(shot.is_aiming() and health.current == health.max_health, "the warning deals no damage")
+	await _frames(30)
+	_check(health.current == health.max_health - 1, "a direct pellet hit costs one vitality")
+	await _frames(20)
+	_check(health.current == health.max_health - 1, "the spent pellet deals no follow-up damage")
 
 	ori.respawn_at(Vector2(500, 260))
-	await _frames(38)
 	mushroom.set("_cooldown", 0.0)
 	await _frames(3)
-	bloom = mushroom.get("_bloom")
-	var target: Vector2 = bloom.position if is_instance_valid(bloom) else Vector2.INF
-	await _frames(49)
-	Input.action_press(&"jump")
-	await _walk_to(ori, 570.0)
-	_check(is_instance_valid(bloom) and bloom.position == target,
-		"the landing ring stays fixed while Ori moves")
+	shot = mushroom.get("_shot")
+	ori.position.x = 535.0
 	await _frames(24)
-	Input.action_release(&"jump")
-	_check(health.current == health.max_health, "jumping away from the marked bloom avoids damage")
+	_check(is_instance_valid(shot) and is_equal_approx(shot.aim_point.x, 500.0),
+		"the pellet keeps its original aim when Ori moves")
+	await _frames(32)
+	_check(health.current == health.max_health, "a narrow miss causes no splash damage")
 
 	mushroom.stop()
+	ori.respawn_at(Vector2(1009, 445))
+	var blocked: StairSporeShot = StairSporeShot.new()
+	blocked.position = Vector2(804, 419)
+	blocked.aim_point = Vector2(1009, 425)
+	room.add_child(blocked)
+	await _frames(33)
+	_check(is_instance_valid(blocked) and blocked.position.x < 840.0 and blocked.velocity.is_zero_approx(),
+		"stone stops the projectile before it can reach Ori")
+	await _frames(20)
+	_check(health.current == health.max_health, "Ori can use the pillar as cover")
+
 	var perch: StairSporeMushroom = mushrooms[2]
 	perch.set_physics_process(true)
 	ori.respawn_at(Vector2(1100, 350))
 	await _frames(3)
-	bloom = perch.get("_bloom")
-	_check(is_instance_valid(bloom) and bloom.position.is_equal_approx(Vector2(1100, 332)),
-		"the shelf mushroom marks an aerial burst in the gap")
+	shot = perch.get("_shot")
+	_check(is_instance_valid(shot) and shot.aim_point.distance_to(Vector2(1100, 332)) < 2.0,
+		"the shelf mushroom aims a pellet into the aerial gap")
 
 	perch.stop()
 	ori.respawn_at(Vector2(230, 660))

@@ -34,13 +34,14 @@ const PLATFORMS: Array[Rect2i] = [
 	Rect2i(69, 12, 3, 1), Rect2i(75, 13, 3, 1),
 	Rect2i(90, 13, 2, 1), Rect2i(94, 11, 3, 1), Rect2i(99, 12, 3, 1),
 ]
-const CEILING_TRAPS: Array[Vector2] = [
-	Vector2(22, 8), Vector2(24, 8), Vector2(27, 8), Vector2(29, 8),
-	Vector2(31.5, 5), Vector2(35.5, 5), Vector2(40.5, 5), Vector2(41.8, 5),
-	Vector2(50, 5), Vector2(53, 5), Vector2(55.35, 5), Vector2(65.7, 5),
-	Vector2(70.5, 5), Vector2(73.5, 5), Vector2(76.5, 5),
-	Vector2(91, 4), Vector2(95.5, 4), Vector2(100.5, 5),
-	Vector2(14.3, 1), Vector2(11.5, 1), Vector2(46.4, 5),
+# Grid X, ceiling row, and the pillar's size relative to the standard trap.
+const CEILING_TRAPS: Array[Vector3] = [
+	Vector3(22, 8, 0.74), Vector3(24, 8, 1.08), Vector3(27, 8, 1.32), Vector3(29, 8, 0.81),
+	Vector3(31.5, 5, 1.23), Vector3(35.5, 5, 0.68), Vector3(40.5, 5, 1.45), Vector3(41.8, 5, 0.87),
+	Vector3(50, 5, 1.10), Vector3(53, 5, 0.75), Vector3(55.35, 5, 0.94), Vector3(65.7, 5, 1.45),
+	Vector3(70.5, 5, 1.24), Vector3(73.5, 5, 0.72), Vector3(76.5, 5, 1.0),
+	Vector3(91, 4, 0.82), Vector3(95.5, 4, 1.32), Vector3(100.5, 5, 1.09),
+	Vector3(14.3, 1, 1.38), Vector3(11.5, 1, 0.87), Vector3(46.4, 5, 0.96),
 ]
 const FLOOR_TRAPS: Array[Vector2] = [Vector2(25.5, 12), Vector2(46.5, 12), Vector2(71.5, 12)]
 const POGO_CRYSTALS: Array[Vector2] = [Vector2(2004, 418), Vector2(1228, 418)]
@@ -187,9 +188,10 @@ func _add_platform(area: Rect2i, breakable: bool = true) -> void:
 
 
 func _build_hazards() -> void:
-	for point: Vector2 in CEILING_TRAPS:
+	for point: Vector3 in CEILING_TRAPS:
 		var spike: FallingSpike = FallingSpike.new()
-		spike.position = point * CELL + Vector2(0, 22)
+		spike.size_factor = point.z
+		spike.position = Vector2(point.x, point.y) * CELL + Vector2(0, FallingSpike.MOUNT_OFFSET * point.z)
 		spike.player = _player
 		spike.void_y = VOID_Y
 		CaveRoomEffects.keep_lit(spike)
