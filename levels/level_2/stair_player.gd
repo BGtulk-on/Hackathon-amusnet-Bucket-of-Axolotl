@@ -13,6 +13,15 @@ var _kick_left: float = 0.0
 var _wall_direction: float = 0.0
 
 
+func _ready() -> void:
+	# The pillar and platform spacing are tuned around this jump arc.
+	speed = 260.0
+	jump_velocity = -480.0
+	gravity = 1200.0
+	jump_cut_multiplier = 0.45
+	super._ready()
+
+
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	# Keep the kick available briefly when the player steers away from the wall.
@@ -40,11 +49,16 @@ func apply_horizontal(multiplier: float = 1.0) -> void:
 	if _kick_left > 0.0:
 		velocity.x = WALL_KICK.x * _wall_direction
 		return
+	# Give the narrow landings immediate stopping while retaining hit knockback.
+	if is_zero_approx(get_move_axis()) and _push_left <= 0.0:
+		velocity.x = 0.0
+		return
 	super.apply_horizontal(multiplier)
 
 
 func try_jump() -> bool:
-	if super.try_jump():
+	# The base player handles ground jumps. Use this level's kick for wall contact.
+	if _coyote_left > 0.0 and super.try_jump():
 		return true
 	if is_dead() or not _controls_enabled or is_on_floor() or _jump_buffer_left <= 0.0:
 		return false
