@@ -64,6 +64,8 @@ const CONTACT_OUTLINE: Array[Vector2] = [
 @export var cataclysm: bool = false
 
 var current_health: int
+var direct_damage_scale: float = 1.0
+var _direct_damage_remainder: float = 0.0
 var _phase: Phase = Phase.INTRO
 var _remaining: float = 0.0
 var _duration: float = 1.0
@@ -129,6 +131,7 @@ func configure(has_spear: bool, maximum: int) -> void:
 	_has_spear = has_spear
 	max_health = maxi(maximum, 1)
 	current_health = max_health
+	_direct_damage_remainder = 0.0
 	if is_node_ready():
 		_report_health()
 
@@ -177,7 +180,10 @@ func _strike_weak_point(amount: int, empowered: bool) -> void:
 			WeakPoint.LEFT_FLANK, WeakPoint.RIGHT_FLANK:
 				_flank_strained = true
 		weak_point_sealed.emit()
-	_apply_damage(amount)
+	var scaled_damage: float = float(amount) * direct_damage_scale + _direct_damage_remainder
+	var whole_damage: int = floori(scaled_damage)
+	_direct_damage_remainder = scaled_damage - float(whole_damage)
+	_apply_damage(whole_damage)
 	if challenge_mode and empowered and not _follow_up_opening and current_health > 0:
 		_open_echo_follow_up()
 

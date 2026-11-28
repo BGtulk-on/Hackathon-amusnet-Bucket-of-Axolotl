@@ -37,10 +37,23 @@ func _verify_spike() -> void:
 	var hit_platform: StaticBody2D = _platform_at(room, Vector2i(76, 13))
 	var nearby_platform: StaticBody2D = _platform_at(room, Vector2i(69, 12))
 	var spike: FallingSpike
+	var shortest: float = INF
+	var tallest: float = 0.0
+	var matched_shapes: bool = true
 	for child: Node in room.get_children():
-		if child is FallingSpike and is_equal_approx((child as FallingSpike).position.x, 2448.0):
-			spike = child as FallingSpike
-			break
+		var pillar: FallingSpike = child as FallingSpike
+		if pillar == null:
+			continue
+		var drop: CollisionShape2D = pillar.get_node(^"DropShape") as CollisionShape2D
+		var contact: CollisionShape2D = pillar.get_node(^"ContactZone/HitShape") as CollisionShape2D
+		var footprint: ConvexPolygonShape2D = drop.shape as ConvexPolygonShape2D
+		shortest = minf(shortest, footprint.points[3].y - footprint.points[0].y)
+		tallest = maxf(tallest, footprint.points[3].y - footprint.points[0].y)
+		matched_shapes = matched_shapes and drop.shape == contact.shape
+		if is_equal_approx(pillar.position.x, 2448.0):
+			spike = pillar
+	_check(tallest > shortest * 1.9 and matched_shapes,
+		"the falling pillars have different sizes with matching impact and damage shapes")
 	await _frames(35)
 	_check(is_instance_valid(spike) and spike.velocity == Vector2.ZERO, "a distant spike stays suspended")
 	ori.respawn_at(Vector2(2485, 416))

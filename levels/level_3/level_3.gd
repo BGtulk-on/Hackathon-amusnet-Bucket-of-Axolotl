@@ -3,8 +3,9 @@ extends Node2D
 signal cleared
 
 const ORI: PackedScene = preload("res://core/player/player.tscn")
-const CAVE_PANORAMA: Texture2D = preload("res://levels/level_3/abyss_cavern.webp")
+const CAVE_PANORAMA: Texture2D = preload("res://assets/environments/backdrops/abyss_cavern.webp")
 const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
+const CaveRoof = preload("res://levels/level_3/cave_roof.gd")
 const ATLAS: Texture2D = preload("res://assets/environments/modular/terrain_expansion/terrain_atlas_47_256.png")
 const SELECTOR: Script = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
 const FLOOR_SPIKES: Texture2D = preload("res://assets/environments/modular/details/spikes/stalagmites_12.png")
@@ -14,7 +15,7 @@ const LARGE_SLAB: Texture2D = preload("res://assets/environments/modular/terrain
 const MOSS: Texture2D = preload("res://assets/environments/modular/details/foliage/moss_patch_25.png")
 const ROOTS: Texture2D = preload("res://assets/environments/modular/details/foliage/hanging_vine_06.png")
 const CHASM_ROCK: Texture2D = preload("res://assets/environments/modular/details/rocks/rocks_09.png")
-const CRYSTAL: Texture2D = preload("res://levels/level_3/mineral_stalactite.webp")
+const CRYSTAL: Texture2D = preload("res://assets/environments/props/mineral_stalactite.webp")
 const CELL: int = 32
 const ROOM_WIDTH: int = 109
 const SIZE: Vector2 = Vector2(ROOM_WIDTH * CELL, 720)
@@ -34,13 +35,14 @@ const PLATFORMS: Array[Rect2i] = [
 	Rect2i(69, 12, 3, 1), Rect2i(75, 13, 3, 1),
 	Rect2i(90, 13, 2, 1), Rect2i(94, 11, 3, 1), Rect2i(99, 12, 3, 1),
 ]
-const CEILING_TRAPS: Array[Vector2] = [
-	Vector2(22, 8), Vector2(24, 8), Vector2(27, 8), Vector2(29, 8),
-	Vector2(31.5, 5), Vector2(35.5, 5), Vector2(40.5, 5), Vector2(41.8, 5),
-	Vector2(50, 5), Vector2(53, 5), Vector2(55.35, 5), Vector2(65.7, 5),
-	Vector2(70.5, 5), Vector2(73.5, 5), Vector2(76.5, 5),
-	Vector2(91, 4), Vector2(95.5, 4), Vector2(100.5, 5),
-	Vector2(14.3, 1), Vector2(11.5, 1), Vector2(46.4, 5),
+# Grid X, ceiling row, and the pillar's size relative to the standard trap.
+const CEILING_TRAPS: Array[Vector3] = [
+	Vector3(22, 8, 0.74), Vector3(24, 8, 1.08), Vector3(27, 8, 1.32), Vector3(29, 8, 0.81),
+	Vector3(31.5, 5, 1.23), Vector3(35.5, 5, 0.68), Vector3(40.5, 5, 1.45), Vector3(41.8, 5, 0.87),
+	Vector3(50, 5, 1.10), Vector3(53, 5, 0.75), Vector3(55.35, 5, 0.94), Vector3(65.7, 5, 1.45),
+	Vector3(70.5, 5, 1.24), Vector3(73.5, 5, 0.72), Vector3(76.5, 5, 1.0),
+	Vector3(91, 4, 0.82), Vector3(95.5, 4, 1.32), Vector3(100.5, 5, 1.09),
+	Vector3(14.3, 1, 1.38), Vector3(11.5, 1, 0.87), Vector3(46.4, 5, 0.96),
 ]
 const FLOOR_TRAPS: Array[Vector2] = [Vector2(25.5, 12), Vector2(46.5, 12), Vector2(71.5, 12)]
 const POGO_CRYSTALS: Array[Vector2] = [Vector2(2004, 418), Vector2(1228, 418)]
@@ -62,11 +64,11 @@ func _ready() -> void:
 	if game_flow != null and game_flow.get("current_step") != null:
 		_flow = game_flow
 	_add_backdrop()
+	CaveRoomEffects.add_ambient_light(self)
 	_build_terrain()
 	_build_hud()
 	_player = ORI.instantiate() as Player
 	_player.position = spawn_position
-	_player.dash_time = 0.20
 	_player.dash_invulnerable = true
 	_player.pogo_velocity = -710.0
 	var health: Health = _player.get_node("Health") as Health
@@ -148,6 +150,12 @@ func _build_terrain() -> void:
 	terrain.z_index = -5
 	add_child(terrain)
 	SELECTOR.paint(terrain, occupied, source)
+	var roof: CaveRoof = CaveRoof.new()
+	roof.name = &"CaveRoof"
+	roof.z_index = -4
+	roof.set_terrain(occupied, CELL, ROOM_WIDTH, CEILING_TRAPS)
+	CaveRoomEffects.keep_lit(roof)
+	add_child(roof)
 
 
 func _add_surface(area: Rect2i) -> StaticBody2D:
@@ -187,11 +195,13 @@ func _add_platform(area: Rect2i, breakable: bool = true) -> void:
 
 
 func _build_hazards() -> void:
-	for point: Vector2 in CEILING_TRAPS:
+	for point: Vector3 in CEILING_TRAPS:
 		var spike: FallingSpike = FallingSpike.new()
-		spike.position = point * CELL + Vector2(0, 22)
+		spike.size_factor = point.z
+		spike.position = Vector2(point.x, point.y) * CELL + Vector2(0, FallingSpike.MOUNT_OFFSET * point.z)
 		spike.player = _player
 		spike.void_y = VOID_Y
+		CaveRoomEffects.keep_lit(spike)
 		spike.impacted.connect(_on_spike_impact)
 		add_child(spike)
 	for point: Vector2 in POGO_CRYSTALS:
@@ -204,6 +214,8 @@ func _build_hazards() -> void:
 		art.texture = FLOOR_SPIKES
 		art.position.y = -7
 		art.scale = Vector2(29, 25) / FLOOR_SPIKES.get_size()
+		art.modulate = Color("#9d9eab")
+		CaveRoomEffects.keep_lit(art)
 		trap.add_child(art)
 		for platform: StaticBody2D in _breakable:
 			var cells: Rect2i = _breakable[platform]
@@ -234,6 +246,7 @@ func _add_pogo_crystal(point: Vector2) -> void:
 	art.scale = Vector2(36, 62) / CRYSTAL.get_size()
 	art.position.y = 13
 	art.modulate = Color("#a6ffdf")
+	CaveRoomEffects.keep_lit(art)
 	crystal.add_child(art)
 	add_child(crystal)
 
@@ -337,24 +350,7 @@ func _build_hud() -> void:
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.text = "Level 3 · Head left and dash past the falling spikes"
 	ui.add_child(_hint)
-	var controls: Label = Label.new()
-	controls.position = Vector2(230, 670)
-	controls.size.x = 820
-	controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	controls.text = "Jump %s    Dash %s    Strike %s    Down Slash %s" % [
-		_key_for(&"jump"), _key_for(&"dash"), _key_for(&"attack"), _key_for(&"attack_down"),
-	]
-	ui.add_child(controls)
-
-
-func _key_for(action: StringName) -> String:
-	var keys: PackedStringArray = []
-	for event: InputEvent in InputMap.action_get_events(action):
-		if event is InputEventKey:
-			keys.append(event.as_text())
-			if keys.size() == 2:
-				break
-	return " / ".join(keys) if not keys.is_empty() else String(action)
+	CaveRoomEffects.add_controls(ui)
 
 
 func _draw() -> void:

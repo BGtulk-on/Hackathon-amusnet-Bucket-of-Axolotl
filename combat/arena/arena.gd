@@ -1,28 +1,31 @@
 extends Node2D
 
+signal opening_trial_ended(won: bool)
+
 enum Difficulty { ECLIPSE, CATACLYSM }
 
-const CAVE_BACKGROUND: Shader = preload("res://levels/cave_background.gdshader")
-const FLOOR_TILE: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/floor_top.png")
-const FLOOR_LEFT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/outer_corner_top_left.png")
-const FLOOR_RIGHT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/outer_corner_top_right.png")
-const LEDGE_BLOCK: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/isolated_stone_block.png")
-const LEDGE_TILE: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/platform_top_bottom.png")
-const LEDGE_LEFT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/platform_cap_left.png")
-const LEDGE_RIGHT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/platform_cap_right.png")
-const CEILING_TILE: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/ceiling_bottom.png")
+const ECLIPSE_SANCTUARY: Texture2D = preload("res://assets/environments/backdrops/eclipse_sanctuary.webp")
+const FLOOR_TILE: Texture2D = preload("res://assets/environments/modular/terrain_expansion/tiles/floor_top.png")
+const FLOOR_LEFT: Texture2D = preload("res://assets/environments/modular/terrain_expansion/tiles/outer_corner_top_left.png")
+const FLOOR_RIGHT: Texture2D = preload("res://assets/environments/modular/terrain_expansion/tiles/outer_corner_top_right.png")
+const LEDGE_BLOCK: Texture2D = preload("res://assets/environments/modular/terrain_expansion/tiles/isolated_stone_block.png")
+const LEDGE_TILE: Texture2D = preload("res://assets/environments/modular/terrain_expansion/tiles/platform_top_bottom.png")
+const LEDGE_LEFT: Texture2D = preload("res://assets/environments/modular/terrain_expansion/tiles/platform_cap_left.png")
+const LEDGE_RIGHT: Texture2D = preload("res://assets/environments/modular/terrain_expansion/tiles/platform_cap_right.png")
+const CEILING_TILE: Texture2D = preload("res://assets/environments/modular/terrain_expansion/tiles/ceiling_bottom.png")
 const SCONCE: Script = preload("res://combat/arena/chamber_sconce.gd")
-const BACK_STONE: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/stone_fill.png")
+const BACK_STONE: Texture2D = preload("res://assets/environments/modular/terrain_expansion/tiles/stone_fill.png")
 const FLASHBACK_SHADER: Shader = preload("res://combat/arena/flashback.gdshader")
 const FLASHBACK_TIME: float = 4.0
-const BACK_ARCH: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/architecture/ruined_arch.png")
-const VINE_SHORT: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/foliage/hanging_vine_06.png")
-const MOSS: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/foliage/moss_patch_24.png")
-const ROCKS: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/rocks/rocks_06.png")
-const WALL_LEFT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/wall_right.png")
-const WALL_RIGHT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/wall_left.png")
-const VINES: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/foliage/hanging_vine_03.png")
-const MUSHROOM: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/mushrooms/glowing_mushroom_43.png")
+const TRIAL_DIRECT_DAMAGE_SCALE: float = 0.5
+const BACK_ARCH: Texture2D = preload("res://assets/environments/modular/details/architecture/ruined_arch.png")
+const VINE_SHORT: Texture2D = preload("res://assets/environments/modular/details/foliage/hanging_vine_06.png")
+const MOSS: Texture2D = preload("res://assets/environments/modular/details/foliage/moss_patch_24.png")
+const ROCKS: Texture2D = preload("res://assets/environments/modular/details/rocks/rocks_06.png")
+const WALL_LEFT: Texture2D = preload("res://assets/environments/modular/terrain_expansion/tiles/wall_right.png")
+const WALL_RIGHT: Texture2D = preload("res://assets/environments/modular/terrain_expansion/tiles/wall_left.png")
+const VINES: Texture2D = preload("res://assets/environments/modular/details/foliage/hanging_vine_03.png")
+const MUSHROOM: Texture2D = preload("res://assets/environments/modular/details/mushrooms/glowing_mushroom_43.png")
 
 const PRACTICE_PLAYER: Script = preload("res://combat/arena/practice_player.gd")
 const PRACTICE_ENEMY: PackedScene = preload("res://combat/enemy/ash_crawler.tscn")
@@ -47,6 +50,7 @@ const ISLANDS: Array[Rect2] = [
 
 @export var difficulty: Difficulty = Difficulty.ECLIPSE
 @export var cinematic_intro: bool = true
+@export var opening_trial: bool = false
 @export var boss_scene: PackedScene
 @export var player_scene: PackedScene = preload("res://core/player/player.tscn")
 @export var boss_health: int = 24
@@ -94,6 +98,7 @@ func _ready() -> void:
 		_previous_canvas = get_window().content_scale_size
 		get_window().content_scale_size = Vector2i(1920, 1080)
 	_add_background()
+	_add_cave_dressing()
 	for index: int in range(1, SOLIDS.size()):
 		_add_surface(_scale_rect(SOLIDS[index]), false)
 	_islands.assign(ISLANDS)
@@ -154,6 +159,8 @@ func _ready() -> void:
 	_boss.scale = Vector2.ONE * _layout_scale
 	_boss.challenge_mode = challenge_mode
 	_boss.cataclysm = difficulty == Difficulty.CATACLYSM
+	if opening_trial:
+		_boss.direct_damage_scale = TRIAL_DIRECT_DAMAGE_SCALE
 	_boss.start_automatically = false
 	_boss.health_changed.connect(_on_boss_health)
 	_boss.died.connect(_on_boss_died)
@@ -210,13 +217,16 @@ func _scale_rect(rect: Rect2) -> Rect2:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _opening_cinematic or not event.is_action_pressed(&"interact"):
+	if _opening_cinematic:
 		return
-	if _finished:
+	var interact: bool = event.is_action_pressed(&"interact")
+	if _finished and (interact or event.is_action_pressed(&"jump")):
+		if opening_trial or (is_in_group(&"campaign_arena") and _boss.current_health == 0):
+			return
 		if get_tree().current_scene == self:
 			get_tree().reload_current_scene()
 		return
-	if not challenge_mode:
+	if _finished or not challenge_mode or not interact:
 		return
 	for lift: ChamberLift in _lifts:
 		if is_instance_valid(lift) and lift.can_board(_player_center()):
@@ -394,10 +404,7 @@ func _play_flashback() -> void:
 	layer.layer = 1
 	add_child(layer)
 
-	var effect: ColorRect = ColorRect.new()
-	effect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(effect)
-	effect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var effect: ColorRect = _add_screen_rect(layer)
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = FLASHBACK_SHADER
 	effect.material = material
@@ -407,6 +414,42 @@ func _play_flashback() -> void:
 		material.set_shader_parameter(&"progress", progress), 0.0, 1.0, FLASHBACK_TIME)
 	tween.tween_callback(layer.queue_free)
 	tween.tween_callback(_finish_flashback)
+
+
+func _play_defeat_memory() -> void:
+	_hud.hide()
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.name = &"DefeatMemory"
+	layer.layer = 10
+	add_child(layer)
+
+	var recollection: ColorRect = _add_screen_rect(layer)
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = FLASHBACK_SHADER
+	material.set_shader_parameter(&"progress", 0.60)
+	recollection.material = material
+	var flash: ColorRect = _add_screen_rect(layer)
+	flash.color = Color("#f7f8ff")
+
+	var tween: Tween = layer.create_tween().set_ignore_time_scale(true)
+	tween.tween_property(flash, "color:a", 0.0, 0.36)
+	tween.parallel().tween_method(
+		func(progress: float) -> void: material.set_shader_parameter(&"progress", progress),
+		0.60, 0.16, 1.30)
+	tween.tween_callback(func() -> void: flash.color = Color(0.0, 0.0, 0.0, 0.0))
+	tween.tween_property(flash, "color:a", 1.0, 0.26)
+	await tween.finished
+	if opening_trial_ended.get_connections().is_empty():
+		_add_label(layer, Vector2(365, 325), Vector2(550, 70), "The memory fades", 24)
+	opening_trial_ended.emit(false)
+
+
+func _add_screen_rect(layer: CanvasLayer) -> ColorRect:
+	var overlay: ColorRect = ColorRect.new()
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return overlay
 
 
 func _finish_flashback() -> void:
@@ -424,12 +467,15 @@ func _setup_hud() -> void:
 	_player_hp = _add_meter(overlay, Vector2(44, 51), 160.0, Color("#7eb5a6"))
 	_boss_hp = _add_meter(overlay, Vector2(420, 51), 440.0, Color("#bc5975"))
 	_add_label(overlay, Vector2(44, 24), Vector2(160, 26), "VITALITY", 14)
-	_add_label(overlay, Vector2(420, 17), Vector2(440, 30), "ECLIPSE", 23)
+	var title: String = "CATACLYSM" if difficulty == Difficulty.CATACLYSM else "ECLIPSE"
+	_add_label(overlay, Vector2(420, 17), Vector2(440, 30), title, 23)
 	_status = _add_label(overlay, Vector2(400, 66), Vector2(480, 28), "", 16)
 	if difficulty == Difficulty.CATACLYSM:
 		_collapse_status = _add_label(overlay, Vector2(400, 94), Vector2(480, 28), "", 16)
 		_collapse_status.add_theme_color_override(&"font_color", Color("#ffb19b"))
-	if challenge_mode:
+	if opening_trial:
+		_add_label(overlay, Vector2(335, 94), Vector2(610, 26), "One attempt · Direct strikes deal half damage", 15)
+	if challenge_mode and not opening_trial:
 		var button: Button = Button.new()
 		var cataclysm: bool = difficulty == Difficulty.CATACLYSM
 		button.text = "I · Eclipse" if cataclysm else "II · Cataclysm"
@@ -437,6 +483,7 @@ func _setup_hud() -> void:
 		button.custom_minimum_size = Vector2(165, 36) * _layout_scale
 		button.add_theme_font_size_override(&"font_size", 23)
 		button.focus_mode = Control.FOCUS_NONE
+		button.add_to_group(&"arena_difficulty_picker")
 		var path: String = "res://combat/arena/arena.tscn" if cataclysm else "res://combat/arena/cataclysm.tscn"
 		button.pressed.connect(_switch_difficulty.bind(path))
 		overlay.add_child(button)
@@ -447,7 +494,10 @@ func _setup_hud() -> void:
 		"Dash through a hit to charge Echo", 13)
 	var controls: String = "A / D  Move     Space  Jump     Left click  Strike     Shift  Dash"
 	if player_scene != null:
-		controls = "A / D  Move     Space  Jump     E  Strike     R  Down slash     F  Dash"
+		controls = "A / D  Move     %s  Jump     %s  Strike     %s  Down Slash     %s  Dash" % [
+			CaveRoomEffects.bindings(&"jump"), CaveRoomEffects.bindings(&"attack"),
+			CaveRoomEffects.bindings(&"attack_down"), CaveRoomEffects.bindings(&"dash"),
+		]
 	_practice_hud = _add_label(overlay, Vector2(220, 658), Vector2(840, 36), controls, 18)
 
 
@@ -527,7 +577,9 @@ func _on_phase_changed(phase: int) -> void:
 func _on_echo_changed(charged: bool) -> void:
 	if _echo_status != null:
 		var guide: String = "Echo · S + click to rupture · W + Shift to rise" if player_scene == null \
-			else "Echo · S + E to rupture · W + F to rise"
+			else "Echo · Down + %s to rupture · Up + %s to rise" % [
+				CaveRoomEffects.bindings(&"attack"), CaveRoomEffects.bindings(&"dash"),
+			]
 		_echo_status.text = guide if charged else "Dash through a hit to charge Echo"
 
 
@@ -551,38 +603,83 @@ func _on_player_died() -> void:
 		return
 	_finished = true
 	_boss.stop_attacks()
+	if opening_trial:
+		_play_defeat_memory.call_deferred()
+		return
 	_status.text = "You fell"
 	if _practice_hud != null:
-		_practice_hud.text = "Press R to retry" if player_scene == null else "Press G to retry"
+		_practice_hud.text = "Press R to retry" if player_scene == null else "Press Jump to retry"
 
 
 func _on_boss_died() -> void:
+	if _finished:
+		return
 	_finished = true
 	if is_instance_valid(_enemy):
 		_enemy.queue_free()
 	_player.call(&"set_controls_enabled", false)
-	_status.text = "Eclipse defeated"
+	_status.text = "Cataclysm defeated" if difficulty == Difficulty.CATACLYSM else "Eclipse defeated"
 	CombatBurst.spawn(self, _boss.crown_position(), Color("#f4cf9b"), 148.0 * _layout_scale, 1.24)
 	CombatBurst.spawn(self, _boss.global_position - Vector2(0, 55 * _layout_scale),
 		Color("#a786ab"), 138.0 * _layout_scale, 1.08, true)
+	if opening_trial:
+		_practice_hud.text = "A blessing altar awaits in the cavern"
+		await get_tree().create_timer(1.35, true, false, true).timeout
+		opening_trial_ended.emit(true)
+		return
 	if _practice_hud != null:
-		_practice_hud.text = "Press R to fight again" if player_scene == null else "Press G to fight again"
+		if is_in_group(&"campaign_arena"):
+			_practice_hud.text = "Run complete" if difficulty == Difficulty.CATACLYSM else "Continuing to Room 1"
+		else:
+			_practice_hud.text = "Press R to fight again" if player_scene == null else "Press Jump to fight again"
 	var flow: Node = get_node_or_null("/root/GameFlow")
 	if flow != null and flow.get("current_step") != null:
 		flow.call_deferred(&"advance")
 
 
 func _add_background() -> void:
-	var cave_material: ShaderMaterial = ShaderMaterial.new()
-	cave_material.shader = CAVE_BACKGROUND
-	cave_material.set_shader_parameter(&"cave_offset", 0.48)
 	var backdrop: ColorRect = ColorRect.new()
 	backdrop.name = &"Background"
 	backdrop.size = Vector2(1280, 720) * _layout_scale
 	backdrop.z_index = -10
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	backdrop.material = cave_material
+	var tint: Vector3 = Vector3(0.79, 0.83, 0.92)
+	if difficulty == Difficulty.CATACLYSM:
+		tint = Vector3(0.88, 0.76, 0.92)
+	CaveDressing.set_backdrop(backdrop, ECLIPSE_SANCTUARY, tint)
 	add_child(backdrop)
+
+
+func _add_cave_dressing() -> void:
+	var detail: CaveDressing = CaveDressing.new()
+	detail.scale = Vector2.ONE * _layout_scale
+	detail.stone_tint = Color("#94a4b4", 0.75)
+	detail.mushroom_tint = Color("#e4bd7c")
+	detail.pillars = [
+		Rect2(67, 389, 76, 228), Rect2(143, 337, 114, 281), Rect2(318, 426, 59, 192),
+		Rect2(914, 433, 67, 185), Rect2(1047, 337, 107, 281), Rect2(1163, 419, 79, 199),
+	]
+	detail.roots = [
+		Rect2(38, 49, 88, 130), Rect2(145, 49, 118, 170), Rect2(275, 49, 93, 157),
+		Rect2(363, 49, 121, 120), Rect2(533, 49, 69, 78), Rect2(701, 49, 92, 100),
+		Rect2(836, 49, 106, 124), Rect2(933, 49, 118, 165), Rect2(1101, 49, 137, 184),
+	]
+	detail.rubble = [
+		Rect2(41, 587, 73, 33), Rect2(101, 594, 57, 26), Rect2(187, 591, 85, 29),
+		Rect2(300, 593, 94, 27), Rect2(886, 585, 108, 35), Rect2(1008, 590, 88, 30),
+		Rect2(1111, 594, 63, 26), Rect2(1175, 582, 65, 38),
+	]
+	detail.moss = [
+		Rect2(43, 602, 86, 18), Rect2(122, 607, 64, 14),
+		Rect2(1100, 606, 64, 15), Rect2(1164, 601, 78, 20),
+	]
+	detail.mushrooms = [
+		Vector3(59, 620, 18), Vector3(111, 620, 24), Vector3(148, 620, 13),
+		Vector3(163, 561, 19), Vector3(201, 346, 17), Vector3(355, 601, 16),
+		Vector3(929, 594, 17), Vector3(1105, 346, 17), Vector3(1164, 561, 20),
+		Vector3(1139, 620, 16), Vector3(1196, 620, 25), Vector3(1230, 620, 12),
+	]
+	add_child(detail)
 
 
 func _draw() -> void:
