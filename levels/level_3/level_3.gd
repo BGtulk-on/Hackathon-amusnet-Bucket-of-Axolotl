@@ -4,7 +4,6 @@ signal cleared
 
 const ORI: PackedScene = preload("res://core/player/player.tscn")
 const DEATH_SCREEN: PackedScene = preload("res://levels/common/death_screen.tscn")
-const VOID_MUSIC: AudioStream = preload("res://assets/music/three_note_descent.mp3")
 const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
 const CaveRoof = preload("res://levels/level_3/cave_roof.gd")
 const StoneFormation = preload("res://levels/level_3/stone_formation.gd")
@@ -83,9 +82,6 @@ var _camera: Camera2D
 var _hint: Label
 var _hud: CanvasLayer
 var _death_screen: CaveDeathScreen
-var _void_music: AudioStreamPlayer
-var _void_music_fade: Tween
-var _in_void: bool = false
 var _flow: Node
 var _finished: bool = false
 var _trail: ButterflyTrail
@@ -106,10 +102,6 @@ func _ready() -> void:
 	_build_terrain()
 	_build_hud()
 	_build_death_screen()
-	_void_music = AudioStreamPlayer.new()
-	_void_music.name = &"VoidMusic"
-	_void_music.stream = VOID_MUSIC
-	add_child(_void_music)
 	_player = ORI.instantiate() as Player
 	_player.position = spawn_position
 	_player.dash_invulnerable = true
@@ -165,22 +157,6 @@ func _physics_process(_delta: float) -> void:
 	if _player.position.y >= VOID_DEATH_Y:
 		_rescue_from_void()
 		return
-	_update_void_music(_player.position.y >= VOID_MIST_Y)
-
-
-func _update_void_music(in_void: bool) -> void:
-	if in_void == _in_void:
-		return
-	_in_void = in_void
-	if _void_music_fade != null:
-		_void_music_fade.kill()
-	if in_void:
-		_void_music.volume_db = -9.0
-		_void_music.play()
-	else:
-		_void_music_fade = create_tween()
-		_void_music_fade.tween_property(_void_music, "volume_db", -48.0, 0.24)
-		_void_music_fade.tween_callback(_void_music.stop)
 
 
 func _add_backdrop() -> void:
@@ -352,7 +328,6 @@ func _on_exit_entered(body: Node2D) -> void:
 	if body != _player or _finished or _player.is_dead():
 		return
 	_finished = true
-	_update_void_music(false)
 	_player.set_controls_enabled(false)
 	# Room 1's white flash from the butterfly, then on to Level 4.
 	await _trail.play_flash()
@@ -377,7 +352,6 @@ func _rescue_from_void() -> void:
 func _on_player_died() -> void:
 	_finished = true
 	_hud.hide()
-	_update_void_music(false)
 	LevelDeath.flash_to_rescue(self, _player, "res://levels/level_3/hit_rescue.tscn")
 
 
