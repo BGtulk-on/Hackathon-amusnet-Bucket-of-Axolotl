@@ -1,8 +1,10 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://presentation/settings_panel/settings_panel.gd" id="1_panel_script"]
 [ext_resource type="Script" path="res://presentation/settings_panel/mushroom_slider.gd" id="2_mushroom_script"]
 [ext_resource type="Texture2D" path="res://assets/ui/title_terrain_line.png" id="3_floor_tex"]
+[ext_resource type="Texture2D" path="res://assets/ui/guba1_cutout.png" id="4_guba1"]
+[ext_resource type="Texture2D" path="res://assets/ui/guba2_cutout.png" id="5_guba2"]
 
 [sub_resource type="SystemFont" id="SystemFont_serif"]
 font_names = PackedStringArray("Palatino Linotype", "Georgia", "Times New Roman", "serif")
@@ -135,7 +137,7 @@ anchor_bottom = 1.0
 offset_left = 48.0
 offset_top = 56.0
 offset_right = -48.0
-offset_bottom = -16.0
+offset_bottom = -92.0
 grow_horizontal = 2
 grow_vertical = 2
 alignment = 1
@@ -145,59 +147,99 @@ theme_override_constants/separation = 80
 layout_mode = 2
 size_flags_horizontal = 3
 alignment = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 6
 
 [node name="SoundPercent" type="Label" parent="CenterContainer/Window/MushroomsRow/SoundColumn"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.8, 0.8, 0.85, 0.75)
-theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.04, 0.04, 0.05, 1)
+theme_override_colors/font_outline_color = Color(1, 1, 1, 0.72)
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 18
 text = "80%"
 horizontal_alignment = 1
 
 [node name="SoundMushroom" type="Control" parent="CenterContainer/Window/MushroomsRow/SoundColumn"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(140, 260)
+custom_minimum_size = Vector2(150, 232)
 layout_mode = 2
 size_flags_horizontal = 4
 script = ExtResource("2_mushroom_script")
+mushroom_texture = ExtResource("4_guba1")
 value = 0.8
-
-[node name="SoundLabel" type="Label" parent="CenterContainer/Window/MushroomsRow/SoundColumn"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.92, 0.95, 1)
-theme_override_font_sizes/font_size = 20
-text = "SOUND"
-horizontal_alignment = 1
+sprite_width = 114.0
+stem_mid_start = 0.54
+stem_mid_end = 0.72
 
 [node name="BrightnessColumn" type="VBoxContainer" parent="CenterContainer/Window/MushroomsRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 alignment = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 6
 
 [node name="BrightnessPercent" type="Label" parent="CenterContainer/Window/MushroomsRow/BrightnessColumn"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.8, 0.8, 0.85, 0.75)
-theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.04, 0.04, 0.05, 1)
+theme_override_colors/font_outline_color = Color(1, 1, 1, 0.72)
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 18
 text = "50%"
 horizontal_alignment = 1
 
 [node name="BrightnessMushroom" type="Control" parent="CenterContainer/Window/MushroomsRow/BrightnessColumn"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(140, 260)
+custom_minimum_size = Vector2(150, 232)
 layout_mode = 2
 size_flags_horizontal = 4
 script = ExtResource("2_mushroom_script")
+mushroom_texture = ExtResource("5_guba2")
 value = 0.5
+sprite_width = 88.0
+stem_mid_start = 0.48
+stem_mid_end = 0.66
 
-[node name="BrightnessLabel" type="Label" parent="CenterContainer/Window/MushroomsRow/BrightnessColumn"]
+[node name="LabelsRow" type="HBoxContainer" parent="CenterContainer/Window"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 48.0
+offset_top = -62.0
+offset_right = -48.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+alignment = 1
+theme_override_constants/separation = 80
+
+[node name="SoundLabel" type="Label" parent="CenterContainer/Window/LabelsRow"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.92, 0.95, 1)
-theme_override_font_sizes/font_size = 20
+size_flags_horizontal = 3
+mouse_filter = 0
+theme_override_colors/font_color = Color(0.04, 0.04, 0.05, 1)
+theme_override_colors/font_outline_color = Color(1, 1, 1, 0.72)
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 22
+text = "SOUND"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BrightnessLabel" type="Label" parent="CenterContainer/Window/LabelsRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 0
+theme_override_colors/font_color = Color(0.04, 0.04, 0.05, 1)
+theme_override_colors/font_outline_color = Color(1, 1, 1, 0.72)
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 22
 text = "BRIGHTNESS"
 horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="BrightnessLayer" type="CanvasLayer" parent="."]
 layer = 100
