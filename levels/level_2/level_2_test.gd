@@ -26,16 +26,16 @@ func _run() -> void:
 	var ori: Player = get_tree().get_first_node_in_group(&"player") as Player
 	var mushrooms: Array[StairSporeMushroom] = room.get("_mushrooms")
 	var back_positions: Array[Vector2] = [
-		Vector2(114, 210), Vector2(364, 260), Vector2(614, 310), Vector2(1166, 360),
-		Vector2(1166, 510), Vector2(966, 560), Vector2(666, 610),
+		Vector2(377, 260), Vector2(605, 310), Vector2(1175, 310),
+		Vector2(1175, 560), Vector2(684, 610), Vector2(373, 660),
 	]
-	_check(mushrooms.size() == back_positions.size(), "all seven treads have a spore mushroom")
+	_check(mushrooms.size() == back_positions.size(), "the six red crosses each have a mushroom")
 	for index: int in range(mini(mushrooms.size(), back_positions.size())):
 		_check(mushrooms[index].position.is_equal_approx(back_positions[index]),
 			"mushroom %d is on the back of its tread" % (index + 1))
-		if index != 1:
+		if index != 0:
 			mushrooms[index].stop()
-	var mushroom: StairSporeMushroom = mushrooms[1]
+	var mushroom: StairSporeMushroom = mushrooms[0]
 	var health: Health = ori.get_node("Health")
 	await _frames(5)
 	_check(mushroom.get("_bloom") == null, "a mushroom stays dormant with Ori on a different stair")
@@ -71,12 +71,12 @@ func _run() -> void:
 	_check(health.current == health.max_health, "jumping away from the marked bloom avoids damage")
 
 	mushroom.stop()
-	var perch: StairSporeMushroom = mushrooms[3]
+	var perch: StairSporeMushroom = mushrooms[2]
 	perch.set_physics_process(true)
-	ori.respawn_at(Vector2(1100, 385))
+	ori.respawn_at(Vector2(1100, 350))
 	await _frames(3)
 	bloom = perch.get("_bloom")
-	_check(is_instance_valid(bloom) and bloom.position.is_equal_approx(Vector2(1100, 367)),
+	_check(is_instance_valid(bloom) and bloom.position.is_equal_approx(Vector2(1100, 332)),
 		"the shelf mushroom marks an aerial burst in the gap")
 
 	perch.stop()
@@ -92,65 +92,45 @@ func _run() -> void:
 		"a second press out in the open cannot launch Ori")
 	Input.action_release(&"jump")
 
-	ori.respawn_at(Vector2(1004, 510))
-	await _frames(5)
-	Input.action_press(&"move_left")
-	Input.action_press(&"jump")
-	await _frames(23)
-	Input.action_press(&"dash")
-	await _frames(4)
-	_check(ori.velocity.x < -500.0, "Ori can still air dash in Level 2")
-	Input.action_release(&"dash")
-	Input.action_release(&"move_left")
-	Input.action_release(&"jump")
-	await _frames(45)
-	_check(ori.is_on_floor() and ori.position.y > 500.0,
-		"an air dash cannot bypass the wall kick to the upper shelf")
+	ori.respawn_at(Vector2(680, 310))
+	await _frames(38)
+	await _walk_to(ori, 730)
+	_check(health.current == health.max_health - 1, "the spikes damage Ori on contact")
 
 	room.queue_free()
 	await _frames(2)
 	room = LEVEL.instantiate() as Node2D
 	add_child(room)
 	ori = get_tree().get_first_node_in_group(&"player") as Player
+	health = ori.get_node("Health")
+	mushrooms = room.get("_mushrooms")
+	for hazard: StairSporeMushroom in mushrooms:
+		hazard.stop()
 	await _frames(20)
 	_check(ori.position.y > 654.0 and ori.position.x < 200.0,
 		"Ori starts at the lower-left floor")
-	for step: Vector2 in [Vector2(354, 443), Vector2(652, 742), Vector2(952, 1044)]:
+	for step: Vector2 in [Vector2(354, 443), Vector2(652, 742)]:
 		await _walk_to(ori, step.x)
 		await _jump_to(ori, step.y)
-	_check(absf(ori.position.y - 510.0) < 3.0, "Ori can climb the three lower stairs")
-	await _walk_to(ori, 1004)
+	_check(absf(ori.position.y - 560.0) < 3.0, "Ori can climb the two lower steps")
+	await _walk_to(ori, 986)
 	await _frames(3)
 	var hint: Label = room.get("_hint")
-	_check(hint.text.contains("kick left"), "the approach shows the wall-jump prompt")
+	_check(hint.text.contains("pillar"), "the approach shows the wall-jump prompt")
 
-	Input.action_press(&"move_right")
-	Input.action_press(&"jump")
-	for frame: int in range(45):
-		await _frames(1)
-		if ori.is_on_wall_only():
-			break
-	_check(ori.is_on_wall_only() and ori.get_wall_normal().x < -0.9,
-		"Ori can reach the marked wall with a ground jump")
-	Input.action_release(&"jump")
-	await _frames(7)
-	_check(ori.is_on_wall_only() and ori.velocity.y <= 125.0,
-		"holding toward the wall slows the descent before takeoff")
-	Input.action_release(&"move_right")
-	Input.action_press(&"move_left")
-	Input.action_press(&"jump")
-	await _frames(3)
-	_check(ori.velocity.x < -300.0 and ori.velocity.y < -550.0,
-		"pressing left and jump together kicks Ori away from the wall")
-	await _walk_to(ori, 840.0)
-	await _frames(34)
-	Input.action_release(&"jump")
-	_check(absf(ori.position.y - 310.0) < 3.0, "the wall kick clears the gap to the upper stairs")
+	await _kick_to_platform(ori, Vector2(1023, 445), 10)
+	await _kick_to_platform(ori, Vector2(1018, 325), 8)
+	await _kick_to_platform(ori, Vector2(1018, 210), 8)
+	await _jump_to(ori, 858)
+	_check(absf(ori.position.y - 210.0) < 3.0, "Ori can cross from the platforms onto the pillar")
 	_check(hint.text.contains("to the gate"), "the upper stairs show the exit prompt")
-	for step: Vector2 in [Vector2(628, 541), Vector2(378, 286)]:
+	await _jump_to(ori, 657)
+	_check(absf(ori.position.y - 310.0) < 3.0, "Ori can clear the spikes from the top of the pillar")
+	_check(health.current == health.max_health, "the jump clears the spikes without damage")
+	for step: Vector2 in [Vector2(618, 541), Vector2(378, 286)]:
 		await _walk_to(ori, step.x)
 		await _jump_to(ori, step.y)
-	await _walk_to(ori, 163)
+	await _walk_to(ori, 142)
 	_check(room.get("_finished") and not ori.is_dead(), "the climb ends at the upper-left exit")
 	room.free()
 	await _check_flow()
@@ -166,7 +146,7 @@ func _check_flow() -> void:
 	add_child(room)
 	room.set("_active_flow", flow)
 	var ori: Player = room.get("_player")
-	ori.respawn_at(Vector2(161, 210))
+	ori.respawn_at(Vector2(142, 210))
 	await _frames(4)
 	var jump: InputEventAction = InputEventAction.new()
 	jump.action = &"jump"
@@ -198,6 +178,28 @@ func _walk_to(ori: Player, x: float) -> void:
 			break
 		await _frames(1)
 	Input.action_release(direction)
+
+
+func _kick_to_platform(ori: Player, platform: Vector2, hold_frames: int) -> void:
+	Input.action_press(&"move_left")
+	Input.action_press(&"jump")
+	for frame: int in range(45):
+		await _frames(1)
+		if ori.is_on_wall_only() and ori.get_wall_normal().x > 0.9:
+			break
+	_check(ori.is_on_wall_only() and ori.get_wall_normal().x > 0.9, "Ori reaches the pillar")
+	Input.action_release(&"jump")
+	await _frames(3)
+	Input.action_release(&"move_left")
+	Input.action_press(&"move_right")
+	Input.action_press(&"jump")
+	await _frames(3)
+	_check(ori.velocity.x > 300.0 and ori.velocity.y < -550.0, "Ori wall-jumps away from the pillar")
+	await _frames(hold_frames)
+	Input.action_release(&"jump")
+	await _walk_to(ori, platform.x)
+	await _frames(46)
+	_check(absf(ori.position.y - platform.y) < 3.0, "Ori lands on the platform at y=%d" % platform.y)
 
 
 func _jump_to(ori: Player, x: float) -> void:
