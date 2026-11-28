@@ -36,6 +36,8 @@ void fragment() {
 		* (1.0 - smoothstep(0.92, 1.0, uv.y)) * eddies * 0.40;
 	vec3 tint = vec3(0.145, 0.162, 0.235);
 	vec3 cavern = mix(rock, tint, rim_mist * 0.64 + lower_mist * 0.55);
+	float mote_visibility = 1.0 - smoothstep(0.64, 0.89, uv.y);
+	cavern += backdrop_motes(uv, TIME, vec2(66.0, 14.0)) * mote_visibility * 0.78;
 	float deep_void = smoothstep(0.88, 1.30, uv.y);
 	COLOR = vec4(mix(cavern, vec3(0.022, 0.023, 0.035), deep_void), 1.0);
 }

@@ -10,5 +10,8 @@ void vertex() {
 }
 
 void fragment() {
-	COLOR = vec4(paint_backdrop(TEXTURE, UV), 1.0) * backdrop_modulate;
+	vec3 shot = paint_backdrop(TEXTURE, UV);
+	shot += vec3(0.029, 0.046, 0.070) * backdrop_mist(UV, TIME, 0.74);
+	shot += backdrop_motes(UV, TIME, vec2(25.0, 14.0)) * 0.67;
+	COLOR = vec4(shot, 1.0) * backdrop_modulate;
 }
