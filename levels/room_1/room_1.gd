@@ -539,6 +539,7 @@ func _play_flashback_and_advance() -> void:
 	mat.set_shader_parameter(&"progress", 0.0)
 	overlay.material = mat
 	layer.add_child(overlay)
+	WhiteFlash.play_sfx(get_tree())
 
 	var flash_tween: Tween = create_tween()
 	flash_tween.tween_property(mat, "shader_parameter/progress", 1.0, 0.9) \

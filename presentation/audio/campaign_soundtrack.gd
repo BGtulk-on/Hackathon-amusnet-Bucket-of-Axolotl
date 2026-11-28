@@ -51,5 +51,21 @@ func play_cue(cue: Cue) -> void:
 		_transition.chain().tween_callback(previous.stop)
 
 
+func stop_music(fade_duration: float = FADE_DURATION) -> void:
+	if _transition != null:
+		_transition.kill()
+	if _active == null or not _active.playing:
+		return
+	var current: AudioStreamPlayer = _active
+	_active = null
+	if fade_duration <= 0.0:
+		current.stop()
+		return
+	_transition = create_tween().set_ignore_time_scale(true)
+	_transition.tween_method(_set_linear_gain.bind(current),
+		db_to_linear(current.volume_db), 0.0, fade_duration)
+	_transition.tween_callback(current.stop)
+
+
 func _set_linear_gain(gain: float, player: AudioStreamPlayer) -> void:
 	player.volume_db = maxf(SILENT_DB, linear_to_db(maxf(0.0001, gain)))

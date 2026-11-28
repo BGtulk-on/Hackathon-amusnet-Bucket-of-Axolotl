@@ -15,12 +15,46 @@ signal closed
 
 const _LABEL_IDLE_COLOR: Color = Color(0.04, 0.04, 0.05, 1.0)
 const _LABEL_HOVER_COLOR: Color = Color(1.0, 1.0, 1.0, 1.0)
+const _SETTINGS_PATH: String = "user://settings.cfg"
+const _AUDIO_SECTION: String = "audio"
+const _MASTER_VOLUME_KEY: String = "master_volume"
 
 static var _saved_volume: float = 0.8
 static var _saved_brightness: float = 0.5
+static var _audio_loaded: bool = false
+
+
+static func load_and_apply_audio() -> float:
+	if not _audio_loaded:
+		var config: ConfigFile = ConfigFile.new()
+		if config.load(_SETTINGS_PATH) == OK:
+			_saved_volume = clampf(float(config.get_value(_AUDIO_SECTION, _MASTER_VOLUME_KEY, _saved_volume)), 0.0, 1.0)
+		_audio_loaded = true
+	apply_master_volume(_saved_volume)
+	return _saved_volume
+
+
+static func apply_master_volume(volume_linear: float) -> void:
+	var clamped: float = clampf(volume_linear, 0.0, 1.0)
+	_saved_volume = clamped
+	var master_idx: int = AudioServer.get_bus_index("Master")
+	if master_idx >= 0:
+		if clamped <= 0.005:
+			AudioServer.set_bus_mute(master_idx, true)
+		else:
+			AudioServer.set_bus_mute(master_idx, false)
+			AudioServer.set_bus_volume_db(master_idx, linear_to_db(clamped))
+
+
+static func _save_volume(volume_linear: float) -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.load(_SETTINGS_PATH)
+	config.set_value(_AUDIO_SECTION, _MASTER_VOLUME_KEY, clampf(volume_linear, 0.0, 1.0))
+	config.save(_SETTINGS_PATH)
 
 
 func _ready() -> void:
+	load_and_apply_audio()
 	_sound_mushroom.value = _saved_volume
 	_brightness_mushroom.value = _saved_brightness
 
@@ -63,8 +97,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_sound_changed(new_value: float) -> void:
-	_saved_volume = new_value
 	_apply_sound(new_value)
+	_save_volume(new_value)
 
 
 func _on_brightness_changed(new_value: float) -> void:
@@ -73,14 +107,9 @@ func _on_brightness_changed(new_value: float) -> void:
 
 
 func _apply_sound(volume_linear: float) -> void:
-	_sound_percent.text = "%d%%" % int(roundf(volume_linear * 100.0))
-	var master_idx: int = AudioServer.get_bus_index("Master")
-	if master_idx >= 0:
-		if volume_linear <= 0.005:
-			AudioServer.set_bus_mute(master_idx, true)
-		else:
-			AudioServer.set_bus_mute(master_idx, false)
-			AudioServer.set_bus_volume_db(master_idx, linear_to_db(volume_linear))
+	var clamped: float = clampf(volume_linear, 0.0, 1.0)
+	_sound_percent.text = "%d%%" % int(roundf(clamped * 100.0))
+	apply_master_volume(clamped)
 
 
 func _apply_brightness(brightness: float) -> void:

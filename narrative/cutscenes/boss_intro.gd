@@ -1,25 +1,33 @@
 extends Node2D
-## Opening cutscene in Eclipse's hall. The hero is held in place and cannot move;
-## Eclipse's eye flares, a spear arm runs him through and he falls. The butterfly
-## flies in from the top-right corner, stops in the centre and the white flashback
-## spreads from her. Starts and ends in white. Runs alone with F6. Esc skips.
-## Emits finished.
+## Opening cutscene in Eclipse's hall. Opens as if it were live gameplay: the
+## hero paces nervously, swings a feeble slash and attempts pathetic little jumps
+## in panic before Eclipse's eye flares and a spear arm runs him through. Cutscene
+## bars close in as he falls, then the butterfly flies in from the top-right
+## corner to the hero's body and the white flashback spreads from her. Starts
+## and ends in white. Runs alone with F6. Esc skips. Emits finished.
 
 signal finished
 
 const HERO_POS: Vector2 = Vector2(330, 560)
-const HERO_CHEST: Vector2 = Vector2(345, 505)
+const HERO_CHEST_OFFSET: Vector2 = Vector2(15, -55)
+const HERO_SPRITE_SCALE: Vector2 = Vector2(0.4, 0.4)
+const HERO_MIN_X: float = 95.0
+const HERO_MAX_X: float = 640.0
+const HERO_SPEED: float = 280.0
+const HERO_JUMP_VELOCITY: float = -620.0
+const HERO_GRAVITY: float = 1650.0
+const HERO_FALL_GRAVITY_MULT: float = 1.6
 # Shoulder stub of boss_body_no_left_arm*.png in Boss local space (2.3x scale vs 1.85x in arena).
 const LEFT_SHOULDER: Vector2 = Vector2(-68.0, -221.0)
 const WHIP_FRAMES: SpriteFrames = preload("res://combat/boss/whip_arm_frames.tres")
 const WHIP_PAINTED_FRACTION: float = 0.86
 const WHIP_MIN_WIDTH: float = 180.0
 const WHIP_MAX_WIDTH: float = 300.0
-## The butterfly enters past the top-right corner and settles in the exact centre
-## of the screen.
+## The butterfly enters past the top-right corner and settles over the hero's
+## fallen body.
 const VESPER_ENTER: Vector2 = Vector2(1340, 10)
-const VESPER_BEND: Vector2 = Vector2(980, 60)
-const VESPER_CENTER: Vector2 = Vector2(640, 360)
+const VESPER_BEND: Vector2 = Vector2(820, 120)
+const VESPER_BODY_OFFSET: Vector2 = Vector2(0, -30)
 const _FLOOR_ROW: int = 7
 const _TOP_TILE: Vector2i = Vector2i(1, 0)
 const _FILL_TILE: Vector2i = Vector2i(4, 0)
@@ -33,11 +41,18 @@ static var _whip_textures: Array[Texture2D] = []
 var _done: bool = false
 var _time: float = 0.0
 var _shake: float = 0.0
-var _bound: bool = true
+var _acting: bool = true
+var _hero_move_dir: float = 0.0
+var _hero_vel: Vector2 = Vector2.ZERO
+var _on_floor: bool = true
+var _attack_timer: float = 0.0
+var _strike_target: Vector2 = HERO_POS + HERO_CHEST_OFFSET
+var _vesper_target: Vector2 = HERO_POS + VESPER_BODY_OFFSET
 var _arm_progress: float = 0.0
 var _arm_frame: int = 5
 var _shoulder_cap: JointCap
 var _flash: WhiteFlash
+var _squash_tween: Tween
 
 @onready var _stage: Node2D = $Stage
 @onready var _floor: TileMapLayer = $Stage/Floor
@@ -61,6 +76,8 @@ func _ready() -> void:
 	_load_whip_textures()
 	_build_shoulder_cap()
 	_hero.position = HERO_POS
+	_hero_sprite.play(&"idle")
+	_bind.visible = false
 	_set_arm_progress(0.0)
 	_vesper.visible = false
 	_vesper.scale = Vector2.ZERO
@@ -74,10 +91,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	_shake = maxf(0.0, _shake - delta * 30.0)
 	_stage.position = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * _shake
-	if _bound:
-		# Held in place: he strains but cannot move.
-		_hero_sprite.position.x = sin(_time * 38.0) * 1.2
-		_bind.modulate.a = 0.55 + 0.25 * sin(_time * 4.0)
+	if _acting and not _done:
+		_update_hero_motion(delta)
 	_boss.position.y = 560.0 + sin(_time * 1.3) * 3.0
 
 
@@ -93,13 +108,11 @@ func is_done() -> bool:
 
 
 func _play() -> void:
-	var bars: Tween = create_tween().set_parallel()
-	bars.tween_property(_bar_top, ^"position:y", 0.0, 1.0).from(-50.0)
-	bars.tween_property(_bar_bottom, ^"position:y", 670.0, 1.0).from(720.0)
+	_play_stressed_gameplay()
 	await _flash.flash_out(1.4)
 	if _done:
 		return
-	await _wait(1.4)
+	await _wait(2.0)
 	if _done:
 		return
 	# The eye flares.
@@ -112,19 +125,27 @@ func _play() -> void:
 	await _wait(0.35)
 	if _done:
 		return
-	# The spear arm runs him through.
+	# The spear arm runs him through wherever he ran or hopped.
 	_boss_body.play(&"body_no_left")
 	_arm_frame = 5
 	var strike: Tween = create_tween()
 	strike.tween_method(_set_arm_progress, 0.0, 1.0, 0.16).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	await strike.finished
+	_acting = false
+	_hero_move_dir = 0.0
+	_strike_target = _hero_chest()
 	_shake = 14.0
+	_burst.position = _strike_target
 	_burst.restart()
+	if is_instance_valid(_squash_tween):
+		_squash_tween.kill()
+	_hero_sprite.position = Vector2.ZERO
+	_hero_sprite.scale = HERO_SPRITE_SCALE
 	_hero_sprite.play(&"hurt")
 	_hero_sprite.modulate = Color(2.0, 0.5, 0.5)
-	_bound = false
-	_hero_sprite.position.x = 0.0
-	create_tween().tween_property(_bind, ^"modulate:a", 0.0, 0.3)
+	var bars: Tween = create_tween().set_parallel()
+	bars.tween_property(_bar_top, ^"position:y", 0.0, 0.6).from(-50.0)
+	bars.tween_property(_bar_bottom, ^"position:y", 670.0, 0.6).from(720.0)
 	await _wait(0.55)
 	if _done:
 		return
@@ -134,13 +155,17 @@ func _play() -> void:
 	retract.tween_method(_set_arm_progress, 1.0, 0.0, 0.4).set_trans(Tween.TRANS_SINE)
 	retract.finished.connect(func() -> void: _boss_body.play(&"idle"))
 	_hero_sprite.play(&"die")
+	if _hero.position.y < HERO_POS.y:
+		create_tween().tween_property(_hero, ^"position:y", HERO_POS.y, 0.16) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	create_tween().tween_property(_hero_sprite, ^"modulate", Color(0.45, 0.42, 0.5), 0.9)
 	create_tween().tween_property(_eye_light, ^"energy", 0.8, 1.2)
 	create_tween().tween_property(_eye_glow, ^"scale", Vector2.ONE * 1.2, 1.2)
 	await _wait(1.2)
 	if _done:
 		return
-	# The butterfly flies in from the top-right corner and stops in the centre.
+	# The butterfly flies in from the top-right corner and stops at the hero's body.
+	_vesper_target = _hero.position + VESPER_BODY_OFFSET
 	_vesper.position = VESPER_ENTER
 	_vesper.scale = Vector2.ONE
 	_vesper.visible = true
@@ -155,11 +180,114 @@ func _play() -> void:
 	_finish()
 
 
-## Curved flight from the top-right corner to the centre of the screen.
+## Curved flight from the top-right corner to the hero's fallen body.
 func _fly_in(t: float) -> void:
 	var a: Vector2 = VESPER_ENTER.lerp(VESPER_BEND, t)
-	var b: Vector2 = VESPER_BEND.lerp(VESPER_CENTER, t)
+	var b: Vector2 = VESPER_BEND.lerp(_vesper_target, t)
 	_vesper.position = a.lerp(b, t)
+
+
+func _hero_chest() -> Vector2:
+	return _hero.position + HERO_CHEST_OFFSET
+
+
+## Choreographed "mini gameplay" where the hero acts stressed before being killed:
+## nervous pacing, real jumps, a feeble slash and panicked retreat.
+func _play_stressed_gameplay() -> void:
+	await _wait(0.5)
+	if not _acting or _done:
+		return
+	# Cautious step forward, then immediately backs off.
+	_hero_move_dir = 0.65
+	await _wait(0.22)
+	_hero_move_dir = -0.85
+	await _wait(0.30)
+	_hero_move_dir = 0.0
+	_hero_sprite.flip_h = false
+	await _wait(0.08)
+	if not _acting or _done:
+		return
+	# Nervous jump #1 in place.
+	_trigger_jump(HERO_JUMP_VELOCITY * 0.96)
+	await _wait(0.68)
+	if not _acting or _done:
+		return
+	# Desperate little charge and feeble slash that doesn't come close to Eclipse.
+	_hero_move_dir = 0.95
+	await _wait(0.28)
+	_hero_move_dir = 0.0
+	_hero_sprite.flip_h = false
+	_attack_timer = 0.28
+	_hero_sprite.play(&"attack_side")
+	await _wait(0.28)
+	if not _acting or _done:
+		return
+	# Scrambles backward, then jumps back in stress.
+	_hero_move_dir = -1.0
+	await _wait(0.34)
+	if not _acting or _done:
+		return
+	_hero_move_dir = -0.75
+	_trigger_jump(HERO_JUMP_VELOCITY * 1.03)
+	await _wait(0.72)
+	if not _acting or _done:
+		return
+	# Eye is flaring: frantic escape jump while backing away.
+	_hero_sprite.flip_h = false
+	_hero_move_dir = -0.6
+	_trigger_jump(HERO_JUMP_VELOCITY * 0.92)
+	await _wait(0.62)
+	if not _acting or _done:
+		return
+	_hero_move_dir = 0.0
+	_hero_sprite.flip_h = false
+
+
+func _trigger_jump(velocity_y: float) -> void:
+	if not _acting or _done:
+		return
+	_on_floor = false
+	_hero_vel.y = velocity_y
+	_play_squash(Vector2(0.36, 0.45), 0.14)
+
+
+func _update_hero_motion(delta: float) -> void:
+	_hero_vel.x = _hero_move_dir * HERO_SPEED
+	if _hero_move_dir != 0.0 and _attack_timer <= 0.0:
+		_hero_sprite.flip_h = _hero_move_dir < 0.0
+	if _attack_timer > 0.0:
+		_attack_timer = maxf(0.0, _attack_timer - delta)
+	if not _on_floor:
+		var grav: float = HERO_GRAVITY * (HERO_FALL_GRAVITY_MULT if _hero_vel.y > 0.0 else 1.0)
+		_hero_vel.y += grav * delta
+	_hero.position.x = clampf(_hero.position.x + _hero_vel.x * delta, HERO_MIN_X, HERO_MAX_X)
+	_hero.position.y += _hero_vel.y * delta
+	if _hero.position.y >= HERO_POS.y:
+		if not _on_floor:
+			_on_floor = true
+			_play_squash(Vector2(0.46, 0.35), 0.12)
+		_hero.position.y = HERO_POS.y
+		_hero_vel.y = 0.0
+	if _attack_timer > 0.0:
+		return
+	var anim: StringName
+	if not _on_floor:
+		anim = &"jump" if _hero_vel.y < 0.0 else &"fall"
+	elif absf(_hero_move_dir) > 0.05:
+		anim = &"run"
+	else:
+		anim = &"idle"
+	if _hero_sprite.animation != anim:
+		_hero_sprite.play(anim)
+
+
+func _play_squash(from_scale: Vector2, duration: float) -> void:
+	if is_instance_valid(_squash_tween):
+		_squash_tween.kill()
+	_hero_sprite.scale = from_scale
+	_squash_tween = create_tween()
+	_squash_tween.tween_property(_hero_sprite, ^"scale", HERO_SPRITE_SCALE, duration) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 static func _load_whip_textures() -> void:
@@ -188,7 +316,9 @@ func _set_arm_progress(progress: float) -> void:
 	_shoulder_cap.visible = active
 	if not active:
 		return
-	var target_local: Vector2 = _boss.to_local(HERO_CHEST)
+	if _acting:
+		_strike_target = _hero_chest()
+	var target_local: Vector2 = _boss.to_local(_strike_target)
 	var dir: Vector2 = LEFT_SHOULDER.direction_to(target_local)
 	var full_dist: float = LEFT_SHOULDER.distance_to(target_local) + 28.0
 	var tip: Vector2 = LEFT_SHOULDER + dir * (full_dist * progress)

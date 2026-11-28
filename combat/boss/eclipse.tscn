@@ -9,7 +9,7 @@
 [ext_resource type="SpriteFrames" uid="uid://xu6cbbwyawgp" path="res://combat/attacks/cinder_orb_frames.tres" id="8_1asew"]
 
 [sub_resource type="RectangleShape2D" id="BodyShape"]
-size = Vector2(112, 318)
+size = Vector2(230, 360)
 
 [node name="Eclipse" type="Node2D" unique_id=1821001669 groups=["boss"]]
 script = ExtResource("1")
@@ -19,7 +19,7 @@ collision_layer = 4
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="RootedBody" unique_id=572692136]
-position = Vector2(0, -159)
+position = Vector2(5, -180)
 shape = SubResource("BodyShape")
 
 [node name="Hurtbox" type="Area2D" parent="." unique_id=1562272455 groups=["combat_hurtbox"]]
@@ -30,7 +30,7 @@ monitorable = false
 script = ExtResource("2")
 
 [node name="Body" type="CollisionPolygon2D" parent="Hurtbox" unique_id=1755965805]
-polygon = PackedVector2Array(-67, 0, -76, -42, -64, -205, -48, -300, -30, -331, 30, -331, 48, -300, 64, -205, 76, -42, 67, 0)
+polygon = PackedVector2Array(-242, 0, -242, -412, 230, -412, 230, 0)
 
 [node name="WhipArm" type="Line2D" parent="." unique_id=655811241]
 visible = false

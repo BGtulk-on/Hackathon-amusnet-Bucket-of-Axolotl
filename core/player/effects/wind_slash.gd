@@ -85,6 +85,27 @@ func play(center: Vector2, outer_radius: float, thickness: float, arc_start_deg:
 	_animation_player.animation_finished.connect(_on_animation_finished, CONNECT_ONE_SHOT)
 
 
+## Solid sweep polygon for melee hitboxes: outer arc plus an inner anchor point
+## so targets right in front of the player cannot slip through the crescent's hole.
+static func build_sweep_polygon(center: Vector2, outer_radius: float,
+		arc_start_deg: float, arc_end_deg: float, inner_points: PackedVector2Array,
+		mirror: float = 1.0, segments: int = 16) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	var start := deg_to_rad(arc_start_deg)
+	var end := deg_to_rad(arc_end_deg)
+	for i in range(segments + 1):
+		var t := float(i) / segments
+		var angle := lerpf(start, end, t)
+		points.append(center + Vector2.from_angle(angle) * outer_radius)
+	for inner_point in inner_points:
+		points.append(inner_point)
+	if mirror < 0.0:
+		for i in range(points.size()):
+			points[i].x = -points[i].x
+		points.reverse()
+	return points
+
+
 ## Crescent outline matching the shader: outer arc, then the tapered inner arc back.
 ## Points are relative to the slash origin. mirror = -1 flips it for facing left.
 static func build_crescent_polygon(center: Vector2, outer_radius: float, thickness: float,

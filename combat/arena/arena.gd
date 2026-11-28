@@ -1,11 +1,13 @@
 extends Node2D
 
 signal opening_trial_ended(won: bool)
+signal victory
 
 enum Difficulty { ECLIPSE, CATACLYSM }
 
 const FLASHBACK_SHADER: Shader = preload("res://combat/arena/flashback.gdshader")
-const FLASHBACK_TIME: float = 4.0
+const BOSS_MUSIC: AudioStreamMP3 = preload("res://assets/music/boss.mp3")
+const BOSS_MUSIC_DB: float = -8.0
 const TRIAL_DIRECT_DAMAGE_SCALE: float = 0.5
 const PRACTICE_PLAYER: Script = preload("res://combat/arena/practice_player.gd")
 const PRACTICE_ENEMY: PackedScene = preload("res://combat/enemy/ash_crawler.tscn")
@@ -35,7 +37,6 @@ var _enemy: Node2D
 var _heart_hud: HeartHud
 var _last_player_hp: int = -1
 var _finished: bool = false
-var _opening_cinematic: bool = false
 var _waiting_for_boss_trigger: bool = false
 var _layout_scale: float = 1.0
 # Layout units to canvas pixels (1.0 for a 1920x1080 layout in the challenge modes).
@@ -66,6 +67,8 @@ var _shake_strength: float = 0.0
 var _shake_duration: float = 0.0
 var _shake_time_left: float = 0.0
 var _shake_last_usec: int = 0
+var _boss_music_player: AudioStreamPlayer
+var _boss_music_tween: Tween
 
 
 func _ready() -> void:
@@ -99,15 +102,17 @@ func _ready() -> void:
 	add_child(_player)
 	if _player is ArenaOri:
 		var hp: Health = _player.get_node("Health")
-		# The campaign carries the player's hearts from the levels into the final fight.
+		# The campaign carries the player's hearts from the levels into the final fight,
+		# with a floor of 4 so a single 2-damage boss attack is never an instant kill.
 		if not opening_trial and HeartHud.carried_health() > 0:
-			hp.current = mini(HeartHud.carried_health(), hp.max_health)
+			hp.current = clampi(HeartHud.carried_health(), 4, hp.max_health)
 		_on_player_health(hp.current, hp.max_health)
 
 	_boss = boss_scene.instantiate() as Eclipse
 	_place_boss()
 	_boss.challenge_mode = challenge_mode
 	_boss.cataclysm = difficulty == Difficulty.CATACLYSM
+	_boss.can_steal_at = _can_steal_floor_at
 	if opening_trial:
 		_boss.direct_damage_scale = TRIAL_DIRECT_DAMAGE_SCALE
 	_boss.start_automatically = false
@@ -258,6 +263,28 @@ func _setup_terrain() -> void:
 	_remaining_islands.shuffle()
 
 
+## Returns true if TerrainLayer has at least one stealable solid floor tile around global_x.
+func _can_steal_floor_at(global_x: float, half_width: float) -> bool:
+	var terrain: TileMapLayer = _layout.find_child("TerrainLayer", true, false) as TileMapLayer
+	if terrain == null or terrain.tile_set == null:
+		return false
+	var bounds: Rect2i = terrain.get_used_rect()
+	var floor_y: float = _boss.global_position.y + 4.0
+	var cell_width: float = terrain.tile_set.tile_size.x * absf(terrain.global_scale.x)
+	var keep_out: float = 130.0 * absf(_boss.global_scale.x) + cell_width * 0.5
+	var first: Vector2i = terrain.local_to_map(terrain.to_local(Vector2(global_x - half_width, floor_y)))
+	var last: Vector2i = terrain.local_to_map(terrain.to_local(Vector2(global_x + half_width, floor_y)))
+	for column: int in range(first.x, last.x + 1):
+		if column <= bounds.position.x or column >= bounds.end.x - 1:
+			continue
+		var centre: Vector2 = terrain.to_global(terrain.map_to_local(Vector2i(column, first.y)))
+		if absf(centre.x - _boss.global_position.x) < keep_out:
+			continue
+		if terrain.get_cell_source_id(Vector2i(column, first.y)) != -1:
+			return true
+	return false
+
+
 ## Tears the floor out of the TerrainLayer around global_x, all the way down, and leaves a pit
 ## that kills on entry. The side walls and the ground under Eclipse are never taken.
 func _on_floor_stolen(global_x: float, half_width: float) -> void:
@@ -343,7 +370,7 @@ func _add_pit(left: float, right: float, floor_y: float) -> void:
 	# The zone starts just below the floor line, so standing on the edge is still safe.
 	var top: float = floor_y + 20.0 * _layout_fit.y
 	var bottom: float = top + 600.0 * _layout_fit.y
-	box.size = Vector2(right - left - 8.0, bottom - top)
+	box.size = Vector2(maxf(right - left - 2.0, 4.0), bottom - top)
 	shape.shape = box
 	pit.add_child(shape)
 	pit.position = to_local(Vector2((left + right) * 0.5, (top + bottom) * 0.5))
@@ -439,11 +466,9 @@ func _exit_tree() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _opening_cinematic:
-		return
 	var interact: bool = event.is_action_pressed(&"interact")
 	if _finished and (interact or event.is_action_pressed(&"jump")):
-		if opening_trial or (is_in_group(&"campaign_arena") and _boss.current_health == 0):
+		if opening_trial or _boss.current_health > 0 or is_in_group(&"campaign_arena"):
 			return
 		if get_tree().current_scene == self:
 			get_tree().reload_current_scene()
@@ -473,12 +498,14 @@ func _apply_consequences() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _opening_cinematic:
-		return
 	if _waiting_for_boss_trigger:
 		if _player_reached_boss_trigger():
 			_waiting_for_boss_trigger = false
 			_boss.start_intro()
+	if not _finished and not _waiting_for_boss_trigger:
+		if _player.position.y > _layout_point(Vector2(0, 1011)).y:
+			_player.call(&"force_death")
+			return
 	if difficulty != Difficulty.CATACLYSM:
 		return
 	delta *= Blessings.world_time_scale  # Stillness slows the collapse too
@@ -486,9 +513,6 @@ func _physics_process(delta: float) -> void:
 		_debris_time = maxf(0.0, _debris_time - delta)
 		queue_redraw()
 	if _finished or _waiting_for_boss_trigger:
-		return
-	if _player.position.y > _layout_point(Vector2(0, 1011)).y:
-		_player.call(&"force_death")
 		return
 	_collapse_timer -= delta
 	if _collapse_timer > 0.0:
@@ -566,6 +590,7 @@ func _play_defeat_memory() -> void:
 	recollection.material = material
 	var flash: ColorRect = _add_screen_rect(layer)
 	flash.color = Color("#f7f8ff")
+	WhiteFlash.play_sfx(get_tree())
 
 	var tween: Tween = layer.create_tween().set_ignore_time_scale(true)
 	tween.tween_property(flash, "color:a", 0.0, 0.36)
@@ -586,14 +611,6 @@ func _add_screen_rect(layer: CanvasLayer) -> ColorRect:
 	return overlay
 
 
-func _finish_flashback() -> void:
-	_opening_cinematic = false
-	if _heart_hud != null:
-		_heart_hud.show()
-	_player.call(&"set_controls_enabled", true)
-	_boss.start_intro()
-
-
 func _setup_hud() -> void:
 	_heart_hud = HeartHud.new()
 	_heart_hud.heart_size = Vector2(24.0, 24.0) * _layout_scale
@@ -612,14 +629,49 @@ func _on_player_health(current: int, maximum: int) -> void:
 func _on_phase_changed(phase: int) -> void:
 	if _finished:
 		return
-	if phase == Eclipse.Phase.STAGGERED:
+	if phase == Eclipse.Phase.INTRO:
+		_start_boss_music()
+	elif phase == Eclipse.Phase.STAGGERED:
 		CombatBurst.spawn(self, _boss.crown_position(), Color("#ffd591"), 94.0 * _layout_scale, 0.72)
+
+
+func _start_boss_music() -> void:
+	if _boss_music_player != null and _boss_music_player.playing:
+		return
+	var soundtrack: Node = get_node_or_null("/root/CampaignSoundtrack")
+	if soundtrack != null and soundtrack.has_method(&"stop_music"):
+		soundtrack.call(&"stop_music", 0.5)
+	if _boss_music_player == null:
+		_boss_music_player = AudioStreamPlayer.new()
+		_boss_music_player.name = &"BossMusic"
+		_boss_music_player.process_mode = Node.PROCESS_MODE_ALWAYS
+		var stream: AudioStreamMP3 = BOSS_MUSIC.duplicate() as AudioStreamMP3
+		stream.loop = true
+		_boss_music_player.stream = stream
+		add_child(_boss_music_player)
+	if _boss_music_tween != null and _boss_music_tween.is_valid():
+		_boss_music_tween.kill()
+	_boss_music_player.volume_db = -40.0
+	_boss_music_player.play()
+	_boss_music_tween = create_tween().set_ignore_time_scale(true)
+	_boss_music_tween.tween_property(_boss_music_player, "volume_db", BOSS_MUSIC_DB, 0.4)
+
+
+func _stop_boss_music(fade_duration: float = 1.0) -> void:
+	if _boss_music_player == null or not _boss_music_player.playing:
+		return
+	if _boss_music_tween != null and _boss_music_tween.is_valid():
+		_boss_music_tween.kill()
+	_boss_music_tween = create_tween().set_ignore_time_scale(true)
+	_boss_music_tween.tween_property(_boss_music_player, "volume_db", -60.0, fade_duration)
+	_boss_music_tween.tween_callback(_boss_music_player.stop)
 
 
 func _on_player_died() -> void:
 	if _finished:
 		return
 	_finished = true
+	_stop_boss_music(0.8)
 	_boss.stop_attacks()
 	if opening_trial:
 		_play_defeat_memory.call_deferred()
@@ -631,6 +683,7 @@ func _on_boss_died() -> void:
 	if _finished:
 		return
 	_finished = true
+	_stop_boss_music(1.2)
 	if is_instance_valid(_enemy):
 		_enemy.queue_free()
 	_player.call(&"set_controls_enabled", false)
@@ -638,12 +691,36 @@ func _on_boss_died() -> void:
 	CombatBurst.spawn(self, _boss.global_position - Vector2(0, 55 * _layout_scale),
 		Color("#a786ab"), 138.0 * _layout_scale, 1.08, true)
 	if opening_trial:
-		await get_tree().create_timer(1.35, true, false, true).timeout
+		await get_tree().create_timer(1.7, true, false, true).timeout
 		opening_trial_ended.emit(true)
 		return
 	var flow: Node = get_node_or_null("/root/GameFlow")
 	if flow != null and flow.get("current_step") != null:
 		flow.call_deferred(&"advance")
+		return
+	await get_tree().create_timer(1.85, true, false, true).timeout
+	if not is_inside_tree():
+		return
+	victory.emit()
+	if not is_in_group(&"campaign_arena") and victory.get_connections().is_empty():
+		_show_victory_banner()
+
+
+func _show_victory_banner() -> void:
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.name = &"VictoryBanner"
+	layer.layer = 10
+	add_child(layer)
+	var label: Label = Label.new()
+	label.text = "ECLIPSE DEFEATED\nPress Jump or G to retry"
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override(&"font_size", 36)
+	label.add_theme_color_override(&"font_color", Color("#f4cf9b"))
+	label.add_theme_color_override(&"font_outline_color", Color("#120d18"))
+	label.add_theme_constant_override(&"outline_size", 8)
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(label)
 
 
 func _draw() -> void:

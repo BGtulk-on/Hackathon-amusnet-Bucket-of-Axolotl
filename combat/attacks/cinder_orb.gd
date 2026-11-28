@@ -8,6 +8,7 @@ const RETURN_SPEED: float = 810.0
 # it cannot circle the player forever.
 const HOMING_TIME: float = 0.78
 const BLUE_LIFETIME: float = 3.5
+const PURPLE_LIFETIME: float = 8.0
 const TURN_RATE: float = 2.15
 const PURPLE_TURN_GAIN: float = 0.9
 # Fits for the painted balls in cinder_orb_frames.tres; the blue fit lives on the Sprite node.
@@ -78,7 +79,8 @@ func try_reflect() -> void:
 func _physics_process(delta: float) -> void:
 	delta *= Blessings.world_time_scale  # Stillness slows the orbs too
 	_age += delta
-	var expired: bool = not _relentless and not _reflected and _age > BLUE_LIFETIME
+	var max_life: float = PURPLE_LIFETIME if _relentless else BLUE_LIFETIME
+	var expired: bool = not _reflected and _age > max_life
 	if _spent or not is_instance_valid(_boss) or expired:
 		queue_free()
 		return

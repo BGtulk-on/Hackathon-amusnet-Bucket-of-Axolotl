@@ -55,6 +55,7 @@ func _on_scene_changed() -> void:
 	elif path == CATACLYSM:
 		CaveRoomEffects.add_stage_overlay(current_scene)
 		current_scene.add_to_group(&"campaign_arena")
+		current_scene.connect(&"victory", _flash_to.bind(MENU), CONNECT_ONE_SHOT)
 		for picker: Node in get_nodes_in_group(&"arena_difficulty_picker"):
 			(picker as Control).hide()
 	else:

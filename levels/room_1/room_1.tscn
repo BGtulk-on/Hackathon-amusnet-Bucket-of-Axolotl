@@ -205,9 +205,9 @@ unique_name_in_owner = true
 position = Vector2(120, 0)
 
 [node name="MoveGroup" type="VBoxContainer" parent="WorldPrompts" unique_id=1143318193]
-offset_left = 270.0
+offset_left = 290.0
 offset_top = 614.0
-offset_right = 386.0
+offset_right = 366.0
 offset_bottom = 678.0
 theme_override_constants/separation = 6
 
@@ -242,6 +242,7 @@ theme_override_constants/separation = 4
 [node name="BottomRow" type="HBoxContainer" parent="WorldPrompts/MoveGroup/KeysGrid" unique_id=460121996]
 layout_mode = 2
 theme_override_constants/separation = 4
+alignment = 1
 
 [node name="ALeftKey" type="Control" parent="WorldPrompts/MoveGroup/KeysGrid/BottomRow" unique_id=868490840]
 custom_minimum_size = Vector2(36, 36)
@@ -250,15 +251,6 @@ mouse_filter = 2
 script = ExtResource("4_split_keycap")
 top_left_text = "A"
 bottom_right_text = "←"
-label_font = SubResource("SystemFont_hud")
-
-[node name="SDownKey" type="Control" parent="WorldPrompts/MoveGroup/KeysGrid/BottomRow" unique_id=472971999]
-custom_minimum_size = Vector2(36, 36)
-layout_mode = 2
-mouse_filter = 2
-script = ExtResource("4_split_keycap")
-top_left_text = "S"
-bottom_right_text = "↓"
 label_font = SubResource("SystemFont_hud")
 
 [node name="DRightKey" type="Control" parent="WorldPrompts/MoveGroup/KeysGrid/BottomRow" unique_id=292811791]

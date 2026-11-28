@@ -13,7 +13,7 @@ func physics_update(delta: float) -> void:
 	move(delta)
 	if try_attack() or try_dash():
 		return
-	if player.is_on_wall_only() and player.try_jump():
+	if player.try_jump():
 		_approaching_wall = false
 		return
 	if player.is_on_floor() and player.velocity.y >= 0.0:

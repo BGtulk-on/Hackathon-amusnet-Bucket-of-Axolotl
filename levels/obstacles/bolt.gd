@@ -6,18 +6,23 @@ extends Node2D
 @export var lifetime: float = 6.0
 
 var velocity: Vector2 = Vector2.ZERO
+var _destroyed: bool = false
 
 @onready var _hitbox: Hitbox = $Hitbox
+@onready var _hurtbox: Hurtbox = $Hurtbox
 @onready var _health: Health = $Health
 
 
 func _ready() -> void:
 	_hitbox.hit_landed.connect(_on_hit_player)
-	_health.died.connect(queue_free)
+	_hitbox.struck.connect(_on_struck)
+	_health.died.connect(_destroy)
 	Events.player_respawned.connect(queue_free)
 
 
 func _physics_process(delta: float) -> void:
+	if _destroyed:
+		return
 	lifetime -= delta
 	if lifetime <= 0.0:
 		queue_free()
@@ -30,5 +35,23 @@ func _physics_process(delta: float) -> void:
 	global_position += step
 
 
-func _on_hit_player(_hurtbox: Hurtbox) -> void:
+func _on_hit_player(_hurtbox_hit: Hurtbox) -> void:
+	if _destroyed:
+		return
+	_destroy()
+
+
+func _on_struck(by: Hitbox) -> void:
+	if _destroyed or by == null or (by.collision_layer & 8) == 0:
+		return
+	_destroy()
+
+
+func _destroy() -> void:
+	if _destroyed:
+		return
+	_destroyed = true
+	_hitbox.set_deferred(&"monitoring", false)
+	_hitbox.set_deferred(&"monitorable", false)
+	_hurtbox.set_deferred(&"monitorable", false)
 	queue_free()

@@ -9,9 +9,9 @@
 radius = 10.0
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_bolt_hurt"]
-radius = 14.0
+radius = 22.0
 
-[node name="Bolt" type="Node2D"]
+[node name="Bolt" type="Node2D" groups=["projectile"]]
 script = ExtResource("1_bolt")
 
 [node name="Glow" type="Polygon2D" parent="."]

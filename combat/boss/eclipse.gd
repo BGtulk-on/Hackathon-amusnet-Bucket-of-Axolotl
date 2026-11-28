@@ -46,6 +46,7 @@ const STEAL_SINK_FRAME_TIME: float = 0.1
 const STEAL_FRAMES: SpriteFrames = preload("res://combat/boss/tile_steal_frames.tres")
 const STEAL_HALF_WIDTH: float = 60.0
 const STEAL_MIN_DISTANCE: float = 130.0 + STEAL_HALF_WIDTH
+const STEAL_MAX_USES: int = 3
 const STEAL_HAND_SCALE: float = 0.8
 # In the 182x362 tile_steal frames, the hook's inner grip sits near y = 140 (41 px above centre),
 # so offsetting by +41 puts the hook right over the top lip of the floor (y = 0) while the arm
@@ -88,13 +89,12 @@ const FALLEN_TINT: Color = Color(0.42, 0.38, 0.47)
 const SWEEP_BEAT: float = 0.85
 const PATTERN_ACTIVE: float = 0.19
 const BODY_OUTLINE: Array[Vector2] = [
-	Vector2(-67, 0), Vector2(-76, -42), Vector2(-64, -205), Vector2(-48, -300),
-	Vector2(-30, -331), Vector2(30, -331), Vector2(48, -300), Vector2(64, -205),
-	Vector2(76, -42), Vector2(67, 0),
+	Vector2(-118, 0), Vector2(-118, -38), Vector2(-90, -215), Vector2(-35, -360),
+	Vector2(78, -360), Vector2(112, -215), Vector2(132, -38), Vector2(132, 0),
 ]
 const CONTACT_OUTLINE: Array[Vector2] = [
-	Vector2(-72, -1), Vector2(-81, -42), Vector2(-69, -205), Vector2(-63, -247),
-	Vector2(63, -247), Vector2(69, -205), Vector2(81, -42), Vector2(72, -1),
+	Vector2(-123, -1), Vector2(-123, -40), Vector2(-95, -215), Vector2(-42, -305),
+	Vector2(84, -305), Vector2(117, -215), Vector2(137, -40), Vector2(137, -1),
 ]
 
 @export_range(1, 100) var max_health: int = 12
@@ -109,6 +109,7 @@ var direct_damage_scale: float = 1.0
 ## Multiplies the damage a reflected orb deals (the final fight counts health in
 ## larger units, see Blessings.BOSS_HEALTH).
 var damage_unit: int = 1
+var can_steal_at: Callable
 var _direct_damage_remainder: float = 0.0
 var _phase: Phase = Phase.INTRO
 var _remaining: float = 0.0
@@ -124,6 +125,7 @@ var _random: RandomNumberGenerator = RandomNumberGenerator.new()
 var _late_pattern_shown: bool = false
 var _fault_x: float
 var _steal_x: float
+var _stolen_xs: Array[float] = []
 var _steal_hand: AnimatedSprite2D
 var _landed_hit: bool = false
 var _contact_remaining: float = 0.0
@@ -148,6 +150,7 @@ var _outline_material: ShaderMaterial
 var _started: bool = false
 var _submerged: bool = false
 var _emerge_burst_spawned: bool = false
+var _collapse_burst_spawned: bool = false
 
 # The spike frames rotated so each frame's base (bottom edge) starts the WhipArm line.
 static var _whip_textures: Array[Texture2D] = []
@@ -240,6 +243,7 @@ func start_intro() -> void:
 	$RootedBody/CollisionShape2D.set_deferred(&"disabled", true)
 	_opening_attacks = 0
 	_late_pattern_shown = false
+	_stolen_xs.clear()
 	_enter(Phase.INTRO, EMERGE_DURATION)
 	_emit_event(&"camera_shake_requested", [10.0, 0.70])
 
@@ -316,8 +320,11 @@ func _physics_process(delta: float) -> void:
 			sprite.speed_scale = Blessings.world_time_scale
 	_clock += delta
 	_hurt_flash = maxf(0.0, _hurt_flash - delta)
-	queue_redraw()
-	if not _started or _phase == Phase.DEFEATED:
+	if _phase == Phase.DEFEATED:
+		_remaining = maxf(_remaining - delta, 0.0)
+		_update_visuals(delta)
+		return
+	if not _started:
 		_update_visuals(delta)
 		return
 	if not is_instance_valid(_target):
@@ -344,11 +351,12 @@ func _physics_process(delta: float) -> void:
 				_aim_fault()
 		Phase.FAULT:
 			if not _landed_hit:
-				_check_attack_hit(Vector2(FAULT_HALF_WIDTH * 2.0, FAULT_HEIGHT),
-					Transform2D(0.0, Vector2(_fault_x, -FAULT_HEIGHT * 0.5)), _attack_damage())
+				var height: float = _fault_height()
+				_check_attack_hit(Vector2(FAULT_HALF_WIDTH * 2.0, height),
+					Transform2D(0.0, Vector2(_fault_x, -height * 0.5)), _attack_damage())
 		Phase.SWEEP:
 			_check_pattern()
-	if _started and _remaining <= 0.0:
+	if _started and _remaining <= 0.0 and (_phase != Phase.ORB or not is_instance_valid(_orb)):
 		_advance_phase()
 	_update_visuals(delta)
 
@@ -372,13 +380,15 @@ func _advance_phase() -> void:
 		Phase.FAULT:
 			_open_window(Phase.RECOVER, 2.05)
 		Phase.STEAL_WINDUP:
+			_stolen_xs.append(_steal_x)
 			_enter(Phase.STEAL, 0.45)
 			floor_stolen.emit(to_global(Vector2(_steal_x, 0.0)).x, STEAL_HALF_WIDTH * absf(global_scale.x))
 			_emit_event(&"camera_shake_requested", [6.0, 0.22])
 		Phase.STEAL:
 			_open_window(Phase.RECOVER, 1.9)
 		Phase.SWEEP_WINDUP:
-			_enter(Phase.SWEEP, _strikes.size() * SWEEP_BEAT)
+			var sweep_duration: float = maxf(float(_strikes.size() - 1) * SWEEP_BEAT, 0.0) + PATTERN_ACTIVE + 0.08
+			_enter(Phase.SWEEP, sweep_duration)
 		Phase.SWEEP:
 			_open_window(Phase.RECOVER, 1.20)
 		Phase.CAST:
@@ -427,12 +437,25 @@ func _choose_attack() -> Attack:
 	if _attack != Attack.FAULT and target_position.y >= -80.0:
 		candidates.append_array([Attack.FAULT, Attack.FAULT])
 	# The hand from the earth steals floor under a grounded player clear of Eclipse's own ground.
-	if _attack != Attack.STEAL and target_position.y >= -80.0 \
-			and absf(target_position.x) >= STEAL_MIN_DISTANCE:
+	if _attack != Attack.STEAL and _can_steal(target_position):
 		candidates.append(Attack.STEAL)
 	if _attack != Attack.SWEEP:
 		candidates.append(Attack.SWEEP)
 	return candidates[_random.randi_range(0, candidates.size() - 1)]
+
+
+func _can_steal(target_position: Vector2) -> bool:
+	if _stolen_xs.size() >= STEAL_MAX_USES or target_position.y < -80.0:
+		return false
+	if absf(target_position.x) < STEAL_MIN_DISTANCE:
+		return false
+	for prev_x: float in _stolen_xs:
+		if absf(target_position.x - prev_x) < STEAL_HALF_WIDTH * 2.0:
+			return false
+	if can_steal_at.is_valid():
+		var global_x: float = to_global(Vector2(target_position.x, 0.0)).x
+		return bool(can_steal_at.call(global_x, STEAL_HALF_WIDTH * absf(global_scale.x)))
+	return true
 
 
 func _begin_attack(attack: Attack) -> void:
@@ -560,6 +583,11 @@ func _aim_fault() -> void:
 	_fault_x = to_local(_target_center()).x
 
 
+func _fault_height() -> float:
+	var rise: float = clampf((_duration - _remaining) / 0.12, 0.0, 1.0)
+	return lerpf(48.0, FAULT_HEIGHT, rise)
+
+
 func _check_attack_hit(size: Vector2, local_transform: Transform2D, damage: int) -> void:
 	if _overlaps_target(size, local_transform):
 		_landed_hit = true
@@ -598,10 +626,12 @@ func _apply_damage(amount: int) -> void:
 	_hurt_flash = 0.18
 	_report_health()
 	if current_health == 0:
-		_enter(Phase.DEFEATED, 1.0)
+		_collapse_burst_spawned = false
+		_enter(Phase.DEFEATED, EMERGE_DURATION)
 		$RootedBody/CollisionShape2D.set_deferred(&"disabled", true)
 		if is_instance_valid(_orb):
 			_orb.queue_free()
+		_emit_event(&"camera_shake_requested", [14.0, 0.75])
 		died.emit()
 		_emit_event(&"boss_defeated", [])
 
@@ -640,7 +670,7 @@ func _update_visuals(delta: float) -> void:
 	if emerging:
 		_update_emerge_visuals()
 	elif fallen:
-		_show_body_frame(&"body_no_left", 0)
+		_update_collapse_visuals()
 	elif _phase == Phase.CAST and _remaining <= CAST_DROP:
 		_show_body_frame(&"idle", 0)
 	elif _phase == Phase.CAST:
@@ -655,9 +685,7 @@ func _update_visuals(delta: float) -> void:
 		_body.play(&"body_no_left")
 
 	var tint: Color = Color.WHITE
-	if fallen:
-		tint = FALLEN_TINT
-	elif is_desperate():
+	if not fallen and is_desperate():
 		tint = Color.WHITE.lerp(Color("#ffaaaf"), 0.25 + sin(_clock * 6.0) * 0.25)
 	tint = tint.lerp(Color(2.2, 2.2, 2.2), _hurt_flash / 0.18)
 	for art: CanvasItem in [_body, _whip_arm, _magic_arm]:
@@ -665,12 +693,12 @@ func _update_visuals(delta: float) -> void:
 	_update_vulnerable_outline(delta)
 	_update_whip(idle_pose)
 	_update_magic_arm(armless)
-	if emerging:
+	if emerging or fallen:
 		_whip_arm.visible = false
 		_magic_arm.visible = false
-	_fit_arm_hurt(_whip_hurt, _whip_arm, not emerging and _phase != Phase.CAST)
+	_fit_arm_hurt(_whip_hurt, _whip_arm, not emerging and not fallen and _phase != Phase.CAST)
 	# The right arm is either drawn (Crosslash) or painted raised on the body; both can be struck.
-	_fit_arm_hurt(_magic_hurt, _magic_arm, not emerging)
+	_fit_arm_hurt(_magic_hurt, _magic_arm, not emerging and not fallen)
 	_update_floor_arm()
 	_update_steal_hand()
 	_update_cast_ball()
@@ -706,7 +734,35 @@ func _update_emerge_visuals() -> void:
 			CombatBurst.spawn(parent_node, global_position, Color("#8a2b3e"), 104.0 * absf(global_scale.x), 0.72, true)
 			CombatBurst.spawn(parent_node, global_position, Color("#565b6b"), 82.0 * absf(global_scale.x), 0.56, true)
 	if progress >= 0.70:
-		$RootedBody/CollisionShape2D.set_deferred(&"disabled", false)
+		var rooted_shape: CollisionShape2D = $RootedBody/CollisionShape2D
+		if rooted_shape.disabled:
+			_push_target_clear_of_body()
+			rooted_shape.set_deferred(&"disabled", false)
+
+
+## Plays the emerge sequence in reverse on defeat, leaving only frame 0 (the hole) behind.
+func _update_collapse_visuals() -> void:
+	var progress: float = clampf((_duration - _remaining) / maxf(_duration, 0.001), 0.0, 1.0)
+	var frame_count: int = _body.sprite_frames.get_frame_count(&"emerge")
+	var frame_idx: int = maxi(frame_count - 1 - floori(progress * float(frame_count)), 0)
+	_show_body_frame(&"emerge", frame_idx)
+	if not _collapse_burst_spawned and progress >= 0.45:
+		_collapse_burst_spawned = true
+		_emit_event(&"camera_shake_requested", [22.0, 0.85])
+		var parent_node: Node = get_parent()
+		if parent_node != null:
+			CombatBurst.spawn(parent_node, global_position, Color("#8a2b3e"), 104.0 * absf(global_scale.x), 0.72, true)
+			CombatBurst.spawn(parent_node, global_position, Color("#565b6b"), 82.0 * absf(global_scale.x), 0.56, true)
+
+
+func _push_target_clear_of_body() -> void:
+	if not is_instance_valid(_target):
+		return
+	var local_target: Vector2 = to_local(_target_center())
+	if local_target.x > -132.0 and local_target.x < 146.0 and local_target.y > -365.0:
+		var side: float = -1.0 if local_target.x <= 7.0 else 1.0
+		var safe_global_x: float = to_global(Vector2(side * 150.0, 0.0)).x
+		_target.global_position.x = safe_global_x
 
 
 func _setup_vulnerable_outline() -> void:

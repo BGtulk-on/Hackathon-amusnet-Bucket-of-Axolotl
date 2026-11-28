@@ -5,9 +5,32 @@ extends CanvasLayer
 ## white, flash_out() fades it away again. Kept on top of everything (layer 100).
 
 const SHADER: Shader = preload("res://presentation/menu/white_flashback.gdshader")
+const FLASH_SFX: AudioStreamMP3 = preload("res://assets/music/audiomass-output.mp3")
+const FLASH_SFX_DB: float = -4.0
 
 var _cover: ColorRect
 var _material: ShaderMaterial
+
+
+## Plays the flashback sound on SceneTree.root so it survives scene changes and doesn't overlap.
+static func play_sfx(tree: SceneTree) -> void:
+	if tree == null or tree.root == null:
+		return
+	var existing: AudioStreamPlayer = tree.root.get_node_or_null(^"WhiteFlashSfx") as AudioStreamPlayer
+	if existing != null and existing.playing:
+		return
+	var player: AudioStreamPlayer = existing
+	if player == null:
+		player = AudioStreamPlayer.new()
+		player.name = &"WhiteFlashSfx"
+		player.process_mode = Node.PROCESS_MODE_ALWAYS
+		var stream: AudioStreamMP3 = FLASH_SFX.duplicate() as AudioStreamMP3
+		stream.loop = false
+		player.stream = stream
+		player.volume_db = FLASH_SFX_DB
+		player.finished.connect(player.queue_free)
+		tree.root.add_child(player)
+	player.play()
 
 
 func _init() -> void:
@@ -35,6 +58,7 @@ func is_covering() -> bool:
 
 ## Spreads the white out from origin (in screen pixels) until it fills the screen.
 func flash_in(origin: Vector2 = Vector2(640, 360), seconds: float = 1.1) -> void:
+	WhiteFlash.play_sfx(get_tree())
 	var size: Vector2 = get_viewport().get_visible_rect().size
 	_material.set_shader_parameter(&"origin_uv", origin / size)
 	_material.set_shader_parameter(&"progress", 0.0)

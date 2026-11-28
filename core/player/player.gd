@@ -55,6 +55,10 @@ const ANIM_TURN: StringName = &"turn"
 @export var wall_jump_horizontal_speed: float = 460.0
 @export var wall_jump_vertical_velocity: float = -660.0
 @export var wall_kick_duration: float = 0.18
+## Grace period after leaving a wall during which a wall jump still triggers (e.g. pressing away + jump together).
+@export var wall_coyote_time: float = 0.16
+## Extra horizontal distance past the body collider that still counts for wall jumps.
+@export var wall_jump_reach: float = 12.0
 @export var stop_deceleration: float = 1250.0
 @export var air_stop_deceleration: float = 950.0
 @export var pogo_bounce_velocity: float = -580.0
@@ -157,6 +161,8 @@ var jump_cut_enabled: bool = false
 var _controls_enabled: bool = true
 var _dead: bool = false
 var _last_wall_normal_x: float = 0.0
+var _wall_coyote_left: float = 0.0
+var _wall_coyote_normal_x: float = 0.0
 var _inertia_vx: float = 0.0
 var _last_step_msec: int = 0
 var _coyote_left: float = 0.0
@@ -241,6 +247,15 @@ func _physics_process(delta: float) -> void:
 			_trigger_squash(Vector2(1.13, 0.87), 0.10)
 		_air_dashes_left = air_dashes
 		_last_wall_normal_x = 0.0
+		_wall_coyote_left = 0.0
+		_wall_coyote_normal_x = 0.0
+	elif is_on_wall_only():
+		var wall_nx: float = signf(get_wall_normal().x)
+		if not is_zero_approx(wall_nx):
+			_wall_coyote_left = wall_coyote_time
+			_wall_coyote_normal_x = wall_nx
+	else:
+		_wall_coyote_left = maxf(_wall_coyote_left - delta, 0.0)
 	_was_on_floor = is_on_floor()
 	_jump_buffer_left -= delta
 	_attack_buffer_left -= delta
@@ -357,6 +372,9 @@ func respawn_at(spawn_position: Vector2) -> void:
 	_hurtbox.make_invulnerable(respawn_invulnerable_time)
 	_push_left = 0.0
 	_hurt_anim_left = 0.0
+	_last_wall_normal_x = 0.0
+	_wall_coyote_left = 0.0
+	_wall_coyote_normal_x = 0.0
 	_state_machine.set_physics_process(true)
 	_state_machine.transition_to(&"Idle")
 	reset_physics_interpolation()
@@ -465,20 +483,70 @@ func try_jump() -> bool:
 		_trigger_squash(Vector2(0.88, 1.13), 0.12)
 		play_visual(&"jump")
 		return true
+	var wall_normal_x: float = _find_wall_jump_normal_x()
+	if not is_zero_approx(wall_normal_x):
+		_jump_buffer_left = 0.0
+		_wall_coyote_left = 0.0
+		_wall_coyote_normal_x = 0.0
+		_last_wall_normal_x = wall_normal_x
+		velocity.y = wall_jump_vertical_velocity
+		_push_velocity_x = wall_normal_x * wall_jump_horizontal_speed
+		velocity.x = _push_velocity_x
+		_push_left = wall_kick_duration
+		facing = signf(wall_normal_x)
+		_apply_facing()
+		jump_cut_enabled = false
+		_trigger_squash(Vector2(0.88, 1.13), 0.12)
+		play_visual(&"jump")
+		return true
+	return false
+
+
+func _can_wall_jump_from(normal_x: float) -> bool:
+	return not is_zero_approx(normal_x) and not is_equal_approx(normal_x, _last_wall_normal_x)
+
+
+func _find_wall_jump_normal_x() -> float:
+	if is_on_floor():
+		return 0.0
 	if is_on_wall_only():
-		var wall_normal_x := get_wall_normal().x
-		if not is_zero_approx(wall_normal_x) and not is_equal_approx(wall_normal_x, _last_wall_normal_x):
-			_jump_buffer_left = 0.0
-			_last_wall_normal_x = wall_normal_x
-			velocity.y = wall_jump_vertical_velocity
-			_push_velocity_x = wall_normal_x * wall_jump_horizontal_speed
-			_push_left = wall_kick_duration
-			facing = signf(wall_normal_x)
-			_apply_facing()
-			jump_cut_enabled = false
-			_trigger_squash(Vector2(0.88, 1.13), 0.12)
-			play_visual(&"jump")
-			return true
+		var nx: float = signf(get_wall_normal().x)
+		if _can_wall_jump_from(nx):
+			return nx
+	if _wall_coyote_left > 0.0 and _can_wall_jump_from(_wall_coyote_normal_x):
+		return _wall_coyote_normal_x
+	var ray_len: float = 14.0 + wall_jump_reach
+	var can_right: bool = _has_wall_in_dir(1.0, ray_len) and _can_wall_jump_from(-1.0)
+	var can_left: bool = _has_wall_in_dir(-1.0, ray_len) and _can_wall_jump_from(1.0)
+	if can_right and can_left:
+		var axis: float = get_move_axis()
+		if axis < -0.1:
+			return -1.0
+		if axis > 0.1:
+			return 1.0
+		return -facing if not is_zero_approx(facing) else -1.0
+	if can_right:
+		return -1.0
+	if can_left:
+		return 1.0
+	return 0.0
+
+
+func _has_wall_in_dir(dir: float, distance: float) -> bool:
+	var space := get_world_2d().direct_space_state
+	for y_offset: float in [-12.0, -28.0]:
+		var origin := global_position + Vector2(0.0, y_offset)
+		var query := PhysicsRayQueryParameters2D.create(
+			origin,
+			origin + Vector2(dir * distance, 0.0),
+			1
+		)
+		query.exclude = [get_rid()]
+		var hit: Dictionary = space.intersect_ray(query)
+		if not hit.is_empty():
+			var hit_normal: Vector2 = hit.get("normal", Vector2.ZERO) as Vector2
+			if absf(hit_normal.x) > 0.7:
+				return true
 	return false
 
 
@@ -574,9 +642,18 @@ func begin_attack(kind: StringName) -> void:
 	var hitbox := _down_hitbox if is_down else _side_hitbox
 	var shape := _down_shape if is_down else _side_shape
 	hitbox.reset_hits()
-	shape.polygon = WindSlash.build_crescent_polygon(
-			_slash_offset(kind), _slash_radius(kind), _slash_thickness(kind),
-			_slash_arc_start(kind), _slash_arc_end(kind), facing)
+	if is_down:
+		shape.polygon = WindSlash.build_crescent_polygon(
+				_slash_offset(kind), _slash_radius(kind), _slash_thickness(kind),
+				_slash_arc_start(kind), _slash_arc_end(kind), facing)
+	else:
+		# Fill the interior of side/up slashes back to Ori's body so incoming
+		# projectiles close to Ori cannot slip through the hollow crescent.
+		var inner_points: PackedVector2Array = PackedVector2Array([Vector2(0.0, 62.0), Vector2(0.0, 20.0)]) \
+				if kind == KIND_SIDE else PackedVector2Array([_slash_offset(kind)])
+		shape.polygon = WindSlash.build_sweep_polygon(
+				_slash_offset(kind), _slash_radius(kind),
+				_slash_arc_start(kind), _slash_arc_end(kind), inner_points, facing)
 	var animation_name := ANIM_ATTACK_DOWN if is_down else ANIM_ATTACK_SIDE
 	_retime_attack_animation(animation_name)
 	_attack_animator.stop()
@@ -693,6 +770,9 @@ func _pogo() -> void:
 	_coyote_left = 0.0
 	_push_left = 0.0
 	_hurt_anim_left = 0.0
+	_last_wall_normal_x = 0.0
+	_wall_coyote_left = 0.0
+	_wall_coyote_normal_x = 0.0
 	_air_dashes_left = air_dashes
 	pogoed.emit()
 
