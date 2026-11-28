@@ -76,6 +76,7 @@ func try_reflect() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	delta *= Blessings.world_time_scale  # Stillness slows the orbs too
 	_age += delta
 	var expired: bool = not _relentless and not _reflected and _age > BLUE_LIFETIME
 	if _spent or not is_instance_valid(_boss) or expired:

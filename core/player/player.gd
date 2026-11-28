@@ -118,6 +118,8 @@ const ANIM_TURN: StringName = &"turn"
 @export var dash_buffer_time: float = 0.10
 ## When true, hits are ignored during the dash.
 @export var dash_invulnerable: bool = false
+## False with the Boss Weapon blessing: the down attack (attack_down, C) is gone.
+@export var down_attack_enabled: bool = true
 ## Seconds between the fading copies of Visual left behind while dashing (0 = none).
 @export var dash_afterimage_interval: float = 0.035
 @export var dash_afterimage_fade: float = 0.2
@@ -218,6 +220,7 @@ func _ready() -> void:
 	_health.changed.connect(_on_health_changed)
 	_health.died.connect(_on_health_died)
 	set_attack_damage(attack_damage)
+	_apply_blessings()
 	_side_shape.disabled = true
 	_down_shape.disabled = true
 	_apply_facing()
@@ -261,7 +264,7 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed(&"attack"):
 			_attack_buffer_left = attack_buffer_time
 			_attack_request_down = false
-		if Input.is_action_just_pressed(&"attack_down"):
+		if down_attack_enabled and Input.is_action_just_pressed(&"attack_down"):
 			_attack_buffer_left = attack_buffer_time
 			_attack_request_down = true
 		if Input.is_action_just_pressed(&"dash"):
@@ -284,6 +287,21 @@ func _play_footstep() -> void:
 	_last_step_msec = now
 	_footstep_sfx.pitch_scale = randf_range(0.95, 1.05)
 	_footstep_sfx.play()
+
+
+## Vesper's blessings that change Ori in every level (see Blessings): longer reach,
+## no harm while dashing, and no down attack with the Boss Weapon.
+func _apply_blessings() -> void:
+	var reach: float = Blessings.reach_scale()
+	if reach != 1.0:
+		_side_hitbox.scale = Vector2.ONE * reach
+		_down_hitbox.scale = Vector2.ONE * reach
+		side_slash_radius *= reach
+		side_slash_thickness *= reach
+		side_slash_offset *= reach
+	if Blessings.has(Blessings.Id.IMMORTAL_FLASH):
+		dash_invulnerable = true
+	down_attack_enabled = not Blessings.has(Blessings.Id.BOSS_WEAPON)
 
 
 ## Movement and cameras update in _physics_process. At 60 ticks on a 74/144 Hz screen,

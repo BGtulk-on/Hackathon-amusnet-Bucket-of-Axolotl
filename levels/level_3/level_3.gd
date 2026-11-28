@@ -4,7 +4,6 @@ signal cleared
 
 const ORI: PackedScene = preload("res://core/player/player.tscn")
 const DEATH_SCREEN: PackedScene = preload("res://levels/common/death_screen.tscn")
-const VOID_MUSIC: AudioStream = preload("res://assets/music/three_note_descent.mp3")
 const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
 const CaveRoof = preload("res://levels/level_3/cave_roof.gd")
 const StoneFormation = preload("res://levels/level_3/stone_formation.gd")
@@ -41,7 +40,8 @@ const CEILING_TRAPS: Array[Vector3] = [
 	Vector3(91, 4, 0.82), Vector3(95.5, 4, 1.32), Vector3(100.5, 5, 1.09),
 	Vector3(14.3, 1, 1.38), Vector3(11.5, 1, 0.87), Vector3(46.4, 5, 0.96),
 ]
-const FLOOR_TRAPS: Array[Vector2] = [Vector2(25.5, 12), Vector2(46.5, 12), Vector2(71.5, 12)]
+# (The trap that sat at 25.5 on the long platform under four ceiling spikes is gone.)
+const FLOOR_TRAPS: Array[Vector2] = [Vector2(46.5, 12), Vector2(71.5, 12)]
 const POGO_CRYSTALS: Array[Vector2] = [Vector2(2004, 418), Vector2(1228, 418)]
 const LEVEL_4_SCENE_PATH: String = "res://levels/room_4/parkour_level_4.tscn"
 ## Falling into the void: Vesper catches the hero and sends him back to Level 1.
@@ -61,8 +61,8 @@ const BUTTERFLY_ROUTE: PackedVector2Array = [
 	Vector2(384, 296), Vector2(375, 244), Vector2(380, 174), Vector2(358, 140),
 	Vector2(296, 131), Vector2(209, 113), Vector2(140, 91), Vector2(96, 78), Vector2(60, 80),
 ]
-## Glow mushrooms on the drawn spots: platform tops, the exit ledge, and one growing
-## out of the right face of the short wall at x = 320.
+## Glow mushrooms on the drawn spots: platform tops, the exit ledge, and one on a rock
+## ledge by the short wall at x = 320, leaning away from it.
 const GLOW_MUSHROOMS: Array[Dictionary] = [
 	{"pos": Vector2(3040, 352), "scale_mul": 0.9},
 	{"pos": Vector2(2705, 416), "scale_mul": 1.05, "flip": true},
@@ -72,7 +72,7 @@ const GLOW_MUSHROOMS: Array[Dictionary] = [
 	{"pos": Vector2(1000, 384), "scale_mul": 0.95, "flip": true},
 	{"pos": Vector2(685, 384), "scale_mul": 1.0},
 	{"pos": Vector2(430, 384), "scale_mul": 0.9, "flip": true},
-	{"pos": Vector2(320, 223), "rot": PI * 0.5, "scale_mul": 0.85},
+	{"pos": Vector2(332, 223), "rot": 0.3, "scale_mul": 0.85},
 	{"pos": Vector2(100, 128), "scale_mul": 0.9},
 ]
 
@@ -83,9 +83,6 @@ var _camera: Camera2D
 var _hint: Label
 var _hud: CanvasLayer
 var _death_screen: CaveDeathScreen
-var _void_music: AudioStreamPlayer
-var _void_music_fade: Tween
-var _in_void: bool = false
 var _flow: Node
 var _finished: bool = false
 var _trail: ButterflyTrail
@@ -97,8 +94,8 @@ func _ready() -> void:
 	if game_flow != null and game_flow.get("current_step") != null:
 		_flow = game_flow
 	_add_backdrop()
-	# Pitch black like Room 1 and Level 2: only the hero, the butterfly, the mushrooms
-	# and the hazards that glow can be seen.
+	_add_cave_dressing()
+	# The ceiling seeps light the stone and vines. The guide lights the route below.
 	var darkness: CanvasModulate = CanvasModulate.new()
 	darkness.name = &"DarknessModulate"
 	darkness.color = Color.BLACK
@@ -106,10 +103,6 @@ func _ready() -> void:
 	_build_terrain()
 	_build_hud()
 	_build_death_screen()
-	_void_music = AudioStreamPlayer.new()
-	_void_music.name = &"VoidMusic"
-	_void_music.stream = VOID_MUSIC
-	add_child(_void_music)
 	_player = ORI.instantiate() as Player
 	_player.position = spawn_position
 	_player.dash_invulnerable = true
@@ -165,22 +158,6 @@ func _physics_process(_delta: float) -> void:
 	if _player.position.y >= VOID_DEATH_Y:
 		_rescue_from_void()
 		return
-	_update_void_music(_player.position.y >= VOID_MIST_Y)
-
-
-func _update_void_music(in_void: bool) -> void:
-	if in_void == _in_void:
-		return
-	_in_void = in_void
-	if _void_music_fade != null:
-		_void_music_fade.kill()
-	if in_void:
-		_void_music.volume_db = -9.0
-		_void_music.play()
-	else:
-		_void_music_fade = create_tween()
-		_void_music_fade.tween_property(_void_music, "volume_db", -48.0, 0.24)
-		_void_music_fade.tween_callback(_void_music.stop)
 
 
 func _add_backdrop() -> void:
@@ -201,6 +178,39 @@ func _add_backdrop() -> void:
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	backdrop.material = material_override
 	add_child(backdrop)
+
+
+func _add_cave_dressing() -> void:
+	var detail: CaveDressing = CaveDressing.new()
+	detail.roots = [
+		Rect2(151, 29, 94, 87), Rect2(481, 29, 84, 90),
+		Rect2(785, 253, 73, 96), Rect2(961, 157, 86, 88),
+		Rect2(1177, 157, 96, 113), Rect2(1356, 157, 72, 78),
+		Rect2(1513, 157, 70, 76), Rect2(1813, 157, 103, 105),
+		Rect2(1961, 157, 78, 74), Rect2(2318, 157, 114, 98),
+		Rect2(2530, 157, 75, 78), Rect2(2684, 29, 101, 94),
+		Rect2(2926, 125, 110, 101), Rect2(3202, 157, 96, 74),
+		Rect2(3356, 157, 68, 77),
+	]
+	detail.moss = [
+		Rect2(40, 116, 65, 15), Rect2(113, 116, 15, 13),
+		Rect2(420, 369, 50, 18), Rect2(555, 371, 48, 16),
+		Rect2(690, 368, 80, 20), Rect2(878, 371, 43, 16),
+		Rect2(943, 370, 61, 17), Rect2(1444, 371, 29, 16),
+		Rect2(1544, 337, 89, 19), Rect2(1724, 367, 61, 21),
+		Rect2(2212, 370, 43, 17), Rect2(2413, 401, 78, 19),
+		Rect2(2602, 398, 90, 22), Rect2(2731, 402, 72, 18),
+		Rect2(2887, 403, 42, 17), Rect2(3017, 339, 74, 17),
+		Rect2(3179, 369, 72, 18), Rect2(3337, 400, 94, 20),
+	]
+	detail.plant_tint = Color("#b3c392", 0.86)
+	add_child(detail)
+	detail.material = null
+	var springs: Array[Vector2] = [
+		Vector2(521, 32), Vector2(820, 256), Vector2(1225, 160),
+		Vector2(1864, 160), Vector2(2400, 160), Vector2(2970, 128),
+	]
+	CaveSeepage.add_drips(detail, springs, -20, -4)
 
 
 func _add_camera() -> void:
@@ -299,8 +309,10 @@ func _add_pogo_crystal(point: Vector2) -> void:
 	crystal.collision_mask = 0
 	crystal.monitoring = false
 	crystal.pogo_able = true
-	var slash_target: CollisionShape2D = _rectangle_collider(Vector2(34, 44))
-	slash_target.position.y = 11
+	# The down-slash target is much bigger than the stone's tip so the pogo is easy to
+	# hit; the art is unchanged.
+	var slash_target: CollisionShape2D = _rectangle_collider(Vector2(84, 90))
+	slash_target.position.y = 12
 	crystal.add_child(slash_target)
 	var contact: Hitbox = Hitbox.new()
 	contact.collision_layer = 0
@@ -352,10 +364,11 @@ func _on_exit_entered(body: Node2D) -> void:
 	if body != _player or _finished or _player.is_dead():
 		return
 	_finished = true
-	_update_void_music(false)
 	_player.set_controls_enabled(false)
 	# Room 1's white flash from the butterfly, then on to Level 4.
 	await _trail.play_flash()
+	# The white holds while Vesper offers her blessing.
+	await BlessingMenu.ask(self, 3)
 	if _flow != null:
 		_flow.call_deferred(&"advance")
 	elif cleared.get_connections().is_empty():
@@ -377,7 +390,6 @@ func _rescue_from_void() -> void:
 func _on_player_died() -> void:
 	_finished = true
 	_hud.hide()
-	_update_void_music(false)
 	LevelDeath.flash_to_rescue(self, _player, "res://levels/level_3/hit_rescue.tscn")
 
 

@@ -21,13 +21,13 @@ const BUTTERFLY_ROUTE: PackedVector2Array = [
 	Vector2(531, 184), Vector2(452, 171), Vector2(373, 134), Vector2(268, 157),
 	Vector2(189, 144), Vector2(149, 131), Vector2(129, 111), Vector2(120, 82),
 ]
-## Glow mushrooms the butterfly lights as it passes. The rotated one grows out of the
-## pillar's right face.
+## Glow mushrooms the butterfly lights as it passes. The tilted one stands on a rock
+## ledge by the pillar's right face.
 const GLOW_MUSHROOMS: Array[Dictionary] = [
 	{"pos": Vector2(499, 610), "scale_mul": 0.95},
 	{"pos": Vector2(936, 560), "scale_mul": 1.05, "flip": true},
 	{"pos": Vector2(1035, 445), "scale_mul": 0.85},
-	{"pos": Vector2(890, 256), "rot": PI * 0.5, "scale_mul": 0.85},
+	{"pos": Vector2(902, 256), "rot": 0.3, "scale_mul": 0.85},
 	{"pos": Vector2(1004, 210), "scale_mul": 0.9, "flip": true},
 	{"pos": Vector2(567, 260), "scale_mul": 1.0},
 ]
@@ -82,7 +82,7 @@ func _ready() -> void:
 		_active_flow = flow
 	_add_background()
 	_add_cave_dressing()
-	# Room 1's darkness: only the player, the butterfly and the mushrooms give light.
+	# The player and the guide provide the main light, with a few dim pools at the seeps.
 	var darkness: CanvasModulate = CanvasModulate.new()
 	darkness.name = &"DarknessModulate"
 	darkness.color = Color.BLACK
@@ -177,17 +177,30 @@ func _add_background() -> void:
 
 
 func _add_cave_dressing() -> void:
-	# Only hanging roots: no pillars, rocks or grass in this room.
 	var detail: CaveDressing = CaveDressing.new()
 	detail.roots = [
-		Rect2(107, 60, 104, 118), Rect2(304, 60, 120, 163),
-		Rect2(478, 60, 118, 162), Rect2(681, 60, 105, 112),
-		Rect2(828, 60, 96, 89), Rect2(1118, 60, 71, 110),
-		Rect2(144, 360, 120, 141), Rect2(384, 360, 92, 108),
-		Rect2(580, 360, 109, 132), Rect2(754, 360, 90, 87),
+		Rect2(107, 57, 104, 118), Rect2(304, 57, 120, 163),
+		Rect2(478, 57, 118, 162), Rect2(681, 57, 105, 112),
+		Rect2(828, 57, 96, 89), Rect2(986, 57, 70, 83),
+		Rect2(1118, 57, 71, 110), Rect2(144, 356, 120, 141),
+		Rect2(275, 355, 55, 71), Rect2(384, 356, 92, 108),
+		Rect2(503, 355, 74, 92), Rect2(580, 356, 109, 132),
+		Rect2(745, 356, 90, 87), Rect2(1002, 455, 57, 67),
 	]
+	detail.moss = [
+		Rect2(126, 646, 83, 20), Rect2(255, 648, 91, 17),
+		Rect2(421, 597, 63, 18), Rect2(510, 595, 101, 21),
+		Rect2(711, 547, 75, 18), Rect2(861, 546, 93, 19),
+		Rect2(1004, 549, 52, 15), Rect2(1105, 543, 72, 20),
+		Rect2(996, 432, 46, 16), Rect2(976, 312, 48, 17),
+		Rect2(1009, 196, 45, 18), Rect2(530, 245, 59, 19),
+		Rect2(374, 246, 81, 18), Rect2(173, 196, 78, 17),
+	]
+	detail.plant_tint = Color("#b3c392", 0.86)
 	add_child(detail)
-	detail.material = null  # let the darkness and lights shade the roots, as in Room 1
+	detail.material = null
+	var springs: Array[Vector2] = [Vector2(314, 360), Vector2(792, 360), Vector2(1124, 60)]
+	CaveSeepage.add_drips(detail, springs, -10, 0)
 
 
 func _build_stone() -> void:
@@ -252,6 +265,8 @@ func _on_exit_entered(body: Node2D) -> void:
 	_finish("")
 	# Room 1's white flash from the butterfly, then on to Level 3.
 	await _trail.play_flash()
+	# The white holds while Vesper offers her blessing.
+	await BlessingMenu.ask(self, 2)
 	if _active_flow != null:
 		_active_flow.call_deferred(&"advance")
 	elif cleared.get_connections().is_empty():

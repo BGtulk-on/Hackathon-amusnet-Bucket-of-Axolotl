@@ -3,7 +3,6 @@ extends "res://levels/common/platform_level.gd"
 signal cleared
 
 const DEATH_SCREEN: PackedScene = preload("res://levels/common/death_screen.tscn")
-const VOID_MUSIC: AudioStream = preload("res://assets/music/three_note_descent.mp3")
 const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
 const CaveRoof = preload("res://levels/level_3/cave_roof.gd")
 const VOID_MIST_Y: float = 1400.0
@@ -35,13 +34,13 @@ const BUTTERFLY_ROUTE: PackedVector2Array = [
 	Vector2(928, 105), Vector2(960, 90), Vector2(1010, 88), Vector2(1045, 98),
 	Vector2(1065, 118),
 ]
-## Glow mushrooms on the drawn spots (surfaces read from the terrain). Two grow out of
-## wall faces; "ride" ones move with that moving platform.
+## Glow mushrooms on the drawn spots (surfaces read from the terrain). Two stand on rock
+## ledges by the walls, leaning away from them; "ride" ones move with that moving platform.
 const GLOW_MUSHROOMS: Array[Dictionary] = [
-	{"pos": Vector2(762, 310), "rot": -PI * 0.5, "scale_mul": 0.85},
+	{"pos": Vector2(750, 310), "rot": -0.3, "scale_mul": 0.85},
 	{"pos": Vector2(497, 440), "scale_mul": 0.9},
 	{"pos": Vector2(385, 480), "scale_mul": 1.0, "flip": true},
-	{"pos": Vector2(160, 278), "rot": PI * 0.5, "scale_mul": 0.85},
+	{"pos": Vector2(172, 278), "rot": 0.3, "scale_mul": 0.85},
 	{"pos": Vector2(190, 1000), "scale_mul": 0.95},
 	{"pos": Vector2(420, 880), "scale_mul": 0.9, "flip": true, "ride": ^"DescentShuttle"},
 	{"pos": Vector2(603, 1040), "scale_mul": 1.0},
@@ -55,7 +54,6 @@ const GLOW_MUSHROOMS: Array[Dictionary] = [
 @onready var _guide_route: Node2D = $World/Guide/Route
 
 var _death_screen: CaveDeathScreen
-var _void_music: AudioStreamPlayer
 var _trail: ButterflyTrail
 var _arms: Array[WallArm] = []
 var _spikes: Array[FallingSpike] = []
@@ -67,8 +65,7 @@ func _ready() -> void:
 	super()
 	# Hearts carried over from the earlier levels (full hearts when run alone).
 	HeartHud.attach(self, _player)
-	# Pitch black like the earlier levels: only the hero, the butterfly, the mushrooms
-	# and the hazards that glow can be seen.
+	# The guide lights the route through the dark shafts and past the ceiling seeps.
 	var darkness: CanvasModulate = CanvasModulate.new()
 	darkness.name = &"DarknessModulate"
 	darkness.color = Color.BLACK
@@ -79,11 +76,8 @@ func _ready() -> void:
 	_make_platform(&"ChasmShuttle", Vector2i(20, 32), Vector2i(2, 1), Vector2(56, 0), ^"NMushroom")
 	_make_platform(&"EastLift", Vector2i(27, 17), Vector2i(2, 1), Vector2(0, -48), ^"R2Mushroom")
 	_build_ceiling()
+	_add_cave_dressing()
 	_build_death_screen()
-	_void_music = AudioStreamPlayer.new()
-	_void_music.stream = VOID_MUSIC
-	_void_music.volume_db = -9.0
-	add_child(_void_music)
 	for spike: Node in find_children("*", "Node2D", true, false):
 		if spike.scene_file_path == "res://levels/obstacles/floor_spike.tscn":
 			# Barely visible in the dark; the purple glow on its tips shows where it is.
@@ -169,6 +163,39 @@ func _style_backdrop() -> void:
 	backdrop.material = material
 
 
+func _add_cave_dressing() -> void:
+	# These use the same level coordinates as the butterfly route and the ceiling.
+	var detail: CaveDressing = CaveDressing.new()
+	detail.roots = [
+		Rect2(76, 37, 90, 78), Rect2(260, 37, 101, 101),
+		Rect2(566, 37, 87, 82), Rect2(897, 37, 72, 80),
+		Rect2(1247, 37, 112, 108), Rect2(1035, 237, 107, 108),
+		Rect2(164, 397, 67, 105), Rect2(371, 517, 61, 67),
+		Rect2(267, 717, 108, 107), Rect2(460, 717, 50, 68),
+		Rect2(680, 677, 93, 123), Rect2(792, 677, 45, 74),
+		Rect2(1138, 957, 97, 116), Rect2(1289, 837, 61, 77),
+		Rect2(1127, 1197, 65, 94),
+	]
+	detail.moss = [
+		Rect2(498, 147, 75, 17), Rect2(970, 188, 88, 16),
+		Rect2(1106, 187, 74, 17), Rect2(1254, 307, 72, 17),
+		Rect2(169, 348, 61, 16), Rect2(370, 467, 64, 17),
+		Rect2(1290, 546, 61, 17),
+		Rect2(1290, 786, 64, 18), Rect2(1151, 904, 68, 20),
+		Rect2(55, 984, 66, 20), Rect2(157, 986, 72, 18),
+		Rect2(569, 1025, 66, 19), Rect2(1328, 1026, 61, 17),
+		Rect2(1129, 1146, 65, 17),
+	]
+	detail.plant_tint = Color("#b3c392", 0.86)
+	add_child(detail)
+	detail.material = null
+	var springs: Array[Vector2] = [
+		Vector2(312, 40), Vector2(1082, 240), Vector2(195, 400),
+		Vector2(328, 720), Vector2(728, 680), Vector2(1190, 960),
+	]
+	CaveSeepage.add_drips(detail, springs, -11, 0)
+
+
 func _build_ceiling() -> void:
 	var tile_width: int = roundi(float(_terrain.tile_set.tile_size.x) * _terrain.global_scale.x)
 	var occupied: Dictionary[Vector2i, bool] = {}
@@ -200,11 +227,6 @@ func _build_ceiling() -> void:
 	roof.z_index = -4
 	roof.set_terrain(occupied, tile_width, _terrain.get_used_rect().size.x, trap_mounts)
 	add_child(roof)  # shaded: the ceiling stays dark until a light reaches it
-
-
-func _physics_process(_delta: float) -> void:
-	if not _completed and not _player.is_dead() and _player.position.y >= VOID_MIST_Y and not _void_music.playing:
-		_void_music.play()
 
 
 func _make_platform(platform_name: StringName, first_cell: Vector2i, cells: Vector2i,
@@ -282,6 +304,8 @@ func _on_goal_body_entered(body: Node2D) -> void:
 	_player.set_controls_enabled(false)
 	# Room 1's white flash from the butterfly, then on to the boss fight.
 	await _trail.play_flash()
+	# The white holds while Vesper offers her blessing.
+	await BlessingMenu.ask(self, 4)
 	var flow: Node = get_node_or_null(^"/root/GameFlow")
 	if flow != null and flow.has_method(&"advance") and flow.get("current_step") != null:
 		flow.call_deferred(&"advance")

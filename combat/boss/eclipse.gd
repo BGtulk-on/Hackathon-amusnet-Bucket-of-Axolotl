@@ -106,6 +106,9 @@ const CONTACT_OUTLINE: Array[Vector2] = [
 
 var current_health: int
 var direct_damage_scale: float = 1.0
+## Multiplies the damage a reflected orb deals (the final fight counts health in
+## larger units, see Blessings.BOSS_HEALTH).
+var damage_unit: int = 1
 var _direct_damage_remainder: float = 0.0
 var _phase: Phase = Phase.INTRO
 var _remaining: float = 0.0
@@ -286,6 +289,12 @@ func is_delayed_cast() -> bool:
 	return _attack == Attack.DELAYED_ORB
 
 
+## Damage from outside the fight's rules (Echo's falling stones): lands even when
+## the boss is not open to hits.
+func deal_damage(amount: int) -> void:
+	_apply_damage(amount)
+
+
 func crown_position() -> Vector2:
 	return to_global(CROWN)
 
@@ -295,11 +304,16 @@ func receive_return(orb: CinderOrb) -> void:
 		return
 	_orb = null
 	_open_window(Phase.STAGGERED, 2.25)
-	_apply_damage(4 if _has_spear else 3)
+	_apply_damage((4 if _has_spear else 3) * damage_unit)
 	_emit_event(&"camera_shake_requested", [7.0, 0.2])
 
 
 func _physics_process(delta: float) -> void:
+	# Stillness (a blessing) slows the boss's world; the player keeps full speed.
+	delta *= Blessings.world_time_scale
+	for sprite: AnimatedSprite2D in [_body, _cast_ball, _steal_hand]:
+		if is_instance_valid(sprite):
+			sprite.speed_scale = Blessings.world_time_scale
 	_clock += delta
 	_hurt_flash = maxf(0.0, _hurt_flash - delta)
 	queue_redraw()

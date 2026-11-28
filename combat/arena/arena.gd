@@ -417,7 +417,8 @@ func _setup_ori(ori: Player) -> void:
 	ori.dash_invulnerable = true
 	ori.player_light_enabled = false
 	var hp: Health = ori.get_node("Health")
-	hp.max_health = 6
+	# Three hearts, or as many as the run's blessings give.
+	hp.max_health = 6 if opening_trial else Blessings.max_hearts() * 2
 	var interaction: InputEventKey = InputEventKey.new()
 	interaction.physical_keycode = KEY_G
 	if not InputMap.has_action(&"interact"):
@@ -457,6 +458,17 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _apply_consequences() -> void:
+	if difficulty == Difficulty.CATACLYSM and not opening_trial:
+		# The final fight counts in larger units: 1000 health, an ordinary hit 50 (more
+		# or less with blessings), a reflected orb 25x its old damage.
+		_boss.configure(has_spear, Blessings.BOSS_HEALTH)
+		_boss.hit_damage = 1
+		_boss.direct_damage_scale = Blessings.boss_hit()
+		_boss.damage_unit = roundi(Blessings.BASE_HIT / 2.0)
+		var powers: BlessingPowers = BlessingPowers.new()
+		powers.setup(self, _boss, _player)
+		add_child(powers)
+		return
 	_boss.configure(has_spear, boss_health)
 
 
@@ -469,6 +481,7 @@ func _physics_process(delta: float) -> void:
 			_boss.start_intro()
 	if difficulty != Difficulty.CATACLYSM:
 		return
+	delta *= Blessings.world_time_scale  # Stillness slows the collapse too
 	if _debris_time > 0.0:
 		_debris_time = maxf(0.0, _debris_time - delta)
 		queue_redraw()
