@@ -473,34 +473,14 @@ func _on_player_health(current: int, maximum: int) -> void:
 	_player_hp.value = current
 
 
+## The fight shows no hints about upcoming attacks or openings. The status line stays free for
+## end-of-fight messages; a stagger still flashes at the crown as hit feedback.
 func _on_phase_changed(phase: int) -> void:
 	if _finished:
 		return
-	match phase:
-		Eclipse.Phase.JAB_WINDUP:
-			_status.text = "Two thrusts incoming" if _boss.has_follow_up() else "Dodge the marked line"
-		Eclipse.Phase.FEINT:
-			_status.text = "Feint · watch for the real line"
-		Eclipse.Phase.ECHO_WINDUP:
-			_status.text = "Dodge the second thrust"
-		Eclipse.Phase.FAULT_WINDUP:
-			_status.text = "Step out of the marked column"
-		Eclipse.Phase.RIFT_WINDUP, Eclipse.Phase.RIFT:
-			_status.text = "Rift Rain · dodge the summoned tentacles"
-		Eclipse.Phase.SWEEP_WINDUP, Eclipse.Phase.SWEEP:
-			_status.text = "Crosslash · stay low under the sweep"
-		Eclipse.Phase.RECOVER:
-			_status.text = "%s exposed" % _boss.weak_point_name()
-		Eclipse.Phase.CAST, Eclipse.Phase.ORB:
-			if _boss.is_delayed_cast():
-				_status.text = "Delayed orb · strike while it charges or on approach"
-			else:
-				_status.text = "Strike the orb to send it back"
-		Eclipse.Phase.STAGGERED:
-			_status.text = "Staggered · %s exposed" % _boss.weak_point_name().to_lower()
-			CombatBurst.spawn(self, _boss.crown_position(), Color("#ffd591"), 94.0 * _layout_scale, 0.72)
-		_:
-			_status.text = ""
+	_status.text = ""
+	if phase == Eclipse.Phase.STAGGERED:
+		CombatBurst.spawn(self, _boss.crown_position(), Color("#ffd591"), 94.0 * _layout_scale, 0.72)
 
 
 func _on_echo_changed(charged: bool) -> void:

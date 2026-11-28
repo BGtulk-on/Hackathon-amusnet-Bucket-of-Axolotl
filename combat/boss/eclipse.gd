@@ -51,7 +51,6 @@ const FAULT_LOCK_TIME: float = 0.63
 const FLOOR_ARM_FRAME_TIME: float = 0.1
 # Painted orb centres in the cast frames, in boss space (Body: 1.85x scale, offset (-3, -128)).
 const CAST_HAND: Vector2 = Vector2(94, -408)
-const RIFT_TIP: Vector2 = Vector2(104, -398)
 # The painted ball is thrown from the hand to the orb's launch point over the end of CAST.
 const CAST_DROP: float = 0.22
 const CAST_BALL_SCALE: Array[float] = [1.5, 1.44]
@@ -72,12 +71,7 @@ const WHIP_HOLD: Array[int] = [5, 6, 7, 8]
 const WHIP_RETRACTED: int = 10
 const FALLEN_TINT: Color = Color(0.42, 0.38, 0.47)
 const INK: Color = Color("#181424")
-const AMBER: Color = Color("#ffb76b")
-const CYAN: Color = Color("#82e4ff")
-const VIOLET: Color = Color("#d9a0ff")
-const CRIMSON: Color = Color("#ff7e84")
 const RIFT_COLOR: Color = Color("#eea7fb")
-const SWEEP_COLOR: Color = Color("#ff9f5f")
 const RIFT_BEAT: float = 0.57
 const SWEEP_BEAT: float = 0.85
 const PATTERN_ACTIVE: float = 0.19
@@ -854,13 +848,11 @@ func _sweep_active() -> bool:
 	return _duration - _remaining - _strike_index * SWEEP_BEAT < PATTERN_ACTIVE
 
 
-## Plays the floor arm in step with Fault: ground glow in the lock window, the rise while the
-## column hits, then the retraction during the recovery.
+## Plays the floor arm in step with Fault: the rise while the column hits, then the retraction
+## during the recovery. There is no warning glow beforehand.
 func _update_floor_arm() -> void:
 	var frame: int = -1
-	if _phase == Phase.FAULT_WINDUP and _remaining <= FAULT_LOCK_TIME:
-		frame = 0 if _remaining > FAULT_LOCK_TIME * 0.5 else 1
-	elif _phase == Phase.FAULT:
+	if _phase == Phase.FAULT:
 		frame = mini(2 + floori((1.0 - _remaining / maxf(_duration, 0.001)) * 4.0), 5)
 	elif _phase == Phase.RECOVER and _attack == Attack.FAULT:
 		frame = 6 + floori((_duration - _remaining) / FLOOR_ARM_FRAME_TIME)
@@ -870,69 +862,14 @@ func _update_floor_arm() -> void:
 		_floor_arm.frame = frame
 
 
+## Eclipse draws no tells or hit markers: the painted animation is the only cue. What remains is
+## an attack itself, the spectral tentacles of Rift Rain.
 func _draw() -> void:
-	var fallen: bool = _phase == Phase.DEFEATED
-	if is_crown_open():
-		var glow: Color = Color("#ffdc86").lerp(Color.WHITE, _hurt_flash / 0.18)
-		draw_arc(CROWN, 36.0 + sin(_clock * 11.0) * 3.0, 0.0, TAU, 40, glow, 2.0, true)
-	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP, Phase.JAB, Phase.FAULT_WINDUP, Phase.FAULT]:
-		var jab_tip: Vector2 = _tentacle_pose()[2]
-		var fault: bool = _phase in [Phase.FAULT_WINDUP, Phase.FAULT]
-		var claw_color: Color = CRIMSON if fault else _jab_color()
-		if _phase == Phase.JAB:
-			draw_line(JAB_ROOT, jab_tip, Color(claw_color, 0.30), JAB_WIDTH, true)
-		draw_circle(jab_tip, 13.0, Color(claw_color, 0.40), true, -1.0, true)
-		if _phase == Phase.JAB_WINDUP and _echo_pending:
-			draw_arc(jab_tip, 16.0, 0.0, TAU, 24, claw_color, 2.0, true)
-			draw_arc(jab_tip, 23.0, 0.0, TAU, 24, claw_color, 2.0, true)
-	elif _phase == Phase.CAST and _remaining > CAST_DROP:
-		var progress: float = 1.0 - _remaining / _duration
-		var charge: Color = VIOLET if is_delayed_cast() else CYAN
-		draw_arc(CAST_HAND, 52.0 - 18.0 * progress, 0.0, TAU, 42, charge, 2.0, true)
-		if is_delayed_cast():
-			draw_arc(CAST_HAND, 60.0, 0.0, TAU, 42, charge, 2.0, true)
-	if _phase in [Phase.JAB_WINDUP, Phase.ECHO_WINDUP, Phase.FEINT]:
-		_draw_jab_tell()
-	elif _phase in [Phase.FAULT_WINDUP, Phase.FAULT]:
-		_draw_fault()
-	elif _phase in [Phase.RIFT_WINDUP, Phase.RIFT, Phase.SWEEP_WINDUP, Phase.SWEEP]:
-		_draw_pattern()
-	if challenge_mode and not fallen:
-		for side: float in [-1.0, 1.0]:
-			var edge: PackedVector2Array = PackedVector2Array()
-			for index: int in range(4):
-				var point: Vector2 = CONTACT_OUTLINE[index]
-				edge.append(Vector2(absf(point.x) * side, point.y))
-			draw_polyline(edge, Color(CRIMSON, 0.28), 2.0, true)
-	if challenge_mode and _weak_point != WeakPoint.NONE:
-		_draw_weak_point()
-	if _strained_limb != 0:
-		var scar: Vector2 = Vector2(118 * _strained_limb, -65)
-		draw_line(scar - Vector2(9, 9), scar + Vector2(9, 9), CRIMSON, 3.0, true)
-		draw_line(scar + Vector2(-9, 9), scar + Vector2(9, -9), CRIMSON, 3.0, true)
-
-
-func _draw_weak_point() -> void:
-	var point: Vector2 = WEAK_POINT_POSITIONS[_weak_point]
-	var radius: float = WEAK_POINT_RADIUS[_weak_point]
-	var open: bool = is_weak_point_open()
-	var color: Color = Color("#ffe29d") if open else Color("#d0b5a5")
-	if _weak_point_spent:
-		draw_arc(point, radius * 0.64, 0.15, PI * 0.9, 18, Color(color, 0.45), 2.0, true)
+	if _phase != Phase.RIFT or _strike_index < 0 or _strike_index >= _strikes.size():
 		return
-	if open:
-		var pulse: float = 2.0 + sin(_clock * 13.0) * 2.0
-		draw_circle(point, radius + pulse, Color(color, 0.18), true, -1.0, true)
-		draw_arc(point, radius, 0.0, TAU, 36, color, 3.0, true)
-		draw_circle(point, radius * 0.36, color, true, -1.0, true)
-		var remaining: float = _remaining / _duration
-		draw_arc(point, radius + 6.0, -PI / 2.0, -PI / 2.0 + TAU * remaining,
-			36, Color(color, 0.70), 2.0, true)
-	else:
-		for quadrant: int in range(4):
-			var angle: float = PI * 0.5 * quadrant + PI * 0.15
-			draw_arc(point, radius, angle, angle + PI * 0.18, 8, color, 2.0, true)
-		draw_circle(point, 4.0, color, true, -1.0, true)
+	var elapsed: float = _duration - _remaining - _strike_index * RIFT_BEAT
+	if elapsed < PATTERN_ACTIVE:
+		_draw_attack_paths(_pattern_paths(_strikes[_strike_index], elapsed), RIFT_COLOR, 24.0)
 
 
 ## Returns the jab limb's root, joint and tip, then the magic limb's root, joint and tip.
@@ -979,89 +916,6 @@ func _tentacle_pose() -> PackedVector2Array:
 				magic_tip = WEAK_POINT_POSITIONS[_weak_point]
 				magic_joint = Vector2(150, -150)
 	return PackedVector2Array([left_root, jab_joint, jab_tip, RIGHT_SHOULDER, magic_joint, magic_tip])
-
-
-func _jab_color() -> Color:
-	return VIOLET if _attack == Attack.DOUBLE_JAB else AMBER
-
-
-func _draw_jab_tell() -> void:
-	var color: Color = Color(_jab_color(), 0.92 if _remaining <= LOCK_TIME else 0.43)
-	if _phase == Phase.FEINT:
-		color = Color(VIOLET, 0.40)
-	var endpoint: Vector2 = JAB_ROOT + _direction * REACH
-	var wing: Vector2 = _direction.orthogonal() * 11.0
-	draw_line(JAB_ROOT, endpoint, Color(_jab_color(), 0.17), JAB_WIDTH, true)
-	draw_dashed_line(JAB_ROOT, endpoint, color, 3.0, 15.0, true, true)
-	_draw_chevron(endpoint, wing, color)
-	if _echo_pending:
-		_draw_chevron(endpoint - _direction * 25.0, wing, color)
-
-
-func _draw_chevron(point: Vector2, wing: Vector2, color: Color) -> void:
-	draw_line(point, point - _direction * 18.0 + wing, color, 3.0, true)
-	draw_line(point, point - _direction * 18.0 - wing, color, 3.0, true)
-
-
-func _draw_fault() -> void:
-	var start: Vector2 = Vector2(_fault_x - FAULT_HALF_WIDTH, -2.0)
-	var end: Vector2 = Vector2(_fault_x + FAULT_HALF_WIDTH, -2.0)
-	if _phase == Phase.FAULT_WINDUP:
-		var locked: bool = _remaining <= FAULT_LOCK_TIME
-		var color: Color = Color(CRIMSON, 0.95 if locked else 0.55)
-		draw_rect(Rect2(start.x, -16.0, FAULT_HALF_WIDTH * 2.0, 14.0),
-			Color(CRIMSON, 0.23 if locked else 0.12))
-		draw_line(start, end, color, 3.0, true)
-		for index: int in range(7):
-			var point: Vector2 = start.lerp(end, float(index) / 6.0)
-			draw_line(point, point + Vector2(7, -9), color, 2.0, true)
-		return
-	draw_rect(Rect2(start.x, -FAULT_HEIGHT, FAULT_HALF_WIDTH * 2.0, FAULT_HEIGHT),
-		Color(CRIMSON, 0.16))
-
-
-func _draw_pattern() -> void:
-	var rift: bool = _phase in [Phase.RIFT_WINDUP, Phase.RIFT]
-	var windup: bool = _phase in [Phase.RIFT_WINDUP, Phase.SWEEP_WINDUP]
-	var color: Color = RIFT_COLOR if rift else SWEEP_COLOR
-	var beat: float = RIFT_BEAT if rift else SWEEP_BEAT
-	var elapsed: float = _duration - _remaining
-	for index: int in range(_strikes.size()):
-		if not windup and index < _strike_index:
-			continue
-		var strike: Rect2 = _strikes[index]
-		var active: bool = not windup and index == _strike_index \
-			and elapsed - index * beat < PATTERN_ACTIVE
-		if not windup and index == _strike_index and not active:
-			continue
-		var opacity: float = 0.035 if active else (0.065 if index <= _strike_index + 1 else 0.025)
-		draw_rect(strike, Color(color, opacity))
-		draw_rect(strike, Color(color, minf(1.0, opacity * 3.5)), false, 2.0)
-		if rift:
-			var gate: Vector2 = Vector2(strike.get_center().x, strike.position.y + 6.0)
-			draw_arc(gate, strike.size.x * 0.43, 0.0, TAU, 30, color, 3.0, true)
-			if active or index == _strike_index + 1:
-				_draw_rift_tether(gate, color, active)
-			if active:
-				_draw_attack_paths(_pattern_paths(strike, elapsed - index * beat), RIFT_COLOR, 24.0)
-		elif not active and index == _strike_index + 1:
-			var lane: float = strike.get_center().y
-			draw_dashed_line(Vector2(strike.position.x, lane), Vector2(strike.end.x, lane),
-				Color(SWEEP_COLOR, 0.70), 3.0, 17.0, true, true)
-
-
-func _rift_cast_tip() -> Vector2:
-	return RIFT_TIP
-
-
-func _draw_rift_tether(gate: Vector2, color: Color, active: bool) -> void:
-	var tip: Vector2 = _rift_cast_tip()
-	var arch: Vector2 = Vector2(lerpf(tip.x, gate.x, 0.52), gate.y - 34.0)
-	var points: PackedVector2Array = PackedVector2Array()
-	for index: int in range(17):
-		var weight: float = float(index) / 16.0
-		points.append(tip.bezier_interpolate(arch, arch, gate, weight))
-	draw_polyline(points, Color(color, 0.68 if active else 0.37), 3.0, true)
 
 
 func _pattern_paths(strike: Rect2, elapsed: float) -> Array[PackedVector2Array]:

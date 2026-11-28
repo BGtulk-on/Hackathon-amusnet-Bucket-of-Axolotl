@@ -143,8 +143,5 @@ func _draw() -> void:
 	var color: Color = VIOLET if _delayed else Color("#82e4ff")
 	if _reflected:
 		color = Color("#ffcf70")
-	if is_charging():
-		var progress: float = _delay / DELAY
-		draw_arc(Vector2.ZERO, lerpf(20.0, 50.0, progress), 0.0, TAU, 42, color, 3.0, true)
 	var motion: Vector2 = to_local(_last_position).normalized()
 	draw_line(motion * 37.0, Vector2.ZERO, Color(color, 0.35), 10.0, true)
