@@ -33,20 +33,22 @@ func _draw() -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 628
 	for ledge: Rect2 in _ledges:
-		_draw_formations(ledge, rng, true)
-		_draw_formations(ledge, rng, false)
+		_draw_formations(ledge, rng, Vector2(0.31, 0.60), Vector2(8, 17))
+		_draw_formations(ledge, rng, Vector2(0.55, 1.02), Vector2(12, 27))
+		_draw_formations(ledge, rng, Vector2(0.82, 1.72), Vector2(19, 46))
 
 
-func _draw_formations(ledge: Rect2, rng: RandomNumberGenerator, recessed: bool) -> void:
+func _draw_formations(ledge: Rect2, rng: RandomNumberGenerator,
+		sizes: Vector2, spacing: Vector2) -> void:
 	var x: float = ledge.position.x + 12.0
 	while x < ledge.end.x - 8.0:
-		var size: float = rng.randf_range(0.48, 0.88) if recessed else rng.randf_range(0.74, 1.68)
+		var size: float = rng.randf_range(sizes.x, sizes.y)
 		var clearance: float = minf(x - ledge.position.x, ledge.end.x - x)
 		size = minf(size, clearance / 12.0)
 		var mount: Vector2 = Vector2(x, ledge.end.y)
 		if not _near_trap(mount, 12.0 * size):
 			StoneFormation.draw_stalactite(self, mount + Vector2(0, FallingSpike.MOUNT_OFFSET * size), size)
-		x += rng.randf_range(12.0, 30.0) if recessed else rng.randf_range(20.0, 50.0)
+		x += rng.randf_range(spacing.x, spacing.y)
 
 
 func _near_trap(mount: Vector2, clearance: float) -> bool:

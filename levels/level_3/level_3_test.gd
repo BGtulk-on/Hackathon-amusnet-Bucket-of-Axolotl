@@ -109,7 +109,7 @@ func _verify_spike() -> void:
 	_check(is_instance_valid(gap_spike) and gap_spike.get("_phase") == FallingSpike.Phase.WARNING,
 		"the spike over the gap detects Ori")
 	ori.respawn_at(Vector2(3408, 416))
-	await _frames(110)
+	await _frames(130)
 	_check(not is_instance_valid(gap_spike), "a spike over a gap falls out of the level")
 	room.queue_free()
 	await _frames(2)
@@ -136,21 +136,26 @@ func _verify_void() -> void:
 	room.set("_flow", flow)
 	var ori: Player = room.get("_player")
 	var health: Health = ori.get_node("Health")
+	var music: AudioStreamPlayer = room.get_node(^"VoidMusic") as AudioStreamPlayer
+	_check(not music.playing, "the void music stays silent above the mist")
 	ori.respawn_at(Vector2(2540, 529))
 	await _frames(18)
 	var camera: Camera2D = room.get("_camera")
 	_check(not ori.is_dead() and ori.position.y > 580.0 and camera.offset.y > 50.0,
 		"Ori keeps falling past the mist and the camera follows into the void")
+	_check(music.playing, "the void music starts during the descent")
 	var passed_old_bottom: bool = false
 	for frame: int in range(90):
 		if ori.is_dead():
 			break
-		if ori.position.y >= 900.0:
+		if ori.position.y >= 1000.0:
 			passed_old_bottom = true
 		await _frames(1)
 	_check(passed_old_bottom, "Ori is still alive past the previous void limit")
-	_check(ori.is_dead() and ori.position.y >= 1000.0 and health.current == 0,
+	_check(ori.is_dead() and ori.position.y >= 1200.0 and health.current == 0,
 		"the deeper void kills Ori on reaching its bottom")
+	await _frames(24)
+	_check(not music.playing, "the void music fades out after Ori dies")
 	var jump: InputEventAction = InputEventAction.new()
 	jump.action = &"jump"
 	jump.pressed = true

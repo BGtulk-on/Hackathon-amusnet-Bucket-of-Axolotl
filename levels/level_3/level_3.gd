@@ -3,6 +3,7 @@ extends Node2D
 signal cleared
 
 const ORI: PackedScene = preload("res://core/player/player.tscn")
+const VOID_MUSIC: AudioStream = preload("res://assets/music/three_note_descent.mp3")
 const CAVE_PANORAMA: Texture2D = preload("res://assets/environments/backdrops/abyss_cavern.webp")
 const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
 const CaveRoof = preload("res://levels/level_3/cave_roof.gd")
@@ -18,7 +19,7 @@ const CELL: int = 32
 const ROOM_WIDTH: int = 109
 const VIEW_HEIGHT: float = 720.0
 const VOID_MIST_Y: float = 528.0
-const VOID_DEATH_Y: float = 1000.0
+const VOID_DEATH_Y: float = 1200.0
 const CHASM_SCROLL: float = VOID_DEATH_Y - VOID_MIST_Y
 const BACKDROP_SIZE: Vector2 = Vector2(ROOM_WIDTH * CELL, VIEW_HEIGHT + CHASM_SCROLL)
 const EXIT: Vector2 = Vector2(76, 128)
@@ -53,6 +54,9 @@ var _player: Player
 var _camera: Camera2D
 var _hint: Label
 var _vitality: Label
+var _void_music: AudioStreamPlayer
+var _void_music_fade: Tween
+var _in_void: bool = false
 var _dust_texture: GradientTexture2D
 var _flow: Node
 var _finished: bool = false
@@ -66,6 +70,10 @@ func _ready() -> void:
 	CaveRoomEffects.add_ambient_light(self)
 	_build_terrain()
 	_build_hud()
+	_void_music = AudioStreamPlayer.new()
+	_void_music.name = &"VoidMusic"
+	_void_music.stream = VOID_MUSIC
+	add_child(_void_music)
 	_player = ORI.instantiate() as Player
 	_player.position = spawn_position
 	_player.dash_invulnerable = true
@@ -89,6 +97,8 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	_camera.position.x = _player.position.x
 	_camera.offset.y = clampf(_player.position.y - VOID_MIST_Y, 0.0, CHASM_SCROLL)
+	_update_void_music(not _finished and _player.position.y >= VOID_MIST_Y
+		and _player.position.y < VOID_DEATH_Y)
 	if not _finished and _player.position.y >= VOID_DEATH_Y:
 		_player.force_death()
 	if _finished:
@@ -97,6 +107,21 @@ func _physics_process(_delta: float) -> void:
 		_hint.text = "Wall-jump up the pillar, then strike the crystal seal"
 	elif _player.position.x < 2390.0:
 		_hint.text = "Down Slash above a crystal, then Dash from the bounce"
+
+
+func _update_void_music(in_void: bool) -> void:
+	if in_void == _in_void:
+		return
+	_in_void = in_void
+	if _void_music_fade != null:
+		_void_music_fade.kill()
+	if in_void:
+		_void_music.volume_db = -9.0
+		_void_music.play()
+	else:
+		_void_music_fade = create_tween()
+		_void_music_fade.tween_property(_void_music, "volume_db", -48.0, 0.24)
+		_void_music_fade.tween_callback(_void_music.stop)
 
 
 func _add_backdrop() -> void:
