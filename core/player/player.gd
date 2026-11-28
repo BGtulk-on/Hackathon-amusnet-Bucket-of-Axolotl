@@ -33,6 +33,7 @@ const ANIM_ATTACK_SIDE: StringName = &"attack_side"
 const ANIM_ATTACK_UP: StringName = &"attack_up"
 const ANIM_ATTACK_DOWN: StringName = &"attack_down"
 const ANIM_DASH: StringName = &"dash"
+const ANIM_HURT: StringName = &"hurt"
 
 @export_group("Movement")
 @export var speed: float = 320.0
@@ -134,6 +135,7 @@ const ANIM_DASH: StringName = &"dash"
 @export var art_faces_right: bool = true
 @export var cool_tint: Color = Color(1, 1, 1, 1)
 @export var warm_tint: Color = Color(1.0, 0.86, 0.68, 1)
+@export var down_attack_sprite_scale: float = 1.4
 
 ## 1 = right, -1 = left.
 var facing: float = 1.0
@@ -159,10 +161,12 @@ var _afterimage_left: float = 0.0
 ## Horizontal push that overrides input for a moment (hit recoil, hurt knockback).
 var _push_left: float = 0.0
 var _push_velocity_x: float = 0.0
+var _hurt_anim_left: float = 0.0
 var _current_kind: StringName = &""
 var _pogo_done: bool = false
 var _tint: Color = Color.WHITE
 var _sprite: AnimatedSprite2D
+var _base_sprite_scale: Vector2 = Vector2.ONE
 
 @onready var _visual: Node2D = $Visual
 @onready var _ears_anchor: Marker2D = $EarsAnchor
@@ -185,6 +189,7 @@ func _ready() -> void:
 	_tint = cool_tint
 	_sprite = _find_sprite()
 	if _sprite != null:
+		_base_sprite_scale = _sprite.scale
 		_sprite.frame_changed.connect(_on_sprite_frame_changed)
 	_side_hitbox.hit_landed.connect(_on_hit_landed.bind(KIND_SIDE))
 	_down_hitbox.hit_landed.connect(_on_hit_landed.bind(KIND_DOWN))
@@ -217,6 +222,7 @@ func _physics_process(delta: float) -> void:
 	_dash_buffer_left -= delta
 	_dash_cooldown_left -= delta
 	_push_left -= delta
+	_hurt_anim_left = maxf(_hurt_anim_left - delta, 0.0)
 	if _controls_enabled:
 		if Input.is_action_just_pressed(&"jump"):
 			_jump_buffer_left = jump_buffer_time
@@ -287,6 +293,7 @@ func respawn_at(spawn_position: Vector2) -> void:
 	_hurtbox.clear_invulnerability()
 	_hurtbox.make_invulnerable(respawn_invulnerable_time)
 	_push_left = 0.0
+	_hurt_anim_left = 0.0
 	_state_machine.set_physics_process(true)
 	_state_machine.transition_to(&"Idle")
 	reset_physics_interpolation()
@@ -443,6 +450,7 @@ func begin_dash() -> void:
 	update_facing()
 	_dash_direction = facing
 	_push_left = 0.0
+	_hurt_anim_left = 0.0
 	jump_cut_enabled = false
 	velocity = Vector2(_dash_direction * dash_speed, 0.0)
 	_afterimage_left = 0.0
@@ -521,6 +529,8 @@ func end_attack() -> void:
 ## restart = true starts it from the first frame even if it is already playing
 ## (back-to-back swings).
 func play_visual(animation: StringName, restart: bool = false) -> void:
+	if _hurt_anim_left > 0.0 and animation != ANIM_HURT:
+		return
 	if _sprite == null or _sprite.sprite_frames == null \
 			or not _sprite.sprite_frames.has_animation(animation):
 		return
@@ -528,6 +538,7 @@ func play_visual(animation: StringName, restart: bool = false) -> void:
 	if restart:
 		_sprite.stop()
 	_sprite.offset.y = -79.0 if animation == &"run" else -88.0
+	_sprite.scale = _base_sprite_scale * (down_attack_sprite_scale if animation == ANIM_ATTACK_DOWN else 1.0)
 	_sprite.play(animation)
 	if animation == &"run" and not was_running and is_on_floor():
 		_play_footstep()
@@ -601,6 +612,7 @@ func _pogo() -> void:
 	_attack_cooldown_left = 0.0
 	_coyote_left = 0.0
 	_push_left = 0.0
+	_hurt_anim_left = 0.0
 	_air_dashes_left = air_dashes
 	pogoed.emit()
 
@@ -622,6 +634,8 @@ func _on_hurt(_amount: int, _source: Hitbox) -> void:
 		return
 	velocity.y = hurt_knockback.y
 	_push(-facing * hurt_knockback.x, hurt_stun_time)
+	_hurt_anim_left = hurt_stun_time
+	play_visual(ANIM_HURT, true)
 	Events.camera_shake_requested.emit(0.5, 0.2)
 	if _state_machine.get_state_name() == &"Dash":
 		_state_machine.transition_to(free_state())  # A hit cancels the dash.
