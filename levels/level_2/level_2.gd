@@ -8,9 +8,43 @@ const ATLAS: Texture2D = preload("res://assets/environments/modular/terrain_expa
 const SELECTOR: Script = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
 const PLATFORM_ART: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_short.png")
 const SPIKE_ART: Texture2D = preload("res://assets/environments/modular/details/spikes/stalagmites_12.png")
+const LEVEL_3_SCENE_PATH: String = "res://levels/level_3/level_3.tscn"
 const CELL: float = 50.0
 const ORIGIN: Vector2 = Vector2(40.0, 10.0)
-const EXIT: Vector2 = Vector2(142.0, 210.0)
+## The butterfly's route (Room 1 guide): along the lower hall, up past the platforms,
+## then back left through the upper hall. It waits at the last point: the level's end.
+const BUTTERFLY_ROUTE: PackedVector2Array = [
+	Vector2(110, 470), Vector2(136, 473), Vector2(189, 506), Vector2(228, 536),
+	Vector2(268, 542), Vector2(320, 519), Vector2(399, 497), Vector2(452, 510),
+	Vector2(491, 539), Vector2(531, 539), Vector2(610, 499), Vector2(689, 486),
+	Vector2(794, 510), Vector2(873, 499), Vector2(912, 473), Vector2(926, 407),
+	Vector2(928, 328), Vector2(965, 269), Vector2(1031, 249), Vector2(1090, 210),
+	Vector2(1103, 177), Vector2(1070, 164), Vector2(1004, 168), Vector2(912, 173),
+	Vector2(807, 138), Vector2(728, 128), Vector2(662, 151), Vector2(583, 177),
+	Vector2(531, 184), Vector2(452, 171), Vector2(373, 134), Vector2(268, 157),
+	Vector2(189, 144), Vector2(149, 131), Vector2(129, 111), Vector2(120, 82),
+]
+## Glow mushrooms the butterfly lights as it passes. The rotated one grows out of the
+## pillar's right face.
+const GLOW_MUSHROOMS: Array[Dictionary] = [
+	{"pos": Vector2(499, 610), "scale_mul": 0.95},
+	{"pos": Vector2(936, 560), "scale_mul": 1.05, "flip": true},
+	{"pos": Vector2(1035, 445), "scale_mul": 0.85},
+	{"pos": Vector2(890, 256), "rot": PI * 0.5, "scale_mul": 0.85},
+	{"pos": Vector2(1004, 210), "scale_mul": 0.9, "flip": true},
+	{"pos": Vector2(567, 260), "scale_mul": 1.0},
+]
+## Wall arms: [wall face position, faces right, first throw delay].
+const WALL_ARMS: Array[Array] = [
+	[Vector2(340, 236), true, 0.0],
+	[Vector2(590, 286), true, 0.6],
+	[Vector2(1190, 280), false, 0.3],
+	[Vector2(1190, 528), false, 0.0],
+	[Vector2(690, 586), false, 0.8],
+	[Vector2(390, 636), false, 0.4],
+]
+## Touching this area under the waiting butterfly ends the level.
+const GOAL: Rect2 = Rect2(90, 60, 110, 150)
 const PILLAR: Rect2i = Rect2i(16, 4, 1, 5)
 const PILLAR_RIGHT: float = ORIGIN.x + (PILLAR.position.x + PILLAR.size.x) * CELL
 const STONE: Array[Rect2i] = [
@@ -42,6 +76,7 @@ var _player: Player
 var _hint: Label
 var _finished: bool = false
 var _active_flow: Node
+var _trail: ButterflyTrail
 
 
 func _ready() -> void:
@@ -50,7 +85,11 @@ func _ready() -> void:
 		_active_flow = flow
 	_add_background()
 	_add_cave_dressing()
-	CaveRoomEffects.add_ambient_light(self)
+	# Room 1's darkness: only the player, the butterfly and the mushrooms give light.
+	var darkness: CanvasModulate = CanvasModulate.new()
+	darkness.name = &"DarknessModulate"
+	darkness.color = Color.BLACK
+	add_child(darkness)
 	_build_stone()
 	for platform: Rect2 in PLATFORMS:
 		_add_surface(platform)
@@ -60,14 +99,27 @@ func _ready() -> void:
 	_player.died.connect(_on_player_died)
 	add_child(_player)
 	HeartHud.attach(self, _player, 2)
-	_add_trigger(Rect2(EXIT - Vector2(19, 46), Vector2(38, 44)), _on_exit_entered)
+	_add_trigger(GOAL, _on_exit_entered)
 	_add_spikes()
+	_add_wall_arms()
 	if spawn_shooters:
 		_add_shooters()
-	var vision: LimitedVision = LimitedVision.new()
-	vision.name = &"LimitedVision"
-	add_child(vision)
+	_trail = ButterflyTrail.new()
+	_trail.name = &"ButterflyTrail"
+	_trail.route = BUTTERFLY_ROUTE
+	_trail.mushrooms = GLOW_MUSHROOMS
+	add_child(_trail)
 	CaveRoomEffects.add_stage_overlay(self)
+
+
+func _add_wall_arms() -> void:
+	for entry: Array in WALL_ARMS:
+		var arm: WallArm = WallArm.new()
+		arm.position = entry[0]
+		arm.scale.x = 1.0 if entry[1] else -1.0
+		# A short grace period: the arm by the spawn would otherwise throw at once.
+		arm.first_shot_delay = 1.2 + float(entry[2])
+		add_child(arm)
 
 
 func _add_shooters() -> void:
@@ -102,7 +154,17 @@ func _add_background() -> void:
 	backdrop.size = get_viewport_rect().size
 	backdrop.z_index = -10
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	CaveDressing.set_backdrop(backdrop, STAIR_GROTTO, Vector3(0.72, 0.76, 0.82))
+	backdrop.color = Color.BLACK
+	# Like Room 1: a plain lit texture, so the darkness hides it except near lights
+	# (the shared backdrop shader is unshaded and would stay bright).
+	var art: TextureRect = TextureRect.new()
+	art.texture = STAIR_GROTTO
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_SCALE
+	art.modulate = Color(0.80, 0.82, 0.88)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	backdrop.add_child(art)
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(backdrop)
 
 
@@ -117,6 +179,7 @@ func _add_cave_dressing() -> void:
 		Rect2(580, 360, 109, 132), Rect2(754, 360, 90, 87),
 	]
 	add_child(detail)
+	detail.material = null  # let the darkness and lights shade the roots, as in Room 1
 
 
 func _build_stone() -> void:
@@ -176,13 +239,16 @@ func _on_spikes_entered(body: Node2D) -> void:
 
 
 func _on_exit_entered(body: Node2D) -> void:
-	if body != _player or _finished:
+	if body != _player or _finished or _player.is_dead():
 		return
+	_finish("")
+	# Room 1's white flash from the butterfly, then on to Level 3.
+	await _trail.play_flash()
 	if _active_flow != null:
-		_finish("Eclipse stirs beyond the gate")
 		_active_flow.call_deferred(&"advance")
+	elif cleared.get_connections().is_empty():
+		get_tree().change_scene_to_file(LEVEL_3_SCENE_PATH)
 	else:
-		_finish("Stairs cleared")
 		cleared.emit()
 
 

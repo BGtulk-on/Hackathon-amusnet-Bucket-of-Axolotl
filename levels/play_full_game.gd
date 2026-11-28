@@ -63,8 +63,6 @@ func _on_scene_changed() -> void:
 func _cue_for_scene(path: String) -> CampaignSoundtrack.Cue:
 	if path == ECLIPSE or path == CATACLYSM:
 		return CampaignSoundtrack.Cue.RITUAL_BELL
-	if path == ROOMS[1]:
-		return CampaignSoundtrack.Cue.THREE_NOTE_DESCENT
 	if path == ROOMS[2]:
 		return CampaignSoundtrack.Cue.STALACTITE_PULSE
 	return CampaignSoundtrack.Cue.DESCENDING_MOTIF
