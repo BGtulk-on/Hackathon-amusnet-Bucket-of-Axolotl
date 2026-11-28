@@ -116,6 +116,9 @@ func _on_body_entered(body: Node2D) -> void:
 				_reflect_from(area)
 				return
 		body.call(&"take_damage", 2 if _speed_scale > 1.0 else 1)
+	elif body.is_in_group(&"one_way_terrain"):
+		# Orbs fly through jump-through platforms; solid stone breaks them.
+		return
 	_spent = true
 	queue_free()
 

@@ -10,10 +10,10 @@ signal floor_stolen(global_x: float, half_width: float)
 
 enum Phase {
 	INTRO, REST, JAB_WINDUP, JAB, CAST, ORB, RECOVER, STAGGERED, DEFEATED,
-	ECHO_WINDUP, FAULT_WINDUP, FAULT, RIFT_WINDUP, RIFT, SWEEP_WINDUP, SWEEP,
+	ECHO_WINDUP, SWEEP_WINDUP, SWEEP,
 	FEINT, STEAL_WINDUP, STEAL,
 }
-enum Attack { JAB, ORB, FAULT, DOUBLE_JAB, DELAYED_ORB, RIFT, SWEEP, FEINT, STEAL }
+enum Attack { JAB, ORB, DOUBLE_JAB, DELAYED_ORB, SWEEP, FEINT, STEAL }
 
 const ORB_SCENE: PackedScene = preload("res://combat/attacks/cinder_orb.tscn")
 const CROWN: Vector2 = Vector2(0, -287)
@@ -34,11 +34,7 @@ const RIGHT_REST_JOINT: Vector2 = Vector2(122, -292)
 const RIGHT_REST_TIP: Vector2 = Vector2(128, -380)
 const JAB_ROOT: Vector2 = LEFT_SHOULDER
 const JAB_WIDTH: float = 34.0
-# The Fault column matches the painted floor arm's shaft (FloorArm node, 1.3x scale).
-const FAULT_HALF_WIDTH: float = 30.0
-const FAULT_HEIGHT: float = 320.0
-const FAULT_LOCK_TIME: float = 0.63
-const FLOOR_ARM_FRAME_TIME: float = 0.1
+const STEAL_SINK_FRAME_TIME: float = 0.1
 # Tile Steal: a hand rises from the floor where the player stands, then tears out 3 tiles of it.
 # It never reaches under Eclipse: the rubble at its feet spans about 130 px either side.
 const STEAL_FRAMES: SpriteFrames = preload("res://combat/boss/tile_steal_frames.tres")
@@ -78,9 +74,6 @@ const ELBOW_REACH: float = 0.6
 const CLAW_BASE: Vector2 = Vector2(0, 60.5)
 const CLAW_BASE_THICKNESS: float = 12.0
 const FALLEN_TINT: Color = Color(0.42, 0.38, 0.47)
-const INK: Color = Color("#181424")
-const RIFT_COLOR: Color = Color("#eea7fb")
-const RIFT_BEAT: float = 0.57
 const SWEEP_BEAT: float = 0.85
 const PATTERN_ACTIVE: float = 0.19
 const BODY_OUTLINE: Array[Vector2] = [
@@ -116,7 +109,7 @@ var _attack: Attack = Attack.JAB
 var _random: RandomNumberGenerator = RandomNumberGenerator.new()
 var _echo_pending: bool = false
 var _late_pattern_shown: bool = false
-var _fault_x: float
+var _steal_x: float
 var _steal_hand: AnimatedSprite2D
 var _landed_hit: bool = false
 var _contact_remaining: float = 0.0
@@ -147,14 +140,13 @@ static var _whip_textures: Array[Texture2D] = []
 @onready var _body: AnimatedSprite2D = $Body
 @onready var _whip_arm: Line2D = $WhipArm
 @onready var _magic_arm: Line2D = $MagicArm
-@onready var _floor_arm: AnimatedSprite2D = $FloorArm
 @onready var _cast_ball: AnimatedSprite2D = $CastBall
 
 
 func _ready() -> void:
 	_random.randomize()
-	# The painted art draws behind this node so the attacks drawn in _draw() stay on top.
-	for art: CanvasItem in [_whip_arm, _magic_arm, _body, _floor_arm, _cast_ball]:
+	# The painted art draws behind this node.
+	for art: CanvasItem in [_whip_arm, _magic_arm, _body, _cast_ball]:
 		art.show_behind_parent = true
 	_load_whip_textures()
 	_build_arm_hurt_shapes()
@@ -314,14 +306,7 @@ func _physics_process(delta: float) -> void:
 		Phase.JAB:
 			if not _landed_hit:
 				_check_jab_hit()
-		Phase.FAULT_WINDUP:
-			if _remaining > FAULT_LOCK_TIME:
-				_aim_fault()
-		Phase.FAULT:
-			if not _landed_hit:
-				_check_attack_hit(Vector2(FAULT_HALF_WIDTH * 2.0, FAULT_HEIGHT),
-					Transform2D(0.0, Vector2(_fault_x, -FAULT_HEIGHT * 0.5)), _attack_damage())
-		Phase.RIFT, Phase.SWEEP:
+		Phase.SWEEP:
 			_check_pattern()
 	if _started and _remaining <= 0.0:
 		_advance_phase()
@@ -347,23 +332,15 @@ func _advance_phase() -> void:
 				_enter(Phase.ECHO_WINDUP, 0.72 if challenge_mode else 0.83)
 			else:
 				_open_window(Phase.RECOVER, 1.95)
-		Phase.FAULT_WINDUP:
-			_landed_hit = false
-			_enter(Phase.FAULT, 0.26)
-			_emit_event(&"camera_shake_requested", [5.0, 0.18])
-		Phase.FAULT:
-			_open_window(Phase.RECOVER, 2.05)
 		Phase.STEAL_WINDUP:
 			_enter(Phase.STEAL, 0.45)
-			floor_stolen.emit(to_global(Vector2(_fault_x, 0.0)).x, STEAL_HALF_WIDTH * absf(global_scale.x))
+			floor_stolen.emit(to_global(Vector2(_steal_x, 0.0)).x, STEAL_HALF_WIDTH * absf(global_scale.x))
 			_emit_event(&"camera_shake_requested", [6.0, 0.22])
 		Phase.STEAL:
 			_open_window(Phase.RECOVER, 1.9)
-		Phase.RIFT_WINDUP:
-			_enter(Phase.RIFT, _strikes.size() * RIFT_BEAT)
 		Phase.SWEEP_WINDUP:
 			_enter(Phase.SWEEP, _strikes.size() * SWEEP_BEAT)
-		Phase.RIFT, Phase.SWEEP:
+		Phase.SWEEP:
 			_open_window(Phase.RECOVER, 1.20)
 		Phase.CAST:
 			_launch_orb()
@@ -410,21 +387,16 @@ func _choose_attack() -> Attack:
 			candidates.append(Attack.ORB)
 		if is_desperate():
 			candidates.append(Attack.DELAYED_ORB)
-	if _attack != Attack.FAULT and target_position.y >= -80.0:
-		candidates.append_array([Attack.FAULT, Attack.FAULT])
+	# The hand from the earth only steals floor under a grounded player clear of Eclipse's own
+	# ground; it is the only attack that comes out of the floor.
+	if _attack != Attack.STEAL and target_position.y >= -80.0 \
+			and absf(target_position.x) >= STEAL_MIN_DISTANCE:
+		candidates.append_array([Attack.STEAL, Attack.STEAL])
 	if challenge_mode:
 		if can_jab:
 			candidates.append(Attack.FEINT)
-		if _attack != Attack.RIFT:
-			candidates.append(Attack.RIFT)
-			if target_position.y < -130.0:
-				candidates.append(Attack.RIFT)
 		if _attack != Attack.SWEEP:
 			candidates.append(Attack.SWEEP)
-		# The hand only steals floor under a grounded player clear of Eclipse's own ground.
-		if _attack != Attack.STEAL and target_position.y >= -80.0 \
-				and absf(target_position.x) >= STEAL_MIN_DISTANCE:
-			candidates.append(Attack.STEAL)
 	return candidates[_random.randi_range(0, candidates.size() - 1)]
 
 
@@ -442,43 +414,28 @@ func _begin_attack(attack: Attack) -> void:
 			_enter(Phase.JAB_WINDUP, _random.randf_range(0.75, 1.04) if challenge_mode else 0.94)
 		Attack.ORB, Attack.DELAYED_ORB:
 			_enter(Phase.CAST, _random.randf_range(0.73, 1.17) if challenge_mode else 1.02)
-		Attack.FAULT:
-			_aim_fault()
-			_enter(Phase.FAULT_WINDUP, 0.96 if challenge_mode else 1.05)
-		Attack.RIFT, Attack.SWEEP:
-			_begin_pattern(attack)
+		Attack.SWEEP:
+			_begin_sweep()
 		Attack.STEAL:
 			# The hand rises where the player stood, never closer than Eclipse's own ground.
 			var target_x: float = to_local(_target_center()).x
 			var side: float = 1.0 if target_x >= 0.0 else -1.0
-			_fault_x = side * maxf(absf(target_x), STEAL_MIN_DISTANCE)
+			_steal_x = side * maxf(absf(target_x), STEAL_MIN_DISTANCE)
 			_enter(Phase.STEAL_WINDUP, 0.95 if challenge_mode else 1.05)
 
 
-func _begin_pattern(attack: Attack) -> void:
-	var target: Vector2 = to_local(_target_center())
-	_strikes.clear()
+## One sweep through the middle band, whipped out from both shoulders. Standing on the floor
+## stays under it.
+func _begin_sweep() -> void:
+	_strikes.assign([Rect2(-640.0, -250.0, 1280.0, 180.0)])
 	_strike_index = -1
 	_landed_hit = false
-	if attack == Attack.RIFT:
-		var center: float = clampf(target.x, -606.0, 606.0)
-		var flank: float = -1.0 if center > 0.0 else 1.0
-		if absf(center) < 325.0 and _random.randf() < 0.5:
-			flank *= -1.0
-		var first_offset: float = 142.0 if _random.randf() < 0.5 else 276.0
-		for offset: float in [0.0, flank * first_offset, flank * (418.0 - first_offset)]:
-			_strikes.append(Rect2(center + offset - 32.0, -490.0, 64.0, 490.0))
-		_enter(Phase.RIFT_WINDUP, 0.72)
-	else:
-		# One sweep through the middle band, whipped out from both shoulders. Standing on the
-		# floor stays under it.
-		_strikes.assign([Rect2(-640.0, -250.0, 1280.0, 180.0)])
-		_enter(Phase.SWEEP_WINDUP, 0.77)
+	_enter(Phase.SWEEP_WINDUP, 0.77)
 
 
 func _check_pattern() -> void:
 	var elapsed: float = _duration - _remaining
-	var beat: float = RIFT_BEAT if _phase == Phase.RIFT else SWEEP_BEAT
+	var beat: float = SWEEP_BEAT
 	var index: int = mini(int(elapsed / beat), _strikes.size() - 1)
 	if index != _strike_index:
 		_strike_index = index
@@ -486,8 +443,7 @@ func _check_pattern() -> void:
 		_emit_event(&"camera_shake_requested", [4.5, 0.12])
 	if not _landed_hit and elapsed - index * beat < PATTERN_ACTIVE:
 		var strike: Rect2 = _strikes[index]
-		_check_limb_paths(_pattern_paths(strike, elapsed - index * beat),
-			24.0 if _phase == Phase.RIFT else minf(42.0, strike.size.y * 0.40))
+		_check_limb_paths(_pattern_paths(strike, elapsed - index * beat), minf(42.0, strike.size.y * 0.40))
 
 
 func _check_limb_paths(paths: Array[PackedVector2Array], width: float) -> void:
@@ -568,10 +524,6 @@ func _check_jab_hit() -> void:
 	_check_attack_hit(Vector2(length, JAB_WIDTH), Transform2D(_direction.angle(), center), _attack_damage())
 
 
-func _aim_fault() -> void:
-	_fault_x = to_local(_target_center()).x
-
-
 func _check_attack_hit(size: Vector2, local_transform: Transform2D, damage: int) -> void:
 	if _overlaps_target(size, local_transform):
 		_landed_hit = true
@@ -591,8 +543,9 @@ func _overlaps_target(size: Vector2, local_transform: Transform2D) -> bool:
 	return false
 
 
+## Orbs leave from the painted ball in the raised hand.
 func _cast_tip() -> Vector2:
-	return Vector2(119.0, -148.0 + sin(_clock * 5.0) * 5.0)
+	return CAST_HAND
 
 
 func _launch_orb() -> void:
@@ -647,8 +600,6 @@ func _update_visuals(delta: float) -> void:
 	elif _phase == Phase.CAST:
 		var progress: float = 1.0 - (_remaining - CAST_DROP) / maxf(_duration - CAST_DROP, 0.001)
 		_show_body_frame(&"cast_purple" if is_delayed_cast() else &"cast_blue", floori(progress * 8.0))
-	elif _phase in [Phase.RIFT_WINDUP, Phase.RIFT]:
-		_show_body_frame(&"cast_purple", 7)
 	elif armless:
 		_show_body_frame(&"body", 0)
 	elif _body.animation != &"body_no_left" or not _body.is_playing():
@@ -667,7 +618,6 @@ func _update_visuals(delta: float) -> void:
 	_fit_arm_hurt(_whip_hurt, _whip_arm, _whip_arm.visible)
 	# The right arm is either drawn (Crosslash) or painted raised on the body; both can be struck.
 	_fit_arm_hurt(_magic_hurt, _magic_arm, true)
-	_update_floor_arm()
 	_update_steal_hand()
 	_update_cast_ball()
 
@@ -684,7 +634,7 @@ func _update_cast_ball() -> void:
 		_cast_ball.play(animation)
 	var throw: float = ease(1.0 - _remaining / CAST_DROP, 2.0)
 	var end_scale: float = CinderOrb.PURPLE_ART_SCALE if purple else CinderOrb.BLUE_ART_SCALE
-	_cast_ball.position = CAST_HAND.lerp(_cast_tip(), throw)
+	_cast_ball.position = CAST_HAND
 	_cast_ball.scale = Vector2.ONE * lerpf(CAST_BALL_SCALE[purple], end_scale, throw)
 	_cast_ball.offset = CAST_BALL_OFFSET[purple]
 
@@ -775,7 +725,7 @@ static func _load_whip_textures() -> void:
 ## The left arm is always the painted spike growing out of the shoulder stub, except while a
 ## cast painting shows its own left arm.
 func _update_whip() -> void:
-	var cast_painting: bool = _phase in [Phase.CAST, Phase.RIFT_WINDUP, Phase.RIFT]
+	var cast_painting: bool = _phase == Phase.CAST
 	_whip_arm.visible = not cast_painting
 	_left_cap.visible = not cast_painting
 	if cast_painting:
@@ -892,35 +842,11 @@ func _update_steal_hand() -> void:
 	elif _phase == Phase.STEAL:
 		frame = STEAL_RISE + mini(floori(progress * (STEAL_GRIP_END - STEAL_RISE)), STEAL_GRIP_END - STEAL_RISE - 1)
 	elif _phase == Phase.RECOVER and _attack == Attack.STEAL:
-		frame = STEAL_GRIP_END + floori(elapsed / FLOOR_ARM_FRAME_TIME)
+		frame = STEAL_GRIP_END + floori(elapsed / STEAL_SINK_FRAME_TIME)
 	_steal_hand.visible = frame >= 0 and frame < STEAL_FRAMES.get_frame_count(&"steal")
 	if _steal_hand.visible:
-		_steal_hand.position = Vector2(_fault_x, 0.0)
+		_steal_hand.position = Vector2(_steal_x, 0.0)
 		_steal_hand.frame = frame
-
-
-## Plays the floor arm in step with Fault: the rise while the column hits, then the retraction
-## during the recovery. There is no warning glow beforehand.
-func _update_floor_arm() -> void:
-	var frame: int = -1
-	if _phase == Phase.FAULT:
-		frame = mini(2 + floori((1.0 - _remaining / maxf(_duration, 0.001)) * 4.0), 5)
-	elif _phase == Phase.RECOVER and _attack == Attack.FAULT:
-		frame = 6 + floori((_duration - _remaining) / FLOOR_ARM_FRAME_TIME)
-	_floor_arm.visible = frame >= 0 and frame < _floor_arm.sprite_frames.get_frame_count(&"erupt")
-	if _floor_arm.visible:
-		_floor_arm.position = Vector2(_fault_x, 0.0)
-		_floor_arm.frame = frame
-
-
-## Eclipse draws no tells or hit markers: the painted animation is the only cue. What remains is
-## an attack itself, the spectral tentacles of Rift Rain.
-func _draw() -> void:
-	if _phase != Phase.RIFT or _strike_index < 0 or _strike_index >= _strikes.size():
-		return
-	var elapsed: float = _duration - _remaining - _strike_index * RIFT_BEAT
-	if elapsed < PATTERN_ACTIVE:
-		_draw_attack_paths(_pattern_paths(_strikes[_strike_index], elapsed), RIFT_COLOR, 24.0)
 
 
 ## Returns the jab limb's root, joint and tip, then the magic limb's root, joint and tip.
@@ -942,11 +868,9 @@ func _tentacle_pose() -> PackedVector2Array:
 	elif _phase == Phase.JAB:
 		jab_tip = JAB_ROOT + _direction * _jab_extension()
 		jab_joint = JAB_ROOT
-	elif _phase in [Phase.FAULT_WINDUP, Phase.FAULT, Phase.STEAL_WINDUP, Phase.STEAL]:
-		var locked: bool = _phase in [Phase.FAULT, Phase.STEAL_WINDUP, Phase.STEAL] \
-			or _remaining <= FAULT_LOCK_TIME
-		var entry: float = clampf(_fault_x, -156.0, 156.0)
-		jab_tip = Vector2(entry, -5) if locked else Vector2(-150, -262)
+	elif _phase in [Phase.STEAL_WINDUP, Phase.STEAL]:
+		# The whip plunges into the floor while the hand rises where the player stands.
+		jab_tip = Vector2(clampf(_steal_x, -156.0, 156.0), -5)
 		jab_joint = Vector2(-150, -120)
 	elif _phase in [Phase.SWEEP_WINDUP, Phase.SWEEP]:
 		# Both arms cocked overhead, ready to whip out through the middle band.
@@ -964,20 +888,13 @@ func _tentacle_pose() -> PackedVector2Array:
 
 func _pattern_paths(strike: Rect2, elapsed: float) -> Array[PackedVector2Array]:
 	var paths: Array[PackedVector2Array] = []
-	if _phase == Phase.RIFT:
-		var gate: Vector2 = Vector2(strike.get_center().x, strike.position.y + 6.0)
-		var reach: float = lerpf(0.87, 1.0, clampf(elapsed / 0.08, 0.0, 1.0))
-		var tip: Vector2 = gate.lerp(Vector2(gate.x, -10.0), reach)
-		var bend: float = sin(_clock * 18.0) * 19.0
-		paths.append(_limb_points(gate, gate.lerp(tip, 0.54) + Vector2(bend, 0), tip))
-	else:
-		var reach: float = lerpf(0.88, 1.0, clampf(elapsed / 0.08, 0.0, 1.0))
-		for side: float in [-1.0, 1.0]:
-			var root: Vector2 = ARMLESS_LEFT_SHOULDER if side < 0.0 else RIGHT_SHOULDER
-			var lane: float = strike.get_center().y
-			var joint: Vector2 = Vector2(150.0 * side, lane + strike.size.y * 0.15)
-			var tip: Vector2 = Vector2(strike.size.x * 0.5 * reach * side, lane)
-			paths.append(_limb_points(root, joint, tip))
+	var reach: float = lerpf(0.88, 1.0, clampf(elapsed / 0.08, 0.0, 1.0))
+	for side: float in [-1.0, 1.0]:
+		var root: Vector2 = ARMLESS_LEFT_SHOULDER if side < 0.0 else RIGHT_SHOULDER
+		var lane: float = strike.get_center().y
+		var joint: Vector2 = Vector2(150.0 * side, lane + strike.size.y * 0.15)
+		var tip: Vector2 = Vector2(strike.size.x * 0.5 * reach * side, lane)
+		paths.append(_limb_points(root, joint, tip))
 	return paths
 
 
@@ -987,20 +904,3 @@ func _limb_points(root: Vector2, joint: Vector2, tip: Vector2) -> PackedVector2A
 		var weight: float = float(index) / 18.0
 		points.append(root.bezier_interpolate(joint, joint.lerp(tip, 0.60), tip, weight))
 	return points
-
-
-func _draw_attack_paths(paths: Array[PackedVector2Array], color: Color, width: float) -> void:
-	for points: PackedVector2Array in paths:
-		_draw_limb_points(points, color, width)
-
-
-func _draw_limb_points(points: PackedVector2Array, color: Color, width: float) -> void:
-	draw_polyline(points, INK, width + 4.0, true)
-	draw_polyline(points, color.darkened(0.24), width, true)
-	draw_polyline(points, color, width * 0.64, true)
-	draw_polyline(points, color.lightened(0.28), maxf(width * 0.13, 1.0), true)
-	for index: int in range(3, points.size() - 1, 3):
-		var normal: Vector2 = (points[index + 1] - points[index - 1]).normalized().orthogonal()
-		var point: Vector2 = points[index] + normal * width * 0.20
-		draw_circle(point, maxf(width * 0.11, 1.2), color.darkened(0.45), true, -1.0, true)
-	draw_circle(points[-1], width * 0.5, color, true, -1.0, true)

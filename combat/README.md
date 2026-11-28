@@ -16,10 +16,8 @@ Eclipse shows no warning markers or hint text. The painted animation is the only
 
 - **Jab:** the whip cocks up beside the head, tracks you briefly, then commits to a straight line and thrusts.
 - **Feint:** the same wind-up, which can turn into a real jab aimed at your new position.
-- **Fault:** a floor claw bursts up under your position. It is too tall to jump over, so keep moving.
-- **Rift Rain:** the purple cast summons three spectral tentacles that strike columns in sequence.
 - **Crosslash:** both arms whip out from the shoulders through the middle height band. Stay on the floor to pass under it.
-- **Orbs:** a ball forms in the raised hand and is thrown. The blue orb homes briefly, then flies straight. The purple orb homes until you strike it back, hit it, or it breaks on terrain, and it turns harder the longer it chases. Striking either orb back deals 3 damage (4 with the spear override) and staggers Eclipse.
+- **Orbs:** a ball forms in the raised hand and flies from there. Orbs pass through the jump-through platforms but break on solid stone. The blue orb homes briefly, then flies straight. The purple orb homes until you strike it back, hit it, or it breaks on terrain, and it turns harder the longer it chases. Striking either orb back deals 3 damage (4 with the spear override) and staggers Eclipse.
 - **Tile Steal:** a bleeding hand rises out of the floor where you stand, grips, and tears that stretch of floor out, all the way down (`tile_steal` art). The gap stays for the rest of the fight, and entering it kills instantly. It never takes the side walls or the ground under Eclipse, and Eclipse only uses it on a grounded player clear of its own ground. The arena re-tiles the gap's edges with `TerrainTiles` (the terrain pack's neighbour masks).
 
 In Challenge Mode, Eclipse varies its attack choice and timing. In standard practice it opens with a jab and a cast. At half health it adds a double thrust and the delayed orb.
@@ -61,12 +59,12 @@ Open `combat/arena/arena.tscn`. `cataclysm.tscn` and `eclipse_prologue.tscn` inh
 
 Eclipse and its orbs use the painted art from `assets/characters/boss/`:
 
-- **Body:** the idle phases play `boss_body_no_left_arm`, the idle body with only the raised right arm. Casts play the blue or purple cast animation. Those cast paintings still include the old left arm, so the whip hides while they play.
+- **Body:** the idle phases play `boss_body_no_left_arm`, the idle body with only the raised right arm. Casts play the blue (normal orb) or purple (relentless orb) cast animation; the purple ball always means the chasing orb. Those cast paintings still include the old left arm, so the whip hides while they play.
 - **Whip arm:** the left arm is the painted spike from `whip_arm/`, laid along the `WhipArm` `Line2D` in stretch mode. It starts on the shoulder stub (`LEFT_SHOULDER`) and bends along the same curves the hits use. A `JointCap` covers its straight-cut base, so the shoulder reads as one rounded joint.
 - **Right arm:** during Crosslash, Eclipse switches to the fully armless body. The right arm is then drawn along its curve (`MagicArm`, textured with `arm_shaft.png`) from `RIGHT_SHOULDER`, with a cap at the shoulder. The claw tip is scaled to the shaft's painted thickness and overlaps its end. Afterwards, the arm eases back to the painted pose before the body swaps back.
 - **Motion:** arms ease toward each new pose (about 0.12 s). The jab and its recoil stay instant. The bend point never folds past the shoulder–tip line or bulges beyond 0.6× its length.
-- **Effects:** at the end of a cast, the painted ball is thrown from the hand to the orb's launch point (`CastBall`). The floor claw (`FloorArm`) rises while Fault hits and retracts in the recovery.
-- **Frames and tuning:** the frames are in `combat/boss/eclipse_frames.tres`, `whip_arm_frames.tres`, `floor_arm_frames.tres`, and `combat/attacks/cinder_orb_frames.tres`. The sprite fits are in the constants at the top of `eclipse.gd` and `cinder_orb.gd`.
+- **Effects:** at the end of a cast, the painted ball in the hand shrinks to projectile size (`CastBall`) and the orb leaves from the hand. The Tile Steal hand (`StealHand`) rises, grips and sinks back.
+- **Frames and tuning:** the frames are in `combat/boss/eclipse_frames.tres`, `whip_arm_frames.tres`, `tile_steal_frames.tres`, and `combat/attacks/cinder_orb_frames.tres`. The sprite fits are in the constants at the top of `eclipse.gd` and `cinder_orb.gd`.
 
 ## Handoff
 

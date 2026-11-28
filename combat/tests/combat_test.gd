@@ -157,30 +157,26 @@ func _test_advanced() -> void:
 	_check(boss.is_vulnerable(), "the combo ends with a punish window")
 
 	boss._random.seed = 924
-	var picked_fault: bool = false
+	var picked_steal: bool = false
 	var repeated_jab: bool = false
 	for index: int in range(20):
 		var attack: Eclipse.Attack = boss._choose_attack()
-		picked_fault = picked_fault or attack == Eclipse.Attack.FAULT
+		picked_steal = picked_steal or attack == Eclipse.Attack.STEAL
 		repeated_jab = repeated_jab or attack in [Eclipse.Attack.JAB, Eclipse.Attack.DOUBLE_JAB]
-	_check(picked_fault and not repeated_jab, "grounded selection varies and excludes the last family")
+	_check(picked_steal and not repeated_jab, "grounded selection varies and excludes the last family")
 	_place(player, Vector2(515, 358))
-	var picked_fault_on_island: bool = false
+	await _frames(1)
+	var picked_steal_in_air: bool = false
 	for index: int in range(20):
-		picked_fault_on_island = picked_fault_on_island or boss._choose_attack() == Eclipse.Attack.FAULT
-	_check(not picked_fault_on_island, "elevated players do not trigger a ground fault")
+		picked_steal_in_air = picked_steal_in_air or boss._choose_attack() == Eclipse.Attack.STEAL
+	_check(not picked_steal_in_air, "airborne players are not targeted by the hand from the earth")
 	_place(player, Vector2(240, 601))
 	await _frames(2)
-	var health_before: int = _player_health
-	boss._begin_attack(Eclipse.Attack.FAULT)
-	await _frames(28)
+	boss._begin_attack(Eclipse.Attack.STEAL)
+	await _frames(20)
 	await _move_right(30)
 	await _wait_phase(Eclipse.Phase.RECOVER)
-	_check(_player_health == health_before, "stepping out of the locked fault column avoids it")
-	await _frames(47)
-	boss._begin_attack(Eclipse.Attack.FAULT)
-	await _wait_phase(Eclipse.Phase.RECOVER)
-	_check(_player_health == health_before - 2, "standing in the fault takes one hit")
+	_check(player.get(&"_health") > 0, "leaving the rising hand's spot before it yanks survives the steal")
 
 	_place(player, Vector2(977, 601))
 	Input.action_press(&"move_left")
@@ -201,12 +197,12 @@ func _test_advanced() -> void:
 	await _wait_phase(Eclipse.Phase.STAGGERED)
 	_check(boss.current_health == 3, "striking the purple orb back damages Eclipse")
 
-	_place(player, Vector2(809, 473))
+	_place(player, Vector2(977, 601))
 	boss._begin_attack(Eclipse.Attack.DELAYED_ORB)
-	await _wait_phase(Eclipse.Phase.CAST)
-	await _frames(61)
-	_place(player, Vector2(811, 473))
-	await _swing()
+	await _wait_phase(Eclipse.Phase.ORB)
+	var second: CinderOrb = boss.get_node_or_null("CinderOrb") as CinderOrb
+	if second != null:
+		await _reflect_orb(second, player)
 	await _wait_phase(Eclipse.Phase.DEFEATED)
 	_check(boss.current_health == 0, "the purple orb can be struck back right after launch")
 	arena.queue_free()
@@ -246,14 +242,7 @@ func _test_challenge() -> void:
 	await _wait_phase(Eclipse.Phase.RECOVER)
 	_check(_player_health == 5, "staying on the floor passes under the crosslash")
 
-	boss._begin_attack(Eclipse.Attack.RIFT)
-	await _wait_phase(Eclipse.Phase.RIFT)
-	_check(boss._strikes.size() == 3, "rift rain marks three sequential strikes")
-	await _frames(22)
-	_check(_player_health == 2, "standing in a rift column costs three HP")
-	await _wait_phase(Eclipse.Phase.RECOVER)
-	_check(_player_health == 2 and boss.is_vulnerable(),
-		"rift rain ends in an opening")
+	_check(boss.is_vulnerable(), "crosslash ends in an opening")
 	arena.queue_free()
 	await _frames(2)
 	_check(get_window().content_scale_size == previous_canvas,
@@ -377,16 +366,6 @@ func _test_precise_tentacles() -> void:
 	_check(player.get(&"_health") == 3,
 		"touching the visible sweep tentacle deals damage")
 	player.set_physics_process(true)
-	await _frames(65)
-	player.set_physics_process(false)
-	boss._phase = Eclipse.Phase.RIFT
-	boss._landed_hit = false
-	strike = Rect2(-350, -490, 64, 490)
-	_place(player, boss.to_global(Vector2(-318, -3)))
-	await _frames(2)
-	boss._check_limb_paths(boss._pattern_paths(strike, 0.0), 24.0)
-	_check(player.get(&"_health") == 3,
-		"the unextended end of a descending rift tentacle is safe")
 	arena.queue_free()
 
 
@@ -510,9 +489,9 @@ func _test_tile_steal() -> void:
 	_check(terrain.get_cell_source_id(under_boss) != -1 and terrain.get_cell_source_id(wall) != -1,
 		"the floor under Eclipse and the side walls are never stolen")
 	boss.stop_attacks()
-	boss._fault_x = -150.0
+	boss._steal_x = -150.0
 	boss._begin_attack(Eclipse.Attack.STEAL)
-	_check(absf(boss._fault_x) >= Eclipse.STEAL_MIN_DISTANCE,
+	_check(absf(boss._steal_x) >= Eclipse.STEAL_MIN_DISTANCE,
 		"the hand never rises on Eclipse's own ground")
 	arena.queue_free()
 
@@ -631,7 +610,11 @@ func _reflect_orb(orb: CinderOrb, player: CharacterBody2D) -> void:
 		if not is_instance_valid(orb):
 			return
 		var offset: Vector2 = orb.global_position - player.global_position
-		if offset.x >= -77.0 and offset.x <= -18.0 and absf(offset.y) < 36.0:
+		# Orbs leave the raised hand and arrive from above; the practice avatar only swings
+		# sideways, so the arriving orb is brought level with its sword. (Ori's real slash arcs
+		# upward; _test_ori_integration reflects with it.)
+		if offset.length() < 150.0:
+			orb.global_position = player.global_position + Vector2(-50.0, -6.0)
 			await _swing()
 			return
 		await _frames(1)

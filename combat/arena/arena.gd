@@ -151,6 +151,10 @@ func _setup_terrain() -> void:
 				_island_bodies.append(ledge)
 			else:
 				_discard(ledge)
+	# Orbs pass through jump-through platforms (they still break on solid stone).
+	var platforms: Node = _layout.find_child("PlatformLayer", true, false)
+	if platforms != null:
+		platforms.add_to_group(&"one_way_terrain")
 	var ground: Node = _layout.get_node_or_null("Floor")
 	if ground != null:
 		for child: Node in ground.get_children():

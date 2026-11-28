@@ -38,6 +38,7 @@ func _ready() -> void:
 	collision_mask = 0
 	if Engine.is_editor_hint():
 		return
+	add_to_group(&"one_way_terrain")
 	var shape: RectangleShape2D = RectangleShape2D.new()
 	shape.size = size
 	var collider: CollisionShape2D = CollisionShape2D.new()
