@@ -226,7 +226,6 @@ func _on_goal_zone_body_entered(body: Node2D) -> void:
 		return
 
 	_goal_triggered = true
-	goal_reached.emit()
 	if _player != null and _player.has_method("set_controls_enabled"):
 		_player.call("set_controls_enabled", false)
 	_play_flashback_and_advance()
@@ -479,6 +478,10 @@ func _play_flashback_and_advance() -> void:
 	var game_flow: Node = get_node_or_null("/root/GameFlow")
 	if game_flow != null and game_flow.get("current_step") != null and game_flow.has_method("advance"):
 		game_flow.call("advance")
+	elif not goal_reached.get_connections().is_empty():
+		# The campaign runner listens and opens Level 2; emitting only now lets the
+		# white flash finish first (emitting on touch cut it off).
+		goal_reached.emit()
 	else:
 		get_tree().change_scene_to_file(LEVEL_2_SCENE_PATH)
 
