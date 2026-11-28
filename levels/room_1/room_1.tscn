@@ -3,7 +3,14 @@
 [ext_resource type="Script" uid="uid://byw7v5r1ppsvt" path="res://levels/room_1/room_1.gd" id="1_script"]
 [ext_resource type="Texture2D" uid="uid://6b70k4e1n2lu" path="res://assets/environments/modular/terrain_expansion/terrain_atlas_47_256.png" id="2_atlas47"]
 [ext_resource type="PackedScene" uid="uid://dxvtjb5ft16e8" path="res://core/player/player.tscn" id="3_player"]
+[ext_resource type="Shader" uid="uid://c17c2yttc6j0a" path="res://presentation/environment/detailed_cave_backdrop.gdshader" id="3_svqqv"]
+[ext_resource type="Texture2D" uid="uid://c6lcqvm8tmdpk" path="res://assets/environments/backdrops/cave_gallery.webp" id="4_5blor"]
 [ext_resource type="Script" uid="uid://cint81igboxep" path="res://levels/room_1/split_keycap.gd" id="4_split_keycap"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_n4bgg"]
+shader = ExtResource("3_svqqv")
+shader_parameter/panorama = ExtResource("4_5blor")
+shader_parameter/tint = Vector3(0.8, 0.82, 0.88)
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_stone47"]
 texture = ExtResource("2_atlas47")
@@ -148,6 +155,7 @@ player_scene = ExtResource("3_player")
 
 [node name="Background" type="ColorRect" parent="." unique_id=199943142]
 z_index = -10
+material = SubResource("ShaderMaterial_n4bgg")
 offset_left = -96.0
 offset_top = -96.0
 offset_right = 1440.0
@@ -397,14 +405,14 @@ text = "X"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="DownAttackGroup" type="VBoxContainer" parent="WorldPrompts"]
+[node name="DownAttackGroup" type="VBoxContainer" parent="WorldPrompts" unique_id=2112418765]
 offset_left = 815.0
 offset_top = 588.0
 offset_right = 885.0
 offset_bottom = 642.0
 theme_override_constants/separation = 6
 
-[node name="DownAttackTitle" type="Label" parent="WorldPrompts/DownAttackGroup"]
+[node name="DownAttackTitle" type="Label" parent="WorldPrompts/DownAttackGroup" unique_id=636311147]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.68, 0.68, 0.72, 0.78)
 theme_override_fonts/font = SubResource("SystemFont_hud")
@@ -412,7 +420,7 @@ theme_override_font_sizes/font_size = 13
 text = "POGO"
 horizontal_alignment = 1
 
-[node name="HoverGlow" type="TextureRect" parent="WorldPrompts/DownAttackGroup/DownAttackTitle"]
+[node name="HoverGlow" type="TextureRect" parent="WorldPrompts/DownAttackGroup/DownAttackTitle" unique_id=1813403702]
 show_behind_parent = true
 layout_mode = 1
 anchors_preset = 15
@@ -428,14 +436,14 @@ mouse_filter = 2
 texture = SubResource("GradientTexture2D_prompt_hover")
 expand_mode = 1
 
-[node name="CKey" type="PanelContainer" parent="WorldPrompts/DownAttackGroup"]
+[node name="CKey" type="PanelContainer" parent="WorldPrompts/DownAttackGroup" unique_id=228767323]
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_keycap")
 
-[node name="Label" type="Label" parent="WorldPrompts/DownAttackGroup/CKey"]
+[node name="Label" type="Label" parent="WorldPrompts/DownAttackGroup/CKey" unique_id=695548505]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.84, 0.86, 0.88)
 theme_override_fonts/font = SubResource("SystemFont_hud")

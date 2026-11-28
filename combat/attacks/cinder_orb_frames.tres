@@ -1,0 +1,95 @@
+[gd_resource type="SpriteFrames" format=3 uid="uid://xu6cbbwyawgp"]
+
+[ext_resource type="Texture2D" uid="uid://dutb18hwxlrwf" path="res://assets/characters/boss/Magic blue ball/ball/blue_ball_10.png" id="1_tex"]
+[ext_resource type="Texture2D" uid="uid://drjfk7xl7354n" path="res://assets/characters/boss/Magic blue ball/ball/blue_ball_11.png" id="2_tex"]
+[ext_resource type="Texture2D" uid="uid://ciobd7v7cu8ha" path="res://assets/characters/boss/Magic blue ball/ball/blue_ball_12.png" id="3_tex"]
+[ext_resource type="Texture2D" uid="uid://dler8sfb3rr73" path="res://assets/characters/boss/Magic blue ball/ball/blue_ball_13.png" id="4_tex"]
+[ext_resource type="Texture2D" uid="uid://dvm1yf1afyrxl" path="res://assets/characters/boss/Magic blue ball/ball/blue_ball_14.png" id="5_tex"]
+[ext_resource type="Texture2D" uid="uid://0bejecsdibej" path="res://assets/characters/boss/Magic blue ball/ball/blue_ball_15.png" id="6_tex"]
+[ext_resource type="Texture2D" uid="uid://b31qmump3lltj" path="res://assets/characters/boss/Magic blue ball/ball/blue_ball_16.png" id="7_tex"]
+[ext_resource type="Texture2D" uid="uid://pvo2lp3oj5wh" path="res://assets/characters/boss/Magic blue ball/ball/blue_ball_17.png" id="8_tex"]
+[ext_resource type="Texture2D" uid="uid://fe37s2gjcvxk" path="res://assets/characters/boss/Magic blue ball/ball/blue_ball_18.png" id="9_tex"]
+[ext_resource type="Texture2D" uid="uid://bpkkhwg43gbcg" path="res://assets/characters/boss/Magic blue ball/ball/blue_ball_19.png" id="10_tex"]
+[ext_resource type="Texture2D" uid="uid://cduglfhpgu4cf" path="res://assets/characters/boss/Magic purple ball/purple ball/purple_ball_10.png" id="11_tex"]
+[ext_resource type="Texture2D" uid="uid://corwn48q3pspp" path="res://assets/characters/boss/Magic purple ball/purple ball/purple_ball_11.png" id="12_tex"]
+[ext_resource type="Texture2D" uid="uid://76lfmvaj3iy3" path="res://assets/characters/boss/Magic purple ball/purple ball/purple_ball_12.png" id="13_tex"]
+[ext_resource type="Texture2D" uid="uid://ckkbs14bsv2tx" path="res://assets/characters/boss/Magic purple ball/purple ball/purple_ball_13.png" id="14_tex"]
+[ext_resource type="Texture2D" uid="uid://d348v2iyidd0k" path="res://assets/characters/boss/Magic purple ball/purple ball/purple_ball_14.png" id="15_tex"]
+[ext_resource type="Texture2D" uid="uid://cbcougebm86tj" path="res://assets/characters/boss/Magic purple ball/purple ball/purple_ball_15.png" id="16_tex"]
+[ext_resource type="Texture2D" uid="uid://bgjkhbtd3a4ta" path="res://assets/characters/boss/Magic purple ball/purple ball/purple_ball_16.png" id="17_tex"]
+[ext_resource type="Texture2D" uid="uid://dv0rmtb6u3d6b" path="res://assets/characters/boss/Magic purple ball/purple ball/purple_ball_17.png" id="18_tex"]
+[ext_resource type="Texture2D" uid="uid://37h3orudej1q" path="res://assets/characters/boss/Magic purple ball/purple ball/purple_ball_18.png" id="19_tex"]
+[ext_resource type="Texture2D" uid="uid://62jkxrfgpmod" path="res://assets/characters/boss/Magic purple ball/purple ball/purple_ball_19.png" id="20_tex"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("9_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("10_tex")
+}],
+"loop": 1,
+"name": &"blue_loop",
+"speed": 14.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("11_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("12_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("13_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("14_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("15_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("16_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("17_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("18_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("19_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("20_tex")
+}],
+"loop": 1,
+"name": &"purple_loop",
+"speed": 14.0
+}]

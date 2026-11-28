@@ -1,4 +1,6 @@
+@tool
 extends Node2D
+## A burning wall sconce for the Eclipse arena.
 
 var _time: float = 0.0
 

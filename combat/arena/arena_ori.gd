@@ -3,7 +3,6 @@ extends Player
 
 signal echo_changed(charged: bool)
 
-var echo_swing: bool = false
 var _echo_charged: bool = false
 var _echo_lift: bool = false
 var _health_before: int
@@ -33,21 +32,9 @@ func take_contact_damage(amount: int) -> void:
 
 
 func reward_timed_reflection() -> void:
-	if not echo_swing and _attack_animator.is_playing() \
+	if _attack_animator.is_playing() \
 			and _attack_animator.current_animation_position <= attack_startup + 0.075:
 		_set_echo(true)
-
-
-func begin_attack(kind: StringName) -> void:
-	echo_swing = _echo_charged and Input.is_action_pressed(&"down")
-	if echo_swing:
-		_set_echo(false)
-	super.begin_attack(kind)
-
-
-func end_attack() -> void:
-	super.end_attack()
-	echo_swing = false
 
 
 func wants_dash() -> bool:
