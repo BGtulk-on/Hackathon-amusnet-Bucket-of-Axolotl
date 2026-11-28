@@ -33,9 +33,6 @@ const SHOOTERS: Array[Array] = [
 	[Vector2(1165, 560), -1, 0.0],
 	[Vector2(668, 610), -1, 1.2],
 ]
-const LOWER_ROUTE_HINT: String = "Level 2 · Climb the lower stairs"
-const WALL_JUMP_HINT: String = "Hold toward the pillar until you slide, then jump again"
-const EXIT_HINT: String = "Clear the spikes and follow the upper stairs to the gate"
 
 @export var spawn_position: Vector2 = Vector2(142.0, 634.0)
 ## Off only for route tests that walk Ori through without dodging.
@@ -101,17 +98,6 @@ func _add_spikes() -> void:
 		_on_spikes_entered)
 
 
-func _process(_delta: float) -> void:
-	if _finished:
-		return
-	if _player.is_on_floor() and _player.position.x < PILLAR_RIGHT and _player.position.y <= SPIKES.end.y + 1.0:
-		_hint.text = EXIT_HINT
-	elif _player.position.x >= PILLAR_RIGHT:
-		_hint.text = WALL_JUMP_HINT
-	elif _player.is_on_floor():
-		_hint.text = LOWER_ROUTE_HINT
-
-
 func _add_background() -> void:
 	var backdrop: ColorRect = ColorRect.new()
 	backdrop.name = &"Background"
@@ -123,28 +109,14 @@ func _add_background() -> void:
 
 
 func _add_cave_dressing() -> void:
+	# Only hanging roots: no pillars, rocks or grass in this room.
 	var detail: CaveDressing = CaveDressing.new()
-	detail.pillars = [
-		Rect2(117, 474, 84, 186), Rect2(229, 389, 124, 271),
-		Rect2(444, 416, 99, 194), Rect2(541, 401, 98, 209),
-		Rect2(716, 370, 111, 190), Rect2(1051, 401, 95, 159),
-	]
 	detail.roots = [
 		Rect2(107, 60, 104, 118), Rect2(304, 60, 120, 163),
 		Rect2(478, 60, 118, 162), Rect2(681, 60, 105, 112),
 		Rect2(828, 60, 96, 89), Rect2(1118, 60, 71, 110),
 		Rect2(144, 360, 120, 141), Rect2(384, 360, 92, 108),
 		Rect2(580, 360, 109, 132), Rect2(754, 360, 90, 87),
-	]
-	detail.rubble = [
-		Rect2(99, 630, 61, 30), Rect2(280, 628, 60, 32), Rect2(417, 580, 63, 30),
-		Rect2(478, 577, 79, 33), Rect2(733, 531, 67, 29), Rect2(884, 533, 68, 27),
-		Rect2(1042, 529, 73, 31), Rect2(228, 182, 72, 28), Rect2(468, 238, 66, 22),
-	]
-	detail.moss = [
-		Rect2(197, 641, 102, 21), Rect2(433, 594, 102, 18), Rect2(567, 596, 77, 17),
-		Rect2(745, 547, 111, 15), Rect2(1059, 545, 76, 16),
-		Rect2(220, 193, 79, 19), Rect2(433, 246, 77, 16), Rect2(644, 294, 52, 18),
 	]
 	add_child(detail)
 
@@ -251,7 +223,8 @@ func _build_hud() -> void:
 	_hint.position = Vector2(345, 26)
 	_hint.size = Vector2(590, 30)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.text = LOWER_ROUTE_HINT
+	# Empty while playing; only the end-of-room message (cleared / fell) shows here.
+	_hint.text = ""
 	_hint.add_theme_color_override(&"font_color", Color("#f3ddd0"))
 	ui.add_child(_hint)
 

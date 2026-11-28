@@ -60,7 +60,7 @@ func _run() -> void:
 	await _walk_to(ori, 986)
 	await _frames(3)
 	var hint: Label = room.get("_hint")
-	_check(hint.text.contains("pillar"), "the approach shows the wall-jump prompt")
+	_check(hint.text.is_empty(), "no hint text near the pillar")
 
 	await _kick_to_platform(ori, Vector2(1023, 445), 467.0)
 	await _kick_to_platform(ori, Vector2(1018, 325), 345.0)
@@ -68,7 +68,7 @@ func _run() -> void:
 	await _walk_to(ori, 968)
 	await _jump_to(ori, 858)
 	_check(absf(ori.position.y - 210.0) < 3.0, "Ori climbs round the middle platform onto the pillar")
-	_check(hint.text.contains("to the gate"), "the upper stairs show the exit prompt")
+	_check(hint.text.is_empty(), "no hint text on the upper stairs")
 	await _jump_to(ori, 657)
 	_check(absf(ori.position.y - 310.0) < 3.0, "Ori can clear the spikes from the top of the pillar")
 	_check(health.current == health.max_health, "the jump clears the spikes without damage")
