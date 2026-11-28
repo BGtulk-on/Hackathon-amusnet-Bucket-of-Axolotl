@@ -22,6 +22,8 @@ var player: Player
 var void_y: float
 var size_factor: float = 1.0
 var trigger_depth: float = INF
+## While false the spike stays on the ceiling (until the level's guide has finished).
+var armed: bool = true
 var _phase: Phase = Phase.WAITING
 var _warning_left: float
 var _hit_player: bool = false
@@ -58,7 +60,7 @@ func _physics_process(delta: float) -> void:
 	match _phase:
 		Phase.WAITING:
 			var offset: Vector2 = player.global_position - global_position
-			if not player.is_dead() and absf(offset.x) <= DETECTION_RANGE \
+			if armed and not player.is_dead() and absf(offset.x) <= DETECTION_RANGE \
 					and offset.y > 0.0 and offset.y <= trigger_depth:
 				_phase = Phase.WARNING
 				_warning_left = WARNING_TIME
@@ -101,7 +103,7 @@ func _embed(collision: KinematicCollision2D) -> void:
 func _on_player_entered(body: Node2D) -> void:
 	if body == player and _phase == Phase.FALLING and not _hit_player:
 		_hit_player = true
-		player.take_damage(2)
+		player.take_damage(1)  # every hit costs half a heart
 
 
 func _draw() -> void:

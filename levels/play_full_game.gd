@@ -72,8 +72,7 @@ func _on_scene_changed() -> void:
 func _cue_for_scene(path: String) -> CampaignSoundtrack.Cue:
 	if path == ECLIPSE or path == CATACLYSM or path == BOSS_INTRO:
 		return CampaignSoundtrack.Cue.RITUAL_BELL
-	if path == ROOMS[2]:
-		return CampaignSoundtrack.Cue.STALACTITE_PULSE
+	# Room 1, Level 2 and Level 3 share one theme (it keeps playing between them).
 	return CampaignSoundtrack.Cue.DESCENDING_MOTIF
 
 

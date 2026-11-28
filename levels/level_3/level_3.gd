@@ -43,6 +43,38 @@ const CEILING_TRAPS: Array[Vector3] = [
 ]
 const FLOOR_TRAPS: Array[Vector2] = [Vector2(25.5, 12), Vector2(46.5, 12), Vector2(71.5, 12)]
 const POGO_CRYSTALS: Array[Vector2] = [Vector2(2004, 418), Vector2(1228, 418)]
+const LEVEL_4_SCENE_PATH: String = "res://levels/parkour/parkour_level_4.tscn"
+## Falling into the void: Vesper catches the hero and sends him back to Level 1.
+const VOID_RESCUE_SCENE_PATH: String = "res://levels/level_3/void_rescue.tscn"
+## The butterfly's route (Room 1 guide), from above the spawn on the right, along the
+## chasm, then up and left over the wall into the exit alcove where it waits.
+const BUTTERFLY_ROUTE: PackedVector2Array = [
+	Vector2(3418, 192), Vector2(3392, 227), Vector2(3348, 279), Vector2(3305, 305),
+	Vector2(3244, 310), Vector2(3174, 296), Vector2(3087, 262), Vector2(3035, 256),
+	Vector2(2965, 262), Vector2(2878, 276), Vector2(2790, 305), Vector2(2686, 328),
+	Vector2(2581, 337), Vector2(2476, 328), Vector2(2389, 314), Vector2(2337, 309),
+	Vector2(2267, 296), Vector2(2163, 288), Vector2(2093, 293), Vector2(2006, 314),
+	Vector2(1910, 340), Vector2(1831, 331), Vector2(1744, 296), Vector2(1648, 270),
+	Vector2(1535, 274), Vector2(1430, 288), Vector2(1343, 300), Vector2(1221, 331),
+	Vector2(1134, 323), Vector2(1046, 293), Vector2(977, 288), Vector2(872, 305),
+	Vector2(767, 317), Vector2(663, 331), Vector2(523, 335), Vector2(419, 323),
+	Vector2(384, 296), Vector2(375, 244), Vector2(380, 174), Vector2(358, 140),
+	Vector2(296, 131), Vector2(209, 113), Vector2(140, 91), Vector2(96, 78), Vector2(60, 80),
+]
+## Glow mushrooms on the drawn spots: platform tops, the exit ledge, and one growing
+## out of the right face of the short wall at x = 320.
+const GLOW_MUSHROOMS: Array[Dictionary] = [
+	{"pos": Vector2(3040, 352), "scale_mul": 0.9},
+	{"pos": Vector2(2705, 416), "scale_mul": 1.05, "flip": true},
+	{"pos": Vector2(2420, 416), "scale_mul": 0.9},
+	{"pos": Vector2(1780, 384), "scale_mul": 1.0, "flip": true},
+	{"pos": Vector2(1452, 384), "scale_mul": 0.85},
+	{"pos": Vector2(1000, 384), "scale_mul": 0.95, "flip": true},
+	{"pos": Vector2(685, 384), "scale_mul": 1.0},
+	{"pos": Vector2(430, 384), "scale_mul": 0.9, "flip": true},
+	{"pos": Vector2(320, 223), "rot": PI * 0.5, "scale_mul": 0.85},
+	{"pos": Vector2(100, 128), "scale_mul": 0.9},
+]
 
 @export var spawn_position: Vector2 = Vector2(3408, 416)
 
@@ -56,6 +88,8 @@ var _void_music_fade: Tween
 var _in_void: bool = false
 var _flow: Node
 var _finished: bool = false
+var _trail: ButterflyTrail
+var _spikes: Array[FallingSpike] = []
 
 
 func _ready() -> void:
@@ -83,7 +117,31 @@ func _ready() -> void:
 	_build_hazards()
 	var finish: Area2D = _add_trigger(Rect2(EXIT - Vector2(20, 53), Vector2(40, 52)), _on_exit_entered)
 	finish.name = &"Finish"
+	_add_butterfly_trail()
 	CaveRoomEffects.add_stage_overlay(self)
+
+
+## Room 1's guide: the butterfly flies the route and lights the mushrooms. The level
+## starts when it reaches the end: until then the player can't move and no stalactite
+## falls.
+func _add_butterfly_trail() -> void:
+	_trail = ButterflyTrail.new()
+	_trail.name = &"ButterflyTrail"
+	_trail.route = BUTTERFLY_ROUTE
+	_trail.mushrooms = GLOW_MUSHROOMS
+	add_child(_trail)
+	_player.set_controls_enabled(false)
+	for spike: FallingSpike in _spikes:
+		spike.armed = false
+	_trail.arrived.connect(_on_butterfly_arrived)
+
+
+func _on_butterfly_arrived() -> void:
+	for spike: FallingSpike in _spikes:
+		if is_instance_valid(spike):
+			spike.armed = true
+	if not _finished:
+		_player.set_controls_enabled(true)
 
 
 func _physics_process(_delta: float) -> void:
@@ -92,7 +150,7 @@ func _physics_process(_delta: float) -> void:
 	if _finished:
 		return
 	if _player.position.y >= VOID_DEATH_Y:
-		_player.force_death()
+		_rescue_from_void()
 		return
 	_update_void_music(_player.position.y >= VOID_MIST_Y)
 
@@ -201,6 +259,7 @@ func _build_hazards() -> void:
 		spike.impacted.connect(CaveSpikeDust.spawn.bind(self))
 		spike.released.connect(CaveSpikeDust.spawn.bind(self, true))
 		add_child(spike)
+		_spikes.append(spike)
 	for point: Vector2 in POGO_CRYSTALS:
 		_add_pogo_crystal(point)
 	for point: Vector2 in FLOOR_TRAPS:
@@ -229,7 +288,7 @@ func _add_pogo_crystal(point: Vector2) -> void:
 	var contact: Hitbox = Hitbox.new()
 	contact.collision_layer = 0
 	contact.collision_mask = 2
-	contact.damage = 2
+	contact.damage = 1  # every hit costs half a heart
 	contact.hit_while_overlapping = true
 	contact.add_child(_rectangle_collider(Vector2(10, 25)))
 	crystal.add_child(contact)
@@ -265,21 +324,35 @@ func _add_trigger(bounds: Rect2, callback: Callable) -> Area2D:
 
 func _on_floor_spikes_entered(body: Node2D) -> void:
 	if body == _player and not _finished:
-		_player.take_damage(2)
+		_player.take_damage(1)  # every hit costs half a heart
 
 
 func _on_exit_entered(body: Node2D) -> void:
-	if body != _player or _finished:
+	if body != _player or _finished or _player.is_dead():
 		return
 	_finished = true
 	_update_void_music(false)
 	_player.set_controls_enabled(false)
-	_hint.text = "Level complete" if _flow != null else "Level complete · Press Jump to replay"
-	_hint.show()
+	# Room 1's white flash from the butterfly, then on to Level 4.
+	await _trail.play_flash()
 	if _flow != null:
 		_flow.call_deferred(&"advance")
+	elif cleared.get_connections().is_empty():
+		get_tree().change_scene_to_file(LEVEL_4_SCENE_PATH)
 	else:
 		cleared.emit()
+
+
+## Falling into the void is not a death: the white flash takes the screen and
+## Vesper's rescue scene plays, which sends the hero back to Level 1.
+func _rescue_from_void() -> void:
+	_finished = true
+	_player.set_controls_enabled(false)
+	var flash: WhiteFlash = WhiteFlash.new()
+	add_child(flash)
+	var origin: Vector2 = get_viewport().get_canvas_transform() * _player.global_position
+	await flash.flash_in(origin, 1.1)
+	get_tree().change_scene_to_file(VOID_RESCUE_SCENE_PATH)
 
 
 func _on_player_died() -> void:
@@ -291,11 +364,6 @@ func _on_player_died() -> void:
 	if not _void_music.playing:
 		_void_music.play()
 	_death_screen.show_countdown()
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if _finished and not _player.is_dead() and _flow == null and event.is_action_pressed(&"jump"):
-		get_tree().reload_current_scene()
 
 
 func _restart_level() -> void:
