@@ -8,6 +8,7 @@ const TerrainSelector = preload("res://assets/environments/modular/terrain_expan
 const BUTTERFLY_FRAMES: SpriteFrames = preload("res://presentation/menu/butterfly_frames.tres")
 const WHITE_FLASHBACK_SHADER: Shader = preload("res://presentation/menu/white_flashback.gdshader")
 const GUBA_GLOW_TEX: Texture2D = preload("res://assets/environments/gubi_glow/guba_glow.png")
+const RUINED_ARCH: Texture2D = preload("res://assets/environments/modular/details/architecture/ruined_arch.png")
 const LEVEL_2_SCENE_PATH: String = "res://levels/level_2/level_2.tscn"
 const ATLAS_SOURCE_ID: int = 0
 const ROOM_BOUNDS: Rect2i = Rect2i(0, 0, 1344, 816)
@@ -114,6 +115,17 @@ func _setup_shaded_backdrop() -> void:
 
 
 func _add_cave_dressing() -> void:
+	# A ruined arch marks the far end of the lower hall, behind the route.
+	var arch: Sprite2D = Sprite2D.new()
+	arch.name = &"OvergrownArch"
+	arch.texture = RUINED_ARCH
+	arch.centered = false
+	arch.position = Vector2(1108, 638)
+	arch.scale = Vector2(144, 130) / RUINED_ARCH.get_size()
+	arch.z_index = -7
+	arch.modulate = Color("#a4a2b0")
+	add_child(arch)
+
 	var detail: CaveDressing = CaveDressing.new()
 	detail.pillars = [
 		Rect2(97, 541, 86, 227), Rect2(332, 498, 112, 270),
@@ -123,23 +135,73 @@ func _add_cave_dressing() -> void:
 	]
 	detail.roots = [
 		Rect2(38, 48, 99, 117), Rect2(260, 48, 111, 144),
-		Rect2(517, 96, 118, 112), Rect2(791, 96, 106, 153),
-		Rect2(1183, 144, 91, 144), Rect2(305, 528, 103, 132),
-		Rect2(503, 480, 136, 126), Rect2(687, 480, 115, 137),
-		Rect2(979, 480, 90, 118),
+		Rect2(451, 92, 65, 77), Rect2(542, 139, 106, 100),
+		Rect2(695, 92, 69, 87), Rect2(791, 92, 106, 153),
+		Rect2(943, 92, 85, 100), Rect2(1070, 139, 82, 108),
+		Rect2(1183, 139, 91, 144),
+		Rect2(303, 522, 63, 132), Rect2(383, 475, 75, 79),
+		Rect2(503, 475, 136, 126), Rect2(687, 475, 115, 137),
+		Rect2(843, 474, 54, 98), Rect2(979, 475, 78, 114),
+		Rect2(1153, 642, 63, 75),
 	]
 	detail.rubble = [
-		Rect2(54, 734, 70, 34), Rect2(199, 742, 46, 26), Rect2(363, 735, 74, 33),
-		Rect2(570, 733, 83, 35), Rect2(875, 732, 105, 36), Rect2(1235, 735, 59, 33),
-		Rect2(876, 401, 58, 31), Rect2(678, 410, 48, 22),
+		Rect2(53, 734, 70, 34), Rect2(199, 742, 46, 26),
+		Rect2(338, 733, 92, 35), Rect2(453, 749, 42, 19),
+		Rect2(570, 725, 103, 43), Rect2(751, 743, 61, 25),
+		Rect2(875, 724, 105, 44), Rect2(1004, 743, 54, 25),
+		Rect2(1092, 744, 52, 24), Rect2(1225, 735, 69, 33),
+		Rect2(169, 127, 42, 17), Rect2(390, 216, 63, 24),
+		Rect2(562, 268, 54, 20), Rect2(920, 269, 54, 19),
+		Rect2(751, 315, 56, 21), Rect2(357, 408, 56, 24),
+		Rect2(678, 410, 48, 22), Rect2(876, 401, 58, 31),
 	]
 	detail.moss = [
-		Rect2(155, 756, 74, 17), Rect2(290, 753, 80, 20), Rect2(487, 756, 111, 14),
-		Rect2(720, 755, 102, 18), Rect2(1057, 751, 106, 18),
-		Rect2(446, 420, 87, 16), Rect2(931, 419, 86, 15), Rect2(782, 323, 63, 17),
+		Rect2(154, 755, 74, 18), Rect2(270, 753, 83, 20),
+		Rect2(376, 740, 45, 13), Rect2(487, 753, 111, 18),
+		Rect2(606, 735, 58, 15), Rect2(714, 751, 102, 21),
+		Rect2(846, 754, 62, 17), Rect2(943, 741, 43, 14),
+		Rect2(1057, 751, 106, 21), Rect2(1195, 751, 83, 21),
+		Rect2(1138, 633, 67, 18),
+		Rect2(221, 132, 60, 15), Rect2(343, 226, 81, 18),
+		Rect2(531, 275, 62, 17), Rect2(889, 273, 89, 20),
+		Rect2(782, 322, 63, 18), Rect2(446, 418, 87, 17),
+		Rect2(552, 419, 71, 16), Rect2(781, 419, 63, 17),
+		Rect2(931, 417, 86, 18),
 	]
+	detail.stone_tint = Color("#a1aec0", 0.82)
+	detail.plant_tint = Color("#b8cc91", 0.89)
 	add_child(detail)
 	detail.material = null
+	_add_dressing_lights()
+
+
+func _add_dressing_lights() -> void:
+	var falloff: Gradient = Gradient.new()
+	falloff.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	falloff.colors = PackedColorArray([Color.WHITE, Color(1.0, 1.0, 1.0, 0.43), Color.TRANSPARENT])
+	var glow: GradientTexture2D = GradientTexture2D.new()
+	glow.gradient = falloff
+	glow.width = 224
+	glow.height = 224
+	glow.fill = GradientTexture2D.FILL_RADIAL
+	glow.fill_from = Vector2(0.5, 0.5)
+	glow.fill_to = Vector2(1.0, 0.5)
+
+	var lighting: Node2D = Node2D.new()
+	lighting.name = &"DressingLights"
+	add_child(lighting)
+	var placements: Array[Vector2] = [
+		Vector2(591, 501), Vector2(857, 115), Vector2(1012, 510), Vector2(1174, 666),
+	]
+	for placement: Vector2 in placements:
+		var light: PointLight2D = PointLight2D.new()
+		light.position = placement
+		light.texture = glow
+		light.color = Color("#b7c3a0")
+		light.energy = 0.60
+		light.range_z_min = -7
+		light.range_z_max = 0
+		lighting.add_child(light)
 
 
 func _setup_prompt_hover() -> void:
