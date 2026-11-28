@@ -40,7 +40,8 @@ const CEILING_TRAPS: Array[Vector3] = [
 	Vector3(91, 4, 0.82), Vector3(95.5, 4, 1.32), Vector3(100.5, 5, 1.09),
 	Vector3(14.3, 1, 1.38), Vector3(11.5, 1, 0.87), Vector3(46.4, 5, 0.96),
 ]
-const FLOOR_TRAPS: Array[Vector2] = [Vector2(25.5, 12), Vector2(46.5, 12), Vector2(71.5, 12)]
+# (The trap that sat at 25.5 on the long platform under four ceiling spikes is gone.)
+const FLOOR_TRAPS: Array[Vector2] = [Vector2(46.5, 12), Vector2(71.5, 12)]
 const POGO_CRYSTALS: Array[Vector2] = [Vector2(2004, 418), Vector2(1228, 418)]
 const LEVEL_4_SCENE_PATH: String = "res://levels/room_4/parkour_level_4.tscn"
 ## Falling into the void: Vesper catches the hero and sends him back to Level 1.
@@ -308,8 +309,10 @@ func _add_pogo_crystal(point: Vector2) -> void:
 	crystal.collision_mask = 0
 	crystal.monitoring = false
 	crystal.pogo_able = true
-	var slash_target: CollisionShape2D = _rectangle_collider(Vector2(34, 44))
-	slash_target.position.y = 11
+	# The down-slash target is much bigger than the stone's tip so the pogo is easy to
+	# hit; the art is unchanged.
+	var slash_target: CollisionShape2D = _rectangle_collider(Vector2(84, 90))
+	slash_target.position.y = 12
 	crystal.add_child(slash_target)
 	var contact: Hitbox = Hitbox.new()
 	contact.collision_layer = 0
