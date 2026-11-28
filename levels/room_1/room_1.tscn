@@ -198,7 +198,7 @@ position = Vector2(120, 0)
 
 [node name="MoveGroup" type="VBoxContainer" parent="WorldPrompts" unique_id=1143318193]
 offset_left = 270.0
-offset_top = 574.0
+offset_top = 614.0
 offset_right = 386.0
 offset_bottom = 678.0
 theme_override_constants/separation = 6
@@ -220,7 +220,7 @@ anchor_bottom = 1.0
 offset_left = -28.0
 offset_top = -8.0
 offset_right = 28.0
-offset_bottom = 84.0
+offset_bottom = 44.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
@@ -230,16 +230,6 @@ expand_mode = 1
 [node name="KeysGrid" type="VBoxContainer" parent="WorldPrompts/MoveGroup" unique_id=142903128]
 layout_mode = 2
 theme_override_constants/separation = 4
-
-[node name="TopRow" type="CenterContainer" parent="WorldPrompts/MoveGroup/KeysGrid" unique_id=676872490]
-layout_mode = 2
-
-[node name="WUpKey" type="Control" parent="WorldPrompts/MoveGroup/KeysGrid/TopRow" unique_id=1457290219]
-custom_minimum_size = Vector2(36, 36)
-layout_mode = 2
-mouse_filter = 2
-script = ExtResource("4_split_keycap")
-label_font = SubResource("SystemFont_hud")
 
 [node name="BottomRow" type="HBoxContainer" parent="WorldPrompts/MoveGroup/KeysGrid" unique_id=460121996]
 layout_mode = 2
@@ -273,10 +263,10 @@ bottom_right_text = "→"
 label_font = SubResource("SystemFont_hud")
 
 [node name="SpaceGroup" type="VBoxContainer" parent="WorldPrompts" unique_id=1030110429]
-offset_left = 440.0
-offset_top = 616.0
-offset_right = 536.0
-offset_bottom = 670.0
+offset_left = 456.0
+offset_top = 614.0
+offset_right = 520.0
+offset_bottom = 678.0
 theme_override_constants/separation = 6
 
 [node name="SpaceTitle" type="Label" parent="WorldPrompts/SpaceGroup" unique_id=767110045]
@@ -303,21 +293,15 @@ mouse_filter = 2
 texture = SubResource("GradientTexture2D_prompt_hover")
 expand_mode = 1
 
-[node name="SpaceKey" type="PanelContainer" parent="WorldPrompts/SpaceGroup" unique_id=898923587]
-custom_minimum_size = Vector2(96, 28)
+[node name="WUpKey" type="Control" parent="WorldPrompts/SpaceGroup" unique_id=1457290219]
+custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_keycap")
-
-[node name="Label" type="Label" parent="WorldPrompts/SpaceGroup/SpaceKey" unique_id=356968998]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.84, 0.84, 0.86, 0.88)
-theme_override_fonts/font = SubResource("SystemFont_hud")
-theme_override_font_sizes/font_size = 12
-text = "SPACE"
-horizontal_alignment = 1
-vertical_alignment = 1
+script = ExtResource("4_split_keycap")
+top_left_text = "W"
+bottom_right_text = "↑"
+label_font = SubResource("SystemFont_hud")
 
 [node name="AttackGroup" type="VBoxContainer" parent="WorldPrompts" unique_id=1198679030]
 offset_left = 590.0

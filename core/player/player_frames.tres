@@ -1,4 +1,4 @@
-[gd_resource type="SpriteFrames" load_steps=67 format=3]
+[gd_resource type="SpriteFrames" load_steps=77 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/characters/main/idle/player_idle.png" id="1_tex"]
 [ext_resource type="Texture2D" path="res://assets/characters/main/idle/player_idle_2.png" id="2_tex"]
@@ -66,6 +66,16 @@
 [ext_resource type="Texture2D" path="res://assets/characters/main/damage/damage.png" id="64_dmg2"]
 [ext_resource type="Texture2D" path="res://assets/characters/main/damage/player_damage_recover_0.png" id="65_dmg3"]
 [ext_resource type="Texture2D" path="res://assets/characters/main/damage/player_damage_recover_1.png" id="66_dmg4"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/die/die_filler_1.png" id="67_die1"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/die/die_filler_2.png" id="68_die2"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/die/die_filler_3.png" id="69_die3"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/die/die_filler_4.png" id="70_die4"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/die/die_filler_5.png" id="71_die5"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/die/die_filler_6.png" id="72_die6"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/die/die.png" id="73_die7"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/walk/turn_filler_left.png" id="74_tl"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/walk/turn_filler.png" id="75_tc"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/walk/turn_filler_right.png" id="76_tr"]
 
 [resource]
 animations = [{
@@ -339,4 +349,44 @@ animations = [{
 "loop": false,
 "name": &"hurt",
 "speed": 16.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("67_die1")
+}, {
+"duration": 1.0,
+"texture": ExtResource("68_die2")
+}, {
+"duration": 1.0,
+"texture": ExtResource("69_die3")
+}, {
+"duration": 1.0,
+"texture": ExtResource("70_die4")
+}, {
+"duration": 1.0,
+"texture": ExtResource("71_die5")
+}, {
+"duration": 1.0,
+"texture": ExtResource("72_die6")
+}, {
+"duration": 1.0,
+"texture": ExtResource("73_die7")
+}],
+"loop": false,
+"name": &"die",
+"speed": 11.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("74_tl")
+}, {
+"duration": 1.0,
+"texture": ExtResource("75_tc")
+}, {
+"duration": 1.0,
+"texture": ExtResource("76_tr")
+}],
+"loop": false,
+"name": &"turn",
+"speed": 24.0
 }]
