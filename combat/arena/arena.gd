@@ -6,21 +6,22 @@ const FLOOR_TILE: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansi
 const FLOOR_LEFT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/outer_corner_top_left.png")
 const FLOOR_RIGHT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/outer_corner_top_right.png")
 const LEDGE_BLOCK: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/isolated_stone_block.png")
-const PLATFORM_SHORT: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/terrain/pieces/platform_short.png")
-const PLATFORM_MEDIUM: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/terrain/pieces/platform_medium.png")
-const PLATFORM_LONG: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/terrain/pieces/platform_long.png")
-const ARCH: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/architecture/ruined_arch.png")
-const PILLAR: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/architecture/broken_pillar_left.png")
+const LEDGE_TILE: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/platform_top_bottom.png")
+const LEDGE_LEFT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/platform_cap_left.png")
+const LEDGE_RIGHT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/platform_cap_right.png")
+const CEILING_TILE: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/ceiling_bottom.png")
+const WALL_LEFT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/wall_right.png")
+const WALL_RIGHT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/wall_left.png")
 const VINES: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/foliage/hanging_vine_03.png")
 const MUSHROOM: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/mushrooms/glowing_mushroom_43.png")
-const STALACTITE: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/spikes/stalactite_16.png")
 
 const PRACTICE_PLAYER: Script = preload("res://combat/arena/practice_player.gd")
 const PRACTICE_ENEMY: PackedScene = preload("res://combat/enemy/ash_crawler.tscn")
 const SOLIDS: Array[Rect2] = [
 	Rect2(0, 620, 1280, 100),
-	Rect2(-32, 0, 32, 720),
-	Rect2(1280, 0, 32, 720),
+	Rect2(0, 50, 37, 670),
+	Rect2(1243, 50, 37, 670),
+	Rect2(0, 0, 1280, 50),
 ]
 const FLOOR_EDGES: Array[float] = [0.0, 185.0, 339.0, 493.0, 787.0, 941.0, 1095.0, 1280.0]
 const BREAKABLE_FLOOR: Array[int] = [1, 2, 4, 5]
@@ -397,35 +398,17 @@ func _on_boss_died() -> void:
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _layout_scale)
 	for band: int in range(36):
-		var tint: Color = Color("#0d1421").lerp(Color("#342338"), float(band) / 35.0)
+		var tint: Color = Color("#0e0f15").lerp(Color("#231a25"), float(band) / 35.0)
 		draw_rect(Rect2(0, band * 20, 1280, 20), tint)
-	for index: int in range(80):
-		var point: Vector2 = Vector2(fposmod(index * 193.7, 1280.0), fposmod(index * 83.3, 495.0))
-		draw_circle(point, 0.7 + float(index % 3) * 0.4, Color("#ae8eaa", 0.22), true, -1.0, true)
-	for side: float in [-1.0, 1.0]:
-		var arch_center: float = 640.0 + side * 372.0
-		draw_texture_rect(ARCH, Rect2(arch_center - 181.0, 178, 362, 342), false,
-			Color("#8f899e"))
-		draw_texture_rect(PILLAR, Rect2(640.0 + side * 551.0 - 37.0, 324, 74, 247), false,
-			Color("#676275"))
-		var vine_x: float = 640.0 + side * 311.0 - 47.0
-		draw_texture_rect(VINES, Rect2(vine_x, 22, 94, 198), false, Color("#9c9f8e"))
-		var spike_x: float = 640.0 + side * 514.0
-		draw_texture_rect(STALACTITE, Rect2(spike_x, 0, 33, 82), false, Color("#787183"))
-	draw_circle(Vector2(640, 309), 212.0, Color("#21182f"), true, -1.0, true)
-	draw_circle(Vector2(640, 309), 164.0, Color("#2c1d39"), true, -1.0, true)
-	draw_arc(Vector2(640, 309), 214.0, 0.0, TAU, 100, Color("#a07b84", 0.32), 1.5, true)
-	for ray: int in range(40):
-		var direction: Vector2 = Vector2.from_angle(float(ray) * TAU / 40.0)
-		draw_line(Vector2(640, 309) + direction * 220, Vector2(640, 309) + direction * 228,
-			Color("#b48a85", 0.30), 1.5, true)
-	for index: int in range(15):
-		var x: float = float(index) * 97.0
-		var height: float = 72.0 + 33.0 * float(index % 5)
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(x - 62, 620), Vector2(x - 12, 620 - height),
-			Vector2(x + 34, 643 - height), Vector2(x + 67, 620),
-		]), Color("#221a31"))
+	# A subdued halo keeps Eclipse visible against the chamber's dark interior.
+	for ring: int in range(18):
+		var radius: float = 278.0 - ring * 11.0
+		draw_circle(Vector2(640, 349), radius, Color("#a36388", 0.016), true, -1.0, true)
+	for index: int in range(44):
+		var point: Vector2 = Vector2(55 + fposmod(index * 193.7, 1170.0),
+			92 + fposmod(index * 83.3, 490.0))
+		draw_circle(point, 0.65 + float(index % 3) * 0.32, Color("#a58d99", 0.16), true, -1.0, true)
+	_draw_chamber_frame()
 	for index: int in range(_islands.size()):
 		if not is_instance_valid(_island_bodies[index]):
 			continue
@@ -435,9 +418,9 @@ func _draw() -> void:
 			continue
 		_draw_island(_islands[index], index)
 	if difficulty == Difficulty.CATACLYSM:
-		draw_rect(Rect2(0, 620, 1280, 100), Color("#170d19"))
+		draw_rect(Rect2(37, 620, 1206, 100), Color("#170d19"))
 		for band: int in range(4):
-			draw_rect(Rect2(0, 620 + band * 25, 1280, 25),
+			draw_rect(Rect2(37, 620 + band * 25, 1206, 25),
 				Color("#b93927", float(band + 1) * 0.07))
 	if _debris_time > 0.0:
 		_draw_debris()
@@ -447,20 +430,35 @@ func _draw() -> void:
 			_draw_break_warning(_floor_tile(_marked_floor))
 
 
+func _draw_chamber_frame() -> void:
+	for row: int in range(10):
+		var y: float = SOLIDS[1].position.y + row * 67.0
+		draw_texture_rect(WALL_LEFT, Rect2(0, y, SOLIDS[1].size.x, 67), false, Color("#8d8494"))
+		draw_texture_rect(WALL_RIGHT, Rect2(SOLIDS[2].position.x, y, SOLIDS[2].size.x, 67),
+			false, Color("#8d8494"))
+	var span: Rect2 = SOLIDS[3]
+	var tile_width: float = span.size.x / 20.0
+	for column: int in range(20):
+		var tile: Rect2 = Rect2(column * tile_width, 0.0, tile_width, span.size.y)
+		draw_texture_rect(CEILING_TILE, tile, false, Color("#8d8494"))
+	for vine: Rect2 in [Rect2(258, span.end.y - 3, 92, 134), Rect2(928, span.end.y - 3, 69, 109)]:
+		draw_texture_rect(VINES, vine, false, Color("#8e9388"))
+
+
 func _draw_island(island: Rect2, index: int) -> void:
-	var texture: Texture2D = PLATFORM_SHORT
-	var height: float = island.size.x * 0.27
-	if island.size.x >= 125.0:
-		texture = PLATFORM_LONG
-		height = island.size.x * 0.19
-	elif island.size.x > 80.0:
-		texture = PLATFORM_MEDIUM
-	elif island.size.x <= 42.0:
-		texture = LEDGE_BLOCK
-		height = 24.0
-	var art: Rect2 = Rect2(island.position, Vector2(island.size.x, height))
-	var source: Rect2 = Rect2(Vector2(4, 4), texture.get_size() - Vector2(8, 8))
-	draw_texture_rect_region(texture, art, source, Color(1.48, 1.42, 1.60))
+	var blocks: int = maxi(1, roundi(island.size.x / 37.0))
+	var width: float = island.size.x / blocks
+	var height: float = island.size.y + 6.0
+	for block: int in range(blocks):
+		var texture: Texture2D = LEDGE_TILE
+		if blocks == 1:
+			texture = LEDGE_BLOCK
+		elif block == 0:
+			texture = LEDGE_LEFT
+		elif block == blocks - 1:
+			texture = LEDGE_RIGHT
+		var stone: Rect2 = Rect2(island.position + Vector2(block * width, 0.0), Vector2(width, height))
+		draw_texture_rect_region(texture, stone, Rect2(0, 3, 256, 249), Color(1.40, 1.33, 1.47))
 	draw_line(island.position, Vector2(island.end.x, island.position.y),
 		Color("#cbb9aa", 0.82), 1.5, true)
 	if index in [0, 4, 5, 6]:
