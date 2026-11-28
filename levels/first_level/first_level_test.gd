@@ -31,7 +31,18 @@ func _run() -> void:
 	await _frames(20)
 	Input.action_release(&"jump")
 	await _frames(16)
-	_check(health.current == health.max_health, "a timed jump clears the same shot")
+	_check(health.current == health.max_health, "a timed jump clears the outward shot")
+	ori.respawn_at(Vector2(150, 650))
+	await _frames(65)
+	cannons[0].set("_time_left", 0.10)
+	await _frames(45)
+	var bolt: Area2D = get_tree().get_first_node_in_group(&"stair_spell") as Area2D
+	_check(bolt != null and bolt.get("_flight") == 1, "the bolt pauses and warns before rewinding")
+	if bolt != null:
+		var turn_point: Vector2 = bolt.position
+		await _frames(29)
+		_check(is_instance_valid(bolt) and bolt.position.x < turn_point.x - 20.0
+			and bolt.get("_flight") == 2, "the returning shot retraces the outward path")
 
 	room.queue_free()
 	await _frames(2)
@@ -45,12 +56,21 @@ func _run() -> void:
 		await _walk_to(ori, step.x)
 		await _jump_to(ori, step.y)
 	_check(absf(ori.position.y - 510.0) < 3.0, "Ori can climb the three lower stairs")
-	await _walk_to(ori, 1074)
-	await _jump_to(ori, 1107)
-	_check(absf(ori.position.y - 428.0) < 3.0, "Ori can reach the first stepping stone")
-	await _jump_to(ori, 1008)
-	await _jump_to(ori, 870)
-	_check(absf(ori.position.y - 310.0) < 3.0, "the stepping stones lead to the upper stair run")
+	await _walk_to(ori, 1028)
+	Input.action_press(&"move_left")
+	Input.action_press(&"jump")
+	await _frames(23)
+	Input.action_release(&"jump")
+	await _frames(2)
+	Input.action_press(&"jump")
+	await _frames(3)
+	_check(not ori.get("_air_jump_available") and ori.velocity.y < -490.0,
+		"the second jump gives Ori one new burst of height")
+	await _frames(33)
+	Input.action_release(&"move_left")
+	await _frames(38)
+	Input.action_release(&"jump")
+	_check(absf(ori.position.y - 310.0) < 3.0, "double jump clears the gap to the upper stairs without stepping stones")
 	for step: Vector2 in [Vector2(628, 541), Vector2(378, 286)]:
 		await _walk_to(ori, step.x)
 		await _jump_to(ori, step.y)
