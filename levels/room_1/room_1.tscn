@@ -1,7 +1,9 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=4 uid="uid://dk8w20h8fkr8b"]
 
-[ext_resource type="Script" path="res://levels/room_1/room_1.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/environments/modular/terrain_expansion/terrain_atlas_47_256.png" id="2_atlas47"]
+[ext_resource type="Script" uid="uid://byw7v5r1ppsvt" path="res://levels/room_1/room_1.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://6b70k4e1n2lu" path="res://assets/environments/modular/terrain_expansion/terrain_atlas_47_256.png" id="2_atlas47"]
+[ext_resource type="PackedScene" uid="uid://dxvtjb5ft16e8" path="res://core/player/player.tscn" id="3_player"]
+[ext_resource type="Script" uid="uid://cint81igboxep" path="res://levels/room_1/split_keycap.gd" id="4_split_keycap"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_stone47"]
 texture = ExtResource("2_atlas47")
@@ -108,42 +110,352 @@ physics_layer_0/collision_mask = 0
 sources/0 = SubResource("TileSetAtlasSource_stone47")
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_goal"]
-size = Vector2(160, 140)
+size = Vector2(65, 66)
 
-[node name="Room1" type="Node2D"]
+[sub_resource type="SystemFont" id="SystemFont_hud"]
+font_names = PackedStringArray("Palatino Linotype", "Georgia", "Times New Roman", "serif")
+subpixel_positioning = 0
+
+[sub_resource type="Gradient" id="Gradient_prompt_hover"]
+offsets = PackedFloat32Array(0, 0.45, 0.8, 1)
+colors = PackedColorArray(1, 1, 1, 0.24, 0.85, 0.85, 0.88, 0.14, 0.6, 0.6, 0.65, 0.04, 0, 0, 0, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_prompt_hover"]
+gradient = SubResource("Gradient_prompt_hover")
+width = 180
+height = 96
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_keycap"]
+bg_color = Color(0.05, 0.05, 0.06, 0.72)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.55, 0.55, 0.58, 0.55)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+shadow_color = Color(0, 0, 0, 0.65)
+shadow_size = 4
+
+[node name="Room1" type="Node2D" unique_id=524325544]
 script = ExtResource("1_script")
+player_scene = ExtResource("3_player")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Background" type="ColorRect" parent="." unique_id=199943142]
 z_index = -10
-offset_left = -192.0
-offset_top = -192.0
-offset_right = 2880.0
-offset_bottom = 1824.0
-color = Color(0.03, 0.03, 0.035, 1)
+offset_left = -96.0
+offset_top = -96.0
+offset_right = 1440.0
+offset_bottom = 912.0
+color = Color(0.055, 0.055, 0.065, 1)
 
-[node name="TerrainLayer" type="TileMapLayer" parent="."]
+[node name="TerrainLayer" type="TileMapLayer" parent="." unique_id=1631377250]
 unique_name_in_owner = true
-scale = Vector2(0.375, 0.375)
+scale = Vector2(0.1875, 0.1875)
+tile_map_data = PackedByteArray("AAAAAAAAAAAGAAMAAAABAAAAAAACAAEAAAACAAAAAAACAAEAAAADAAAAAAACAAEAAAAEAAAAAAACAAEAAAAFAAAAAAACAAEAAAAGAAAAAAACAAEAAAAHAAAAAAACAAEAAAAIAAAAAAAFAAMAAAAAAAEAAAABAAEAAAAIAAEAAAAHAAMAAAAJAAEAAAACAAEAAAAKAAEAAAACAAEAAAALAAEAAAAHAAIAAAAMAAEAAAABAAAAAAANAAEAAAAGAAIAAAAOAAEAAAACAAEAAAAPAAEAAAACAAEAAAAQAAEAAAACAAEAAAARAAEAAAACAAEAAAASAAEAAAACAAEAAAATAAEAAAACAAEAAAAUAAEAAAACAAEAAAAVAAEAAAACAAEAAAAWAAEAAAAHAAIAAAAXAAEAAAABAAAAAAAYAAEAAAABAAAAAAAZAAEAAAAGAAIAAAAaAAEAAAACAAEAAAAbAAEAAAAFAAMAAAAAAAIAAAABAAEAAAALAAIAAAAGAAAAAAAMAAIAAAAHAAAAAAANAAIAAAAAAAEAAAAWAAIAAAAGAAAAAAAXAAIAAAAHAAAAAAAYAAIAAAAHAAAAAAAZAAIAAAAAAAEAAAAbAAIAAAABAAEAAAAAAAMAAAABAAEAAAADAAMAAAAGAAEAAAAEAAMAAAACAAEAAAAFAAMAAAAEAAEAAAAbAAMAAAABAAEAAAAAAAQAAAABAAEAAAAbAAQAAAABAAEAAAAAAAUAAAABAAEAAAAHAAUAAAAGAAEAAAAIAAUAAAACAAEAAAAJAAUAAAAEAAEAAAAbAAUAAAABAAEAAAAAAAYAAAABAAEAAAALAAYAAAAGAAEAAAAMAAYAAAACAAEAAAANAAYAAAAEAAEAAAASAAYAAAAGAAEAAAATAAYAAAACAAEAAAAUAAYAAAAEAAEAAAAWAAYAAAAFAAEAAAAbAAYAAAABAAEAAAAAAAcAAAABAAEAAAAPAAcAAAAGAAEAAAAQAAcAAAACAAEAAAARAAcAAAAEAAEAAAAWAAcAAAABAAEAAAAbAAcAAAABAAEAAAAAAAgAAAABAAEAAAAWAAgAAAABAAEAAAAbAAgAAAABAAEAAAAAAAkAAAABAAEAAAAGAAkAAAAGAAMAAAAHAAkAAAACAAEAAAAIAAkAAAACAAEAAAAJAAkAAAACAAEAAAAKAAkAAAACAAEAAAALAAkAAAACAAEAAAAMAAkAAAACAAEAAAANAAkAAAACAAEAAAAOAAkAAAACAAEAAAAPAAkAAAACAAEAAAAQAAkAAAACAAEAAAARAAkAAAACAAEAAAASAAkAAAACAAEAAAATAAkAAAACAAEAAAAUAAkAAAACAAEAAAAVAAkAAAACAAEAAAAWAAkAAAAGAAQAAAAbAAkAAAABAAEAAAAAAAoAAAABAAEAAAAGAAoAAAADAAEAAAAWAAoAAAABAAEAAAAbAAoAAAABAAEAAAAAAAsAAAABAAEAAAAWAAsAAAABAAEAAAAbAAsAAAABAAEAAAAAAAwAAAABAAEAAAAWAAwAAAABAAEAAAAbAAwAAAABAAEAAAAAAA0AAAABAAEAAAAWAA0AAAADAAEAAAAbAA0AAAABAAEAAAAAAA4AAAABAAEAAAAbAA4AAAABAAEAAAAAAA8AAAABAAEAAAAbAA8AAAABAAEAAAAAABAAAAAHAAMAAAABABAAAAACAAEAAAACABAAAAACAAEAAAADABAAAAACAAEAAAAEABAAAAACAAEAAAAFABAAAAACAAEAAAAGABAAAAACAAEAAAAHABAAAAACAAEAAAAIABAAAAACAAEAAAAJABAAAAACAAEAAAAKABAAAAACAAEAAAALABAAAAACAAEAAAAMABAAAAACAAEAAAANABAAAAACAAEAAAAOABAAAAACAAEAAAAPABAAAAACAAEAAAAQABAAAAACAAEAAAARABAAAAACAAEAAAASABAAAAACAAEAAAATABAAAAACAAEAAAAUABAAAAACAAEAAAAVABAAAAACAAEAAAAWABAAAAACAAEAAAAXABAAAAACAAEAAAAYABAAAAACAAEAAAAZABAAAAACAAEAAAAaABAAAAACAAEAAAAbABAAAAAEAAMAAAA=")
 tile_set = SubResource("TileSet_room1")
 
-[node name="SpawnPoint" type="Marker2D" parent="."]
+[node name="SpawnPoint" type="Marker2D" parent="." unique_id=1819065308]
 unique_name_in_owner = true
-position = Vector2(192, 1380)
+position = Vector2(120, 760)
 
-[node name="GoalPoint" type="Marker2D" parent="."]
+[node name="GoalPoint" type="Marker2D" parent="." unique_id=2079076437]
 unique_name_in_owner = true
-position = Vector2(192, 336)
+position = Vector2(79, 87)
 
-[node name="GoalZone" type="Area2D" parent="."]
+[node name="GoalZone" type="Area2D" parent="." unique_id=1153435801]
 unique_name_in_owner = true
-position = Vector2(240, 192)
+position = Vector2(159, 82)
 collision_layer = 32
 collision_mask = 2
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="GoalZone"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="GoalZone" unique_id=1459149089]
+position = Vector2(-84, 2)
 shape = SubResource("RectangleShape2D_goal")
 
-[node name="PreviewCamera" type="Camera2D" parent="."]
+[node name="PreviewCamera" type="Camera2D" parent="." unique_id=1707240040]
 unique_name_in_owner = true
-position = Vector2(1344, 768)
-zoom = Vector2(0.46, 0.46)
+position = Vector2(672, 408)
+zoom = Vector2(1.4, 1.4)
+limit_left = 0
+limit_top = 0
+limit_right = 1344
+limit_bottom = 816
+
+[node name="DarknessModulate" type="CanvasModulate" parent="." unique_id=611787666]
+unique_name_in_owner = true
+visible = false
+color = Color(0, 0, 0, 1)
+
+[node name="WorldPrompts" type="Node2D" parent="." unique_id=195409464]
+unique_name_in_owner = true
+position = Vector2(120, 0)
+
+[node name="MoveGroup" type="VBoxContainer" parent="WorldPrompts" unique_id=1143318193]
+offset_left = 270.0
+offset_top = 574.0
+offset_right = 386.0
+offset_bottom = 678.0
+theme_override_constants/separation = 6
+
+[node name="MoveTitle" type="Label" parent="WorldPrompts/MoveGroup" unique_id=733728101]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.68, 0.72, 0.78)
+theme_override_fonts/font = SubResource("SystemFont_hud")
+theme_override_font_sizes/font_size = 13
+text = "MOVE"
+horizontal_alignment = 1
+
+[node name="HoverGlow" type="TextureRect" parent="WorldPrompts/MoveGroup/MoveTitle" unique_id=1847739250]
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -28.0
+offset_top = -8.0
+offset_right = 28.0
+offset_bottom = 84.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_prompt_hover")
+expand_mode = 1
+
+[node name="KeysGrid" type="VBoxContainer" parent="WorldPrompts/MoveGroup" unique_id=142903128]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TopRow" type="CenterContainer" parent="WorldPrompts/MoveGroup/KeysGrid" unique_id=676872490]
+layout_mode = 2
+
+[node name="WUpKey" type="Control" parent="WorldPrompts/MoveGroup/KeysGrid/TopRow" unique_id=1457290219]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("4_split_keycap")
+label_font = SubResource("SystemFont_hud")
+
+[node name="BottomRow" type="HBoxContainer" parent="WorldPrompts/MoveGroup/KeysGrid" unique_id=460121996]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ALeftKey" type="Control" parent="WorldPrompts/MoveGroup/KeysGrid/BottomRow" unique_id=868490840]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("4_split_keycap")
+top_left_text = "A"
+bottom_right_text = "←"
+label_font = SubResource("SystemFont_hud")
+
+[node name="SDownKey" type="Control" parent="WorldPrompts/MoveGroup/KeysGrid/BottomRow" unique_id=472971999]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("4_split_keycap")
+top_left_text = "S"
+bottom_right_text = "↓"
+label_font = SubResource("SystemFont_hud")
+
+[node name="DRightKey" type="Control" parent="WorldPrompts/MoveGroup/KeysGrid/BottomRow" unique_id=292811791]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("4_split_keycap")
+top_left_text = "D"
+bottom_right_text = "→"
+label_font = SubResource("SystemFont_hud")
+
+[node name="SpaceGroup" type="VBoxContainer" parent="WorldPrompts" unique_id=1030110429]
+offset_left = 440.0
+offset_top = 616.0
+offset_right = 536.0
+offset_bottom = 670.0
+theme_override_constants/separation = 6
+
+[node name="SpaceTitle" type="Label" parent="WorldPrompts/SpaceGroup" unique_id=767110045]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.68, 0.72, 0.78)
+theme_override_fonts/font = SubResource("SystemFont_hud")
+theme_override_font_sizes/font_size = 13
+text = "JUMP"
+horizontal_alignment = 1
+
+[node name="HoverGlow" type="TextureRect" parent="WorldPrompts/SpaceGroup/SpaceTitle" unique_id=1655307799]
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -28.0
+offset_top = -8.0
+offset_right = 28.0
+offset_bottom = 44.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_prompt_hover")
+expand_mode = 1
+
+[node name="SpaceKey" type="PanelContainer" parent="WorldPrompts/SpaceGroup" unique_id=898923587]
+custom_minimum_size = Vector2(96, 28)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_keycap")
+
+[node name="Label" type="Label" parent="WorldPrompts/SpaceGroup/SpaceKey" unique_id=356968998]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.84, 0.86, 0.88)
+theme_override_fonts/font = SubResource("SystemFont_hud")
+theme_override_font_sizes/font_size = 12
+text = "SPACE"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="AttackGroup" type="VBoxContainer" parent="WorldPrompts" unique_id=1198679030]
+offset_left = 590.0
+offset_top = 592.0
+offset_right = 660.0
+offset_bottom = 646.0
+theme_override_constants/separation = 6
+
+[node name="AttackTitle" type="Label" parent="WorldPrompts/AttackGroup" unique_id=1852276710]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.68, 0.72, 0.78)
+theme_override_fonts/font = SubResource("SystemFont_hud")
+theme_override_font_sizes/font_size = 13
+text = "ATTACK"
+horizontal_alignment = 1
+
+[node name="HoverGlow" type="TextureRect" parent="WorldPrompts/AttackGroup/AttackTitle" unique_id=1414238866]
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -28.0
+offset_top = -8.0
+offset_right = 28.0
+offset_bottom = 44.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_prompt_hover")
+expand_mode = 1
+
+[node name="ZKey" type="PanelContainer" parent="WorldPrompts/AttackGroup" unique_id=1776454408]
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_keycap")
+
+[node name="Label" type="Label" parent="WorldPrompts/AttackGroup/ZKey" unique_id=405118264]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.84, 0.86, 0.88)
+theme_override_fonts/font = SubResource("SystemFont_hud")
+theme_override_font_sizes/font_size = 14
+text = "Z"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="DashGroup" type="VBoxContainer" parent="WorldPrompts" unique_id=1301821316]
+offset_left = 710.0
+offset_top = 616.0
+offset_right = 766.0
+offset_bottom = 670.0
+theme_override_constants/separation = 6
+
+[node name="DashTitle" type="Label" parent="WorldPrompts/DashGroup" unique_id=128597413]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.68, 0.72, 0.78)
+theme_override_fonts/font = SubResource("SystemFont_hud")
+theme_override_font_sizes/font_size = 13
+text = "DASH"
+horizontal_alignment = 1
+
+[node name="HoverGlow" type="TextureRect" parent="WorldPrompts/DashGroup/DashTitle" unique_id=302271615]
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -28.0
+offset_top = -8.0
+offset_right = 28.0
+offset_bottom = 44.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_prompt_hover")
+expand_mode = 1
+
+[node name="XKey" type="PanelContainer" parent="WorldPrompts/DashGroup" unique_id=485857223]
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_keycap")
+
+[node name="Label" type="Label" parent="WorldPrompts/DashGroup/XKey" unique_id=331681899]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.84, 0.86, 0.88)
+theme_override_fonts/font = SubResource("SystemFont_hud")
+theme_override_font_sizes/font_size = 14
+text = "X"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="DownAttackGroup" type="VBoxContainer" parent="WorldPrompts"]
+offset_left = 815.0
+offset_top = 588.0
+offset_right = 885.0
+offset_bottom = 642.0
+theme_override_constants/separation = 6
+
+[node name="DownAttackTitle" type="Label" parent="WorldPrompts/DownAttackGroup"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.68, 0.72, 0.78)
+theme_override_fonts/font = SubResource("SystemFont_hud")
+theme_override_font_sizes/font_size = 13
+text = "POGO"
+horizontal_alignment = 1
+
+[node name="HoverGlow" type="TextureRect" parent="WorldPrompts/DownAttackGroup/DownAttackTitle"]
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -28.0
+offset_top = -8.0
+offset_right = 28.0
+offset_bottom = 44.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_prompt_hover")
+expand_mode = 1
+
+[node name="CKey" type="PanelContainer" parent="WorldPrompts/DownAttackGroup"]
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_keycap")
+
+[node name="Label" type="Label" parent="WorldPrompts/DownAttackGroup/CKey"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.84, 0.86, 0.88)
+theme_override_fonts/font = SubResource("SystemFont_hud")
+theme_override_font_sizes/font_size = 14
+text = "C"
+horizontal_alignment = 1
+vertical_alignment = 1
