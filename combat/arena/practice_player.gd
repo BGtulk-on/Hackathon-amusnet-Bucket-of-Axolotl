@@ -221,6 +221,15 @@ func _receive_damage(amount: int, grants_echo: bool) -> void:
 		return
 	if _invulnerable > 0.0:
 		return
+	_lose_health(amount)
+
+
+func force_death() -> void:
+	if _health > 0:
+		_lose_health(_health)
+
+
+func _lose_health(amount: int) -> void:
 	_health = maxi(0, _health - amount)
 	_invulnerable = 0.9
 	if _echo_charged:

@@ -1,5 +1,7 @@
 extends Node2D
 
+enum Difficulty { ECLIPSE, CATACLYSM }
+
 const PRACTICE_PLAYER: Script = preload("res://combat/arena/practice_player.gd")
 const PRACTICE_ENEMY: PackedScene = preload("res://combat/enemy/ash_crawler.tscn")
 const SOLIDS: Array[Rect2] = [
@@ -7,6 +9,10 @@ const SOLIDS: Array[Rect2] = [
 	Rect2(-32, 0, 32, 720),
 	Rect2(1280, 0, 32, 720),
 ]
+const FLOOR_EDGES: Array[float] = [0.0, 185.0, 339.0, 493.0, 787.0, 941.0, 1095.0, 1280.0]
+const BREAKABLE_FLOOR: Array[int] = [1, 2, 4, 5]
+const BREAKABLE_ISLANDS: Array[int] = [0, 1, 3, 4, 5, 6]
+const COLLAPSE_WARNING: float = 1.20
 const UPPER_ISLAND_TRIM: float = 37.0
 const ISLANDS: Array[Rect2] = [
 	Rect2(272, 498, 148, 16), Rect2(445, 387, 112, 16),
@@ -14,6 +20,7 @@ const ISLANDS: Array[Rect2] = [
 	Rect2(723, 387, 112, 16), Rect2(860, 498, 148, 16),
 ]
 
+@export var difficulty: Difficulty = Difficulty.ECLIPSE
 @export var boss_scene: PackedScene
 @export var player_scene: PackedScene
 @export var boss_health: int = 24
@@ -33,15 +40,29 @@ var _finished: bool = false
 var _layout_scale: float = 1.0
 var _previous_canvas: Vector2i
 var _islands: Array[Rect2] = []
+var _island_bodies: Array[StaticBody2D] = []
+var _floor_bodies: Array[StaticBody2D] = []
+var _floor_art: Array[Polygon2D] = []
+var _remaining_islands: Array[int] = []
+var _remaining_floor: Array[int] = []
+var _marked_island: int = -1
+var _marked_floor: int = -1
+var _collapse_timer: float = 4.0
+var _collapse_warning: bool = false
+var _collapse_status: Label
+var _debris: Array[Rect2] = []
+var _debris_time: float = 0.0
 
 
 func _ready() -> void:
+	if difficulty == Difficulty.CATACLYSM:
+		challenge_mode = true
 	_layout_scale = 1.5 if challenge_mode else 1.0
 	if challenge_mode:
 		_previous_canvas = get_window().content_scale_size
 		get_window().content_scale_size = Vector2i(1920, 1080)
-	for solid: Rect2 in SOLIDS:
-		_add_surface(_scale_rect(solid), false)
+	for index: int in range(1, SOLIDS.size()):
+		_add_surface(_scale_rect(SOLIDS[index]), false)
 	_islands.assign(ISLANDS)
 	if challenge_mode:
 		# Keep the inward edges clear of the widest part of the body and the player capsule.
@@ -49,10 +70,23 @@ func _ready() -> void:
 		_islands[3].position.x += UPPER_ISLAND_TRIM
 		_islands[3].size.x -= UPPER_ISLAND_TRIM
 		_islands.append_array([Rect2(95, 561, 92, 14), Rect2(1093, 561, 92, 14)])
+	if difficulty == Difficulty.CATACLYSM:
+		_islands.append_array([Rect2(318, 511, 86, 14), Rect2(876, 511, 86, 14),
+			Rect2(482, 390, 38, 10), Rect2(760, 390, 38, 10)])
 	for island: Rect2 in _islands:
-		_add_surface(_scale_rect(island), true)
-
-	_add_foreground()
+		_island_bodies.append(_add_surface(_scale_rect(island), true))
+	if difficulty == Difficulty.CATACLYSM:
+		_remaining_floor.assign(BREAKABLE_FLOOR)
+		_remaining_islands.assign(BREAKABLE_ISLANDS)
+		_remaining_floor.shuffle()
+		_remaining_islands.shuffle()
+		for index: int in range(FLOOR_EDGES.size() - 1):
+			var tile: Rect2 = _scale_rect(_floor_tile(index))
+			_floor_bodies.append(_add_surface(tile, false))
+			_floor_art.append(_add_foreground(tile))
+	else:
+		_add_surface(_scale_rect(SOLIDS[0]), false)
+		_add_foreground(_scale_rect(SOLIDS[0]))
 	_setup_hud()
 	_player = player_scene.instantiate() as Node2D if player_scene != null else PRACTICE_PLAYER.new()
 	_player.position = Vector2(186, 580) * _layout_scale
@@ -69,6 +103,7 @@ func _ready() -> void:
 	_boss.position = Vector2(640, 620) * _layout_scale
 	_boss.scale = Vector2.ONE * _layout_scale
 	_boss.challenge_mode = challenge_mode
+	_boss.cataclysm = difficulty == Difficulty.CATACLYSM
 	_boss.start_automatically = false
 	_boss.health_changed.connect(_on_boss_health)
 	_boss.died.connect(_on_boss_died)
@@ -102,7 +137,65 @@ func _apply_consequences() -> void:
 	_boss.configure(has_spear, boss_health)
 
 
-func _add_surface(rect: Rect2, one_way: bool) -> void:
+func _physics_process(delta: float) -> void:
+	if difficulty != Difficulty.CATACLYSM:
+		return
+	if _debris_time > 0.0:
+		_debris_time = maxf(0.0, _debris_time - delta)
+		queue_redraw()
+	if _finished:
+		return
+	if _player.position.y > 674.0 * _layout_scale:
+		_player.call(&"force_death")
+		return
+	_collapse_timer -= delta
+	if _collapse_timer > 0.0:
+		return
+	if _collapse_warning:
+		_break_marked_terrain()
+	elif not _remaining_islands.is_empty():
+		_warn_terrain_break()
+
+
+func _floor_tile(index: int) -> Rect2:
+	var left: float = FLOOR_EDGES[index]
+	return Rect2(left, SOLIDS[0].position.y, FLOOR_EDGES[index + 1] - left, SOLIDS[0].size.y)
+
+
+func _warn_terrain_break() -> void:
+	_marked_island = _remaining_islands.pop_back()
+	if not _remaining_floor.is_empty():
+		_marked_floor = _remaining_floor.pop_back()
+	_collapse_warning = true
+	_collapse_timer = COLLAPSE_WARNING
+	_collapse_status.text = "Marked terrain is collapsing"
+	queue_redraw()
+
+
+func _break_marked_terrain() -> void:
+	_debris.assign([_islands[_marked_island]])
+	_debris_time = 0.64
+	_island_bodies[_marked_island].queue_free()
+	_island_bodies[_marked_island] = null
+	if _marked_floor >= 0:
+		_debris.append(_floor_tile(_marked_floor))
+		_floor_bodies[_marked_floor].queue_free()
+		_floor_bodies[_marked_floor] = null
+		_floor_art[_marked_floor].queue_free()
+		_floor_art[_marked_floor] = null
+	_marked_island = -1
+	_marked_floor = -1
+	_collapse_warning = false
+	_collapse_timer = 3.9 if _boss.is_desperate() else 5.3
+	_collapse_status.text = ""
+	queue_redraw()
+
+
+func _switch_difficulty(path: String) -> void:
+	get_tree().change_scene_to_file(path)
+
+
+func _add_surface(rect: Rect2, one_way: bool) -> StaticBody2D:
 	var surface: StaticBody2D = StaticBody2D.new()
 	surface.position = rect.get_center()
 	surface.collision_mask = 0
@@ -113,11 +206,11 @@ func _add_surface(rect: Rect2, one_way: bool) -> void:
 	collider.one_way_collision = one_way
 	surface.add_child(collider)
 	add_child(surface)
+	return surface
 
 
-func _add_foreground() -> void:
+func _add_foreground(bounds: Rect2) -> Polygon2D:
 	var ground: Polygon2D = Polygon2D.new()
-	var bounds: Rect2 = _scale_rect(SOLIDS[0])
 	var right_edge: Vector2 = Vector2(bounds.end.x, bounds.position.y)
 	ground.polygon = PackedVector2Array([
 		bounds.position, right_edge, bounds.end, Vector2(bounds.position.x, bounds.end.y),
@@ -130,6 +223,7 @@ func _add_foreground() -> void:
 	edge.default_color = Color("#735470")
 	ground.add_child(edge)
 	add_child(ground)
+	return ground
 
 
 func _setup_hud() -> void:
@@ -140,6 +234,20 @@ func _setup_hud() -> void:
 	_add_label(overlay, Vector2(44, 24), Vector2(160, 26), "VITALITY", 14)
 	_add_label(overlay, Vector2(420, 17), Vector2(440, 30), "ECLIPSE", 23)
 	_status = _add_label(overlay, Vector2(400, 66), Vector2(480, 28), "", 16)
+	if difficulty == Difficulty.CATACLYSM:
+		_collapse_status = _add_label(overlay, Vector2(400, 94), Vector2(480, 28), "", 16)
+		_collapse_status.add_theme_color_override(&"font_color", Color("#ffb19b"))
+	if player_scene == null and challenge_mode:
+		var button: Button = Button.new()
+		var cataclysm: bool = difficulty == Difficulty.CATACLYSM
+		button.text = "I · Eclipse" if cataclysm else "II · Cataclysm"
+		button.position = Vector2(1065, 26) * _layout_scale
+		button.custom_minimum_size = Vector2(165, 36) * _layout_scale
+		button.add_theme_font_size_override(&"font_size", 23)
+		button.focus_mode = Control.FOCUS_NONE
+		var path: String = "res://combat/arena/arena.tscn" if cataclysm else "res://combat/arena/cataclysm.tscn"
+		button.pressed.connect(_switch_difficulty.bind(path))
+		overlay.add_child(button)
 	if player_scene == null:
 		_echo_status = _add_label(overlay, Vector2(44, 70), Vector2(290, 46),
 			"Dash through a hit to charge Echo", 13)
@@ -284,7 +392,10 @@ func _draw() -> void:
 			Vector2(x - 62, 620), Vector2(x - 12, 620 - height),
 			Vector2(x + 34, 643 - height), Vector2(x + 67, 620),
 		]), Color("#221a31"))
-	for island: Rect2 in _islands:
+	for index: int in range(_islands.size()):
+		if not is_instance_valid(_island_bodies[index]):
+			continue
+		var island: Rect2 = _islands[index]
 		draw_colored_polygon(PackedVector2Array([
 			island.position, Vector2(island.end.x, island.position.y),
 			island.end - Vector2(14, 0), island.get_center() + Vector2(11, 33),
@@ -303,3 +414,36 @@ func _draw() -> void:
 			var x: float = center.x - 15 + mark * 15
 			draw_line(Vector2(x, center.y + 2), Vector2(x + 3, center.y + 9),
 				Color("#c1a98f", 0.50), 1.5, true)
+	if difficulty == Difficulty.CATACLYSM:
+		draw_rect(Rect2(0, 620, 1280, 100), Color("#170d19"))
+		for band: int in range(4):
+			draw_rect(Rect2(0, 620 + band * 25, 1280, 25),
+				Color("#b93927", float(band + 1) * 0.07))
+	if _debris_time > 0.0:
+		_draw_debris()
+	if _collapse_warning:
+		_draw_break_warning(_islands[_marked_island])
+		if _marked_floor >= 0:
+			_draw_break_warning(_floor_tile(_marked_floor))
+
+
+func _draw_debris() -> void:
+	var progress: float = 1.0 - _debris_time / 0.64
+	for rect: Rect2 in _debris:
+		for index: int in range(14):
+			var point: Vector2 = Vector2(rect.position.x + (float(index) + 0.5) * rect.size.x / 14.0,
+				rect.position.y)
+			point += Vector2(float(index - 7) * 4.0 * progress,
+				progress * progress * (90.0 + index * 6.0) - sin(progress * PI) * (9 + index % 5 * 5))
+			var color: Color = Color("#ffa477").lerp(Color("#533346"), progress)
+			draw_circle(point, 2.0 + index % 4, Color(color, 1.0 - progress), true, -1.0, true)
+
+
+func _draw_break_warning(rect: Rect2) -> void:
+	var bounds: Rect2 = Rect2(rect.position - Vector2(0, 25), Vector2(rect.size.x, 25))
+	draw_rect(bounds, Color("#ff573d", 0.22))
+	draw_rect(bounds, Color("#ff926d"), false, 2.0)
+	for index: int in range(1, 7):
+		var x: float = rect.position.x + rect.size.x * float(index) / 7.0
+		draw_line(Vector2(x - 5, rect.position.y - 21), Vector2(x + 5, rect.position.y - 5),
+			Color("#ffc28b"), 2.0, true)

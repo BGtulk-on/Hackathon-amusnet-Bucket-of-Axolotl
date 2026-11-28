@@ -2,7 +2,11 @@
 
 Open `combat/arena/arena.tscn` in Godot 4.7.2 and press F6. Move with the arrows or A/D, jump with Space, strike with the left mouse button, and dash with Shift. Press R after a win or loss to restart.
 
-The arena defaults to the 1920×1080 challenge layout. Eclipse has 24 HP, most major attacks deal 3 HP, and punish windows are shorter. The rooted body’s marked lower sides deal 1 HP on contact. The upper islands give you a route to the crown and flanks above the contact zone. The inner gap beside either upper island leaves room to drop or retreat.
+Choose **II · Cataclysm** in the top-right corner of the practice arena, or open `combat/arena/cataclysm.tscn` and press F6. Use **I · Eclipse** to switch back. Both modes use the 1920×1080 arena.
+
+**II · Cataclysm** doubles Eclipse's health to 48. Tentacle strikes deal 6 HP, and damage openings and pauses are shorter. The arena marks and destroys six islands and four floor sections in a random order. Falling into an open pit is lethal. The narrow ledges on either flank give you a way back to the crown after the last collapse.
+
+**I · Eclipse** is the original challenge fight. Eclipse has 24 HP and most major attacks deal 3 HP. The rooted body’s marked lower sides deal 1 HP on contact. The upper islands give you a route to the crown and flanks above the contact zone. The inner gap beside either upper island leaves room to drop or retreat.
 
 In Rift Rain the casting tentacle summons three spectral tentacles that strike the marked columns in sequence. In Crosslash both tentacles whip across two height bands, starting with the one you occupy. When it starts low, jump early enough to land below the second sweep. To use the original practice tuning, disable **Challenge Mode** and set **Boss Health** to 12.
 

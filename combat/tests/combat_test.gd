@@ -118,6 +118,8 @@ func _run() -> void:
 	await _test_attack_direction()
 	await _frames(2)
 	await _test_unpredictable_attacks()
+	await _frames(2)
+	await _test_cataclysm()
 	if _failures == 0:
 		print("Combat test passed.")
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -223,7 +225,7 @@ func _test_challenge() -> void:
 	await _jump_right(34)
 	_check(absf(player.position.y - 718.5) < 3.0, "the enlarged islands remain reachable")
 
-	await _wait_phase(Eclipse.Phase.REST)
+	boss._enter(Eclipse.Phase.REST, 2.0)
 	_place(player, Vector2(827, 901))
 	await _frames(12)
 	_check(_player_health == 5, "pressing against the fitted body deals one chip hit")
@@ -568,6 +570,49 @@ func _test_unpredictable_attacks() -> void:
 	boss._begin_attack(Eclipse.Attack.PINCER)
 	await _wait_phase(Eclipse.Phase.RECOVER)
 	_check(player.get(&"_health") == 3, "standing at Pincer's convergence takes one hit")
+	arena.queue_free()
+
+
+func _test_cataclysm() -> void:
+	var scene: PackedScene = load("res://combat/arena/cataclysm.tscn") as PackedScene
+	var arena: Node2D = scene.instantiate() as Node2D
+	add_child(arena)
+	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
+	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
+	boss.stop_attacks()
+	_check(boss.cataclysm and boss.current_health == 48 and boss._attack_damage() == 6,
+		"Cataclysm loads with double boss health and lethal primary attacks")
+	_place(player, Vector2(175, 600) * 1.5)
+	arena.set(&"_collapse_timer", 0.0)
+	await _frames(2)
+	var floor_index: int = arena.get(&"_marked_floor")
+	var island_index: int = arena.get(&"_marked_island")
+	var floor_before: Array = arena.get(&"_floor_bodies")
+	var islands_before: Array = arena.get(&"_island_bodies")
+	_check(floor_index >= 0 and island_index >= 0
+		and is_instance_valid(floor_before[floor_index]) and is_instance_valid(islands_before[island_index]),
+		"collapse warnings precede removal of floor and island colliders")
+	for wave: int in range(6):
+		arena.set(&"_collapse_timer", 0.0)
+		await _frames(2)
+		if wave < 5:
+			arena.set(&"_collapse_timer", 0.0)
+			await _frames(2)
+	var floor_after: Array = arena.get(&"_floor_bodies")
+	var islands_after: Array = arena.get(&"_island_bodies")
+	_check(floor_after.count(null) == 4 and islands_after.count(null) == 6,
+		"Cataclysm destroys four floor sections and six islands")
+
+	await _jump_right(38)
+	_check(absf(player.position.y - 739.5) < 3.0, "the first remnant is reachable after every collapse")
+	await _jump_right(31)
+	_check(absf(player.position.y - 558.0) < 3.0, "the upper remnant is reachable")
+	await _jump_right(28)
+	_check(absf(player.position.y - 358.5) < 3.0, "the final route reaches the bridge above Eclipse")
+
+	_place(player, Vector2(260, 630) * 1.5)
+	await _frames(35)
+	_check(player.get(&"_health") == 0, "a gap in the destroyed floor is lethal")
 	arena.queue_free()
 
 

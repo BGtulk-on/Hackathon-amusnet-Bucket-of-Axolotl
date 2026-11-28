@@ -60,6 +60,7 @@ const CONTACT_OUTLINE: Array[Vector2] = [
 @export_range(1, 100) var max_health: int = 12
 @export var start_automatically: bool = true
 @export var challenge_mode: bool = false
+@export var cataclysm: bool = false
 
 var current_health: int
 var _phase: Phase = Phase.INTRO
@@ -216,6 +217,8 @@ func _expose_weak_point(phase: Phase, normal_seconds: float) -> void:
 	var distance: float = to_local(_target.global_position).distance_to(
 		WEAK_POINT_POSITIONS[_weak_point])
 	var minimum: float = 1.22 if phase == Phase.RECOVER else 1.52
+	if cataclysm:
+		minimum -= 0.30
 	var seconds: float = clampf(minimum + maxf(distance - 105.0, 0.0) / 335.0, minimum, 2.55)
 	_enter(phase, seconds)
 
@@ -331,7 +334,10 @@ func _advance_phase() -> void:
 				else:
 					_enter(Phase.REST, 1.3)
 		Phase.RECOVER:
-			_enter(Phase.REST, _random.randf_range(0.30, 0.80) if challenge_mode else 1.05)
+			if cataclysm:
+				_enter(Phase.REST, _random.randf_range(0.10, 0.30))
+			else:
+				_enter(Phase.REST, _random.randf_range(0.30, 0.80) if challenge_mode else 1.05)
 
 
 func _choose_attack() -> Attack:
@@ -490,6 +496,8 @@ func _check_limb_paths(paths: Array[PackedVector2Array], width: float) -> void:
 
 
 func _attack_damage() -> int:
+	if cataclysm:
+		return 6
 	return 3 if challenge_mode else 2
 
 
