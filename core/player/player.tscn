@@ -1,0 +1,196 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://core/player/player.gd" id="1_player"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/player_idle.png" id="2_idle"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/player_walk.png" id="3_walk1"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/player_walk_2.png" id="4_walk2"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/player_walk_3.png" id="5_walk3"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/player_walk_4.png" id="6_walk4"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/player_walk_5.png" id="7_walk5"]
+[ext_resource type="Texture2D" path="res://assets/characters/main/player_walk_6.png" id="8_walk6"]
+[ext_resource type="Script" path="res://core/components/health.gd" id="9_health"]
+[ext_resource type="Script" path="res://core/components/hurtbox.gd" id="10_hurtbox"]
+[ext_resource type="Script" path="res://core/components/hitbox.gd" id="11_hitbox"]
+[ext_resource type="Script" path="res://core/state_machine/state_machine.gd" id="12_machine"]
+[ext_resource type="Script" path="res://core/player/states/idle.gd" id="13_idle"]
+[ext_resource type="Script" path="res://core/player/states/run.gd" id="14_run"]
+[ext_resource type="Script" path="res://core/player/states/jump.gd" id="15_jump"]
+[ext_resource type="Script" path="res://core/player/states/fall.gd" id="16_fall"]
+[ext_resource type="Script" path="res://core/player/states/wall_slide.gd" id="17_wall_slide"]
+[ext_resource type="Script" path="res://core/player/states/dash.gd" id="18_dash"]
+[ext_resource type="Script" path="res://core/player/states/hurt.gd" id="19_hurt"]
+[ext_resource type="Script" path="res://core/player/states/dead.gd" id="20_dead"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(40, 96)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hurt"]
+size = Vector2(32, 84)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_side"]
+size = Vector2(110, 70)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_up"]
+size = Vector2(90, 100)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_down"]
+size = Vector2(90, 90)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_player"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("2_idle")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("3_walk1")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_walk2")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_walk3")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_walk4")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_walk5")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_walk6")
+}],
+"loop": true,
+"name": &"run",
+"speed": 12.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("5_walk3")
+}],
+"loop": true,
+"name": &"air",
+"speed": 5.0
+}]
+
+[sub_resource type="Gradient" id="Gradient_light"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_light"]
+gradient = SubResource("Gradient_light")
+width = 256
+height = 256
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[node name="Player" type="CharacterBody2D" groups=["player"]]
+collision_layer = 2
+collision_mask = 1
+script = ExtResource("1_player")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -48)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="Sprite" type="AnimatedSprite2D" parent="."]
+scale = Vector2(0.64, 0.64)
+sprite_frames = SubResource("SpriteFrames_player")
+animation = &"idle"
+offset = Vector2(3, -98)
+
+[node name="Light" type="PointLight2D" parent="."]
+position = Vector2(0, -56)
+color = Color(0.72, 0.84, 1, 1)
+energy = 0.7
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 2.5
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("9_health")
+
+[node name="Hurtbox" type="Area2D" parent="." node_paths=PackedStringArray("health")]
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("10_hurtbox")
+health = NodePath("../Health")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+position = Vector2(0, -46)
+shape = SubResource("RectangleShape2D_hurt")
+
+[node name="SideSlash" type="Area2D" parent="."]
+position = Vector2(72, -50)
+collision_layer = 8
+collision_mask = 4
+script = ExtResource("11_hitbox")
+active = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="SideSlash"]
+shape = SubResource("RectangleShape2D_side")
+
+[node name="Slash" type="Polygon2D" parent="SideSlash"]
+color = Color(0.95, 0.95, 1, 0.85)
+polygon = PackedVector2Array(-40, -35, 10, -40, 50, -20, 60, 0, 50, 20, 10, 40, -40, 35, 20, 15, 30, 0, 20, -15)
+
+[node name="UpSlash" type="Area2D" parent="."]
+position = Vector2(0, -140)
+collision_layer = 8
+collision_mask = 4
+script = ExtResource("11_hitbox")
+active = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="UpSlash"]
+shape = SubResource("RectangleShape2D_up")
+
+[node name="Slash" type="Polygon2D" parent="UpSlash"]
+color = Color(0.95, 0.95, 1, 0.85)
+polygon = PackedVector2Array(-35, 40, -40, -10, -20, -50, 0, -60, 20, -50, 40, -10, 35, 40, 15, -20, 0, -30, -15, -20)
+
+[node name="DownSlash" type="Area2D" parent="."]
+position = Vector2(0, 40)
+collision_layer = 8
+collision_mask = 4
+script = ExtResource("11_hitbox")
+active = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="DownSlash"]
+shape = SubResource("RectangleShape2D_down")
+
+[node name="Slash" type="Polygon2D" parent="DownSlash"]
+color = Color(0.95, 0.95, 1, 0.85)
+polygon = PackedVector2Array(-35, -40, -40, 10, -20, 50, 0, 60, 20, 50, 40, 10, 35, -40, 15, 20, 0, 30, -15, 20)
+
+[node name="StateMachine" type="Node" parent="." node_paths=PackedStringArray("initial_state")]
+script = ExtResource("12_machine")
+initial_state = NodePath("Idle")
+driven_by_owner = true
+
+[node name="Idle" type="Node" parent="StateMachine"]
+script = ExtResource("13_idle")
+
+[node name="Run" type="Node" parent="StateMachine"]
+script = ExtResource("14_run")
+
+[node name="Jump" type="Node" parent="StateMachine"]
+script = ExtResource("15_jump")
+
+[node name="Fall" type="Node" parent="StateMachine"]
+script = ExtResource("16_fall")
+
+[node name="WallSlide" type="Node" parent="StateMachine"]
+script = ExtResource("17_wall_slide")
+
+[node name="Dash" type="Node" parent="StateMachine"]
+script = ExtResource("18_dash")
+
+[node name="Hurt" type="Node" parent="StateMachine"]
+script = ExtResource("19_hurt")
+
+[node name="Dead" type="Node" parent="StateMachine"]
+script = ExtResource("20_dead")
