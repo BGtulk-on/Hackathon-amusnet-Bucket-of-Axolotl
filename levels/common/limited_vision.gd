@@ -1,6 +1,7 @@
 class_name LimitedVision
 extends CanvasLayer
-## Covers the screen in darkness except a soft circle around the player, plus small
+## Covers the screen in darkness except a soft circle around the player (or another
+## node, see focus_group), plus small
 ## glows around every node in the "vision_glow" group (up to MAX_GLOWS), so hazards
 ## that shine can still be seen coming. Add it to a level; it finds the player itself.
 
@@ -33,6 +34,12 @@ void fragment() {
 ## Width of the fade from clear to dark.
 @export var softness: float = 80.0
 @export var glow_radius: float = 34.0
+## Group of the node the clear circle follows (the player by default).
+@export var focus_group: StringName = &"player"
+## Where the circle sits relative to that node's origin (its feet).
+@export var focus_offset: Vector2 = Vector2(0.0, -20.0)
+## Start fully transparent; call fade_to(1.0, seconds) to bring the darkness in.
+@export var start_hidden: bool = false
 
 var _cover: ColorRect
 var _material: ShaderMaterial
@@ -48,6 +55,8 @@ func _ready() -> void:
 	_cover.name = &"Darkness"
 	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cover.material = _material
+	if start_hidden:
+		_cover.modulate.a = 0.0
 	add_child(_cover)
 	_fit()
 	get_viewport().size_changed.connect(_fit)
@@ -55,9 +64,9 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if _player == null or not is_instance_valid(_player):
-		_player = get_tree().get_first_node_in_group(&"player") as Node2D
+		_player = get_tree().get_first_node_in_group(focus_group) as Node2D
 	if _player != null:
-		var body: Vector2 = _player.global_position + Vector2(0.0, -20.0)
+		var body: Vector2 = _player.global_position + focus_offset
 		_material.set_shader_parameter(&"center", _to_screen(body))
 	var glows: PackedVector2Array = PackedVector2Array()
 	for node: Node in get_tree().get_nodes_in_group(&"vision_glow"):
@@ -74,6 +83,11 @@ func _process(_delta: float) -> void:
 	_material.set_shader_parameter(&"radius", radius)
 	_material.set_shader_parameter(&"softness", softness)
 	_material.set_shader_parameter(&"glow_radius", glow_radius)
+
+
+## Fades the darkness to alpha (0 = gone, 1 = full) over seconds.
+func fade_to(alpha: float, seconds: float) -> void:
+	create_tween().tween_property(_cover, ^"modulate:a", alpha, seconds).set_trans(Tween.TRANS_SINE)
 
 
 func _fit() -> void:

@@ -26,6 +26,8 @@ var _time: float = 0.0
 var _hover_base: Vector2 = VESPER_HOVER
 var _light_energy: float = 0.9
 var _flash: WhiteFlash
+## Same darkness as the levels: only a circle around each of the two stays visible.
+var _vision: LimitedVision
 
 @onready var _camera: Camera2D = $Camera
 @onready var _floor: TileMapLayer = $Floor
@@ -52,6 +54,17 @@ func _ready() -> void:
 	_vesper.position = VESPER_HOVER
 	_cave_light.color = _CAVE_LIGHT
 	_fade.color.a = 0.0
+	_hero.add_to_group(&"cutscene_focus")
+	_vesper.add_to_group(&"vision_glow")
+	_vision = LimitedVision.new()
+	_vision.name = &"LimitedVision"
+	_vision.focus_group = &"cutscene_focus"
+	_vision.focus_offset = Vector2(0.0, -55.0)
+	_vision.radius = 170.0
+	_vision.softness = 90.0
+	_vision.glow_radius = 120.0
+	_vision.start_hidden = true
+	add_child(_vision)
 	_flash = WhiteFlash.new()
 	add_child(_flash)
 	_flash.cover()
@@ -99,6 +112,7 @@ func _play() -> void:
 	var zoom_in: Tween = create_tween().set_parallel()
 	zoom_in.tween_property(_camera, ^"position", TALK_FOCUS, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	zoom_in.tween_property(_camera, ^"zoom", TALK_ZOOM, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_vision.fade_to(1.0, 1.4)
 	await _dialogue_box.play(dialogue)
 	if _done:
 		return
