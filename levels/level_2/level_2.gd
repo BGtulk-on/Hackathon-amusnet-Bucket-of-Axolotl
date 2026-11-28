@@ -3,7 +3,7 @@ extends Node2D
 signal cleared
 
 const ORI: PackedScene = preload("res://core/player/player.tscn")
-const CAVE_BACKGROUND: Shader = preload("res://levels/cave_background.gdshader")
+const SPORE_GROTTO: Texture2D = preload("res://levels/level_2/spore_grotto.webp")
 const ATLAS: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/terrain_atlas_47_256.png")
 const SELECTOR: Script = preload("res://assets/Flash_a_Back_Terrain_Expansion/terrain_selector.gd")
 const PLATFORM_ART: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/terrain/pieces/platform_short.png")
@@ -47,6 +47,7 @@ func _ready() -> void:
 	if flow != null and flow.get("current_step") != null:
 		_active_flow = flow
 	_add_background()
+	_add_cave_dressing()
 	CaveRoomEffects.add_ambient_light(self)
 	_build_stone()
 	for platform: Rect2 in PLATFORMS:
@@ -106,15 +107,48 @@ func _plant_mushrooms() -> void:
 
 
 func _add_background() -> void:
-	var cave_material: ShaderMaterial = ShaderMaterial.new()
-	cave_material.shader = CAVE_BACKGROUND
 	var backdrop: ColorRect = ColorRect.new()
 	backdrop.name = &"Background"
 	backdrop.size = get_viewport_rect().size
 	backdrop.z_index = -10
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	backdrop.material = cave_material
+	CaveDressing.set_backdrop(backdrop, SPORE_GROTTO, Vector3(0.72, 0.76, 0.82))
 	add_child(backdrop)
+
+
+func _add_cave_dressing() -> void:
+	var detail: CaveDressing = CaveDressing.new()
+	detail.pillars = [
+		Rect2(117, 474, 84, 186), Rect2(229, 389, 124, 271),
+		Rect2(444, 416, 99, 194), Rect2(541, 401, 98, 209),
+		Rect2(716, 370, 111, 190), Rect2(1051, 401, 95, 159),
+	]
+	detail.roots = [
+		Rect2(107, 60, 104, 118), Rect2(304, 60, 120, 163),
+		Rect2(478, 60, 118, 162), Rect2(681, 60, 105, 112),
+		Rect2(828, 60, 96, 89), Rect2(1118, 60, 71, 110),
+		Rect2(144, 360, 120, 141), Rect2(384, 360, 92, 108),
+		Rect2(580, 360, 109, 132), Rect2(754, 360, 90, 87),
+	]
+	detail.rubble = [
+		Rect2(99, 630, 61, 30), Rect2(280, 628, 60, 32), Rect2(417, 580, 63, 30),
+		Rect2(478, 577, 79, 33), Rect2(733, 531, 67, 29), Rect2(884, 533, 68, 27),
+		Rect2(1042, 529, 73, 31), Rect2(228, 182, 72, 28), Rect2(468, 238, 66, 22),
+	]
+	detail.moss = [
+		Rect2(197, 641, 102, 21), Rect2(433, 594, 102, 18), Rect2(567, 596, 77, 17),
+		Rect2(745, 547, 111, 15), Rect2(1059, 545, 76, 16),
+		Rect2(220, 193, 79, 19), Rect2(433, 246, 77, 16), Rect2(644, 294, 52, 18),
+	]
+	detail.mushrooms = [
+		Vector3(107, 660, 17), Vector3(247, 660, 22), Vector3(306, 660, 13),
+		Vector3(445, 610, 19), Vector3(552, 610, 16), Vector3(610, 610, 12),
+		Vector3(731, 560, 17), Vector3(805, 560, 23), Vector3(922, 560, 16),
+		Vector3(1098, 560, 21), Vector3(1134, 560, 13),
+		Vector3(253, 210, 16), Vector3(304, 210, 12), Vector3(448, 260, 14),
+		Vector3(526, 260, 16), Vector3(656, 310, 13), Vector3(831, 310, 14),
+	]
+	add_child(detail)
 
 
 func _build_stone() -> void:

@@ -4,7 +4,7 @@ signal opening_trial_ended(won: bool)
 
 enum Difficulty { ECLIPSE, CATACLYSM }
 
-const CAVE_BACKGROUND: Shader = preload("res://levels/cave_background.gdshader")
+const ECLIPSE_SANCTUARY: Texture2D = preload("res://combat/arena/eclipse_sanctuary.webp")
 const FLOOR_TILE: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/floor_top.png")
 const FLOOR_LEFT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/outer_corner_top_left.png")
 const FLOOR_RIGHT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/outer_corner_top_right.png")
@@ -98,6 +98,7 @@ func _ready() -> void:
 		_previous_canvas = get_window().content_scale_size
 		get_window().content_scale_size = Vector2i(1920, 1080)
 	_add_background()
+	_add_cave_dressing()
 	for index: int in range(1, SOLIDS.size()):
 		_add_surface(_scale_rect(SOLIDS[index]), false)
 	_islands.assign(ISLANDS)
@@ -637,16 +638,48 @@ func _on_boss_died() -> void:
 
 
 func _add_background() -> void:
-	var cave_material: ShaderMaterial = ShaderMaterial.new()
-	cave_material.shader = CAVE_BACKGROUND
-	cave_material.set_shader_parameter(&"cave_offset", 0.48)
 	var backdrop: ColorRect = ColorRect.new()
 	backdrop.name = &"Background"
 	backdrop.size = Vector2(1280, 720) * _layout_scale
 	backdrop.z_index = -10
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	backdrop.material = cave_material
+	var tint: Vector3 = Vector3(0.79, 0.83, 0.92)
+	if difficulty == Difficulty.CATACLYSM:
+		tint = Vector3(0.88, 0.76, 0.92)
+	CaveDressing.set_backdrop(backdrop, ECLIPSE_SANCTUARY, tint)
 	add_child(backdrop)
+
+
+func _add_cave_dressing() -> void:
+	var detail: CaveDressing = CaveDressing.new()
+	detail.scale = Vector2.ONE * _layout_scale
+	detail.stone_tint = Color("#94a4b4", 0.75)
+	detail.mushroom_tint = Color("#e4bd7c")
+	detail.pillars = [
+		Rect2(67, 389, 76, 228), Rect2(143, 337, 114, 281), Rect2(318, 426, 59, 192),
+		Rect2(914, 433, 67, 185), Rect2(1047, 337, 107, 281), Rect2(1163, 419, 79, 199),
+	]
+	detail.roots = [
+		Rect2(38, 49, 88, 130), Rect2(145, 49, 118, 170), Rect2(275, 49, 93, 157),
+		Rect2(363, 49, 121, 120), Rect2(533, 49, 69, 78), Rect2(701, 49, 92, 100),
+		Rect2(836, 49, 106, 124), Rect2(933, 49, 118, 165), Rect2(1101, 49, 137, 184),
+	]
+	detail.rubble = [
+		Rect2(41, 587, 73, 33), Rect2(101, 594, 57, 26), Rect2(187, 591, 85, 29),
+		Rect2(300, 593, 94, 27), Rect2(886, 585, 108, 35), Rect2(1008, 590, 88, 30),
+		Rect2(1111, 594, 63, 26), Rect2(1175, 582, 65, 38),
+	]
+	detail.moss = [
+		Rect2(43, 602, 86, 18), Rect2(122, 607, 64, 14),
+		Rect2(1100, 606, 64, 15), Rect2(1164, 601, 78, 20),
+	]
+	detail.mushrooms = [
+		Vector3(59, 620, 18), Vector3(111, 620, 24), Vector3(148, 620, 13),
+		Vector3(163, 561, 19), Vector3(201, 346, 17), Vector3(355, 601, 16),
+		Vector3(929, 594, 17), Vector3(1105, 346, 17), Vector3(1164, 561, 20),
+		Vector3(1139, 620, 16), Vector3(1196, 620, 25), Vector3(1230, 620, 12),
+	]
+	add_child(detail)
 
 
 func _draw() -> void:
