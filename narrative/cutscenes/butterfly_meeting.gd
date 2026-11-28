@@ -28,6 +28,8 @@ var _light_energy: float = 0.9
 var _flash: WhiteFlash
 ## Same darkness as the levels: only a circle around each of the two stays visible.
 var _vision: LimitedVision
+## Midpoint between Anima and the butterfly; the circle of light follows it.
+var _focus: Node2D
 
 @onready var _camera: Camera2D = $Camera
 @onready var _floor: TileMapLayer = $Floor
@@ -54,15 +56,18 @@ func _ready() -> void:
 	_vesper.position = VESPER_HOVER
 	_cave_light.color = _CAVE_LIGHT
 	_fade.color.a = 0.0
-	_hero.add_to_group(&"cutscene_focus")
-	_vesper.add_to_group(&"vision_glow")
+	# One shared circle of light around both of them, centred between the two.
+	_focus = Node2D.new()
+	_focus.name = &"VisionFocus"
+	_focus.add_to_group(&"cutscene_focus")
+	add_child(_focus)
+	_place_focus()
 	_vision = LimitedVision.new()
 	_vision.name = &"LimitedVision"
 	_vision.focus_group = &"cutscene_focus"
-	_vision.focus_offset = Vector2(0.0, -55.0)
-	_vision.radius = 170.0
-	_vision.softness = 90.0
-	_vision.glow_radius = 120.0
+	_vision.focus_offset = Vector2.ZERO
+	_vision.radius = 250.0
+	_vision.softness = 110.0
 	_vision.start_hidden = true
 	add_child(_vision)
 	_flash = WhiteFlash.new()
@@ -76,6 +81,7 @@ func _process(delta: float) -> void:
 	_vesper.position = _hover_base + Vector2(sin(_time * 1.6) * 10.0, sin(_time * 2.7) * 7.0)
 	_vesper_sprite.rotation = sin(_time * 1.6) * 0.12
 	_vesper_light.energy = _light_energy * (0.9 + 0.1 * sin(_time * 3.0))
+	_place_focus()
 	if not _done:
 		_hero_sprite.flip_h = _vesper.position.x < _hero.position.x
 
@@ -155,6 +161,11 @@ func _finish() -> void:
 	var flow: Node = get_node_or_null(^"/root/GameFlow")
 	if flow != null and flow.has_method(&"advance"):
 		flow.call(&"advance")
+
+
+func _place_focus() -> void:
+	if _focus != null:
+		_focus.global_position = (_hero.global_position + Vector2(0.0, -55.0)).lerp(_vesper.global_position, 0.5)
 
 
 func _wait(seconds: float) -> void:
