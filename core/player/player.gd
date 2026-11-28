@@ -186,6 +186,7 @@ var _base_sprite_scale: Vector2 = Vector2.ONE
 
 func _ready() -> void:
 	add_to_group(&"player")
+	_match_physics_to_display()
 	_tint = cool_tint
 	_sprite = _find_sprite()
 	if _sprite != null:
@@ -252,6 +253,19 @@ func _play_footstep() -> void:
 	_last_step_msec = now
 	_footstep_sfx.pitch_scale = randf_range(0.95, 1.05)
 	_footstep_sfx.play()
+
+
+## Movement and cameras update in _physics_process. At 60 ticks on a 74/144 Hz screen,
+## some frames get no tick and motion judders, so tick once per displayed frame instead.
+static func _match_physics_to_display() -> void:
+	var screen: int = DisplayServer.window_get_current_screen()
+	var hz: float = DisplayServer.screen_get_refresh_rate(screen)
+	if hz < 50.0:
+		return
+	Engine.physics_ticks_per_second = clampi(roundi(hz), 60, 240)
+	# On hybrid-GPU laptops vsync can fail and the game renders ~2x the refresh rate,
+	# so every other frame repeats the last physics state. Cap to one frame per tick.
+	Engine.max_fps = Engine.physics_ticks_per_second
 
 
 func _process(_delta: float) -> void:
