@@ -1,6 +1,8 @@
 shader_type canvas_item;
 render_mode unshaded;
 
+#include "res://presentation/environment/painted_backdrop.gdshaderinc"
+
 uniform float void_height = 0.7333;
 uniform float cavern_height = 1.0;
 
@@ -19,7 +21,7 @@ float mist_noise(vec2 point) {
 
 void fragment() {
 	vec2 uv = vec2(UV.x, UV.y / cavern_height);
-	vec3 rock = texture(TEXTURE, vec2(uv.x, min(uv.y, 1.0))).rgb;
+	vec3 rock = paint_backdrop(TEXTURE, vec2(uv.x, min(uv.y, 1.0)));
 	float depth = smoothstep(void_height - 0.06, 1.0, uv.y);
 	rock *= mix(vec3(0.75, 0.80, 0.84), vec3(0.42, 0.40, 0.52), depth);
 

@@ -24,12 +24,18 @@ signal intro_flashback_finished
 
 const _TITLE_IDLE_COLOR: Color = Color(0.04, 0.04, 0.05, 1.0)
 const _TITLE_HOVER_COLOR: Color = Color(1.0, 1.0, 1.0, 1.0)
+const _MENU_CAVE: Texture2D = preload("res://assets/environments/backdrops/cave_gallery.webp")
 
 var _settings_instance: Control = null
 var _intro_playing: bool = false
 
 
 func _ready() -> void:
+	CaveDressing.set_backdrop($Background as ColorRect, _MENU_CAVE, Vector3(0.25, 0.27, 0.34))
+	var accent_material: CanvasItemMaterial = CanvasItemMaterial.new()
+	accent_material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	for accent: TextureRect in [$Layout/TitleRow/LeftLine, $Layout/TitleRow/MiddleLine, $Layout/TitleRow/RightLine]:
+		accent.material = accent_material
 	_new_game_button.pressed.connect(_on_new_game_pressed)
 	_settings_button.pressed.connect(_on_settings_pressed)
 	_exit_button.pressed.connect(_on_exit_pressed)
