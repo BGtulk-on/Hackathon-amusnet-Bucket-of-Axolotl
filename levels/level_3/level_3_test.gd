@@ -62,6 +62,9 @@ func _verify_spike() -> void:
 		"approaching a spike gives a warning before it drops")
 	await _frames(38)
 	_check(is_instance_valid(spike) and spike.velocity.y > 0.0, "entering the lane releases the spike")
+	var roof_dust: CPUParticles2D = room.get_node_or_null(^"RoofDust") as CPUParticles2D
+	_check(roof_dust != null and roof_dust.emitting and roof_dust.position.y < spike.position.y,
+		"the spike leaves a smoke cloud at its roof mount when it drops")
 	await _frames(18)
 	_check(spike.get("_phase") == FallingSpike.Phase.EMBEDDED and spike.velocity.is_zero_approx()
 		and spike.position.y + (23.0 * spike.size_factor) > 416.0,

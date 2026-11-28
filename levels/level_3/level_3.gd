@@ -6,6 +6,7 @@ const ORI: PackedScene = preload("res://core/player/player.tscn")
 const CAVE_PANORAMA: Texture2D = preload("res://assets/environments/backdrops/abyss_cavern.webp")
 const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
 const CaveRoof = preload("res://levels/level_3/cave_roof.gd")
+const StoneFormation = preload("res://levels/level_3/stone_formation.gd")
 const ATLAS: Texture2D = preload("res://assets/environments/modular/terrain_expansion/terrain_atlas_47_256.png")
 const SELECTOR: Script = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
 const FLOOR_SPIKES: Texture2D = preload("res://assets/environments/modular/details/spikes/stalagmites_12.png")
@@ -13,8 +14,6 @@ const SMALL_SLAB: Texture2D = preload("res://assets/environments/modular/terrain
 const MEDIUM_SLAB: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_medium.png")
 const LARGE_SLAB: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_long.png")
 const CHASM_ROCK: Texture2D = preload("res://assets/environments/modular/details/rocks/rocks_09.png")
-const CRYSTAL: Texture2D = preload("res://assets/environments/props/mineral_stalactite.webp")
-const CRYSTAL_BASE: Texture2D = preload("res://assets/environments/modular/details/spikes/stalactite_16.png")
 const CELL: int = 32
 const ROOM_WIDTH: int = 109
 const SIZE: Vector2 = Vector2(ROOM_WIDTH * CELL, 720)
@@ -190,6 +189,7 @@ func _build_hazards() -> void:
 		spike.void_y = VOID_Y
 		CaveRoomEffects.keep_lit(spike)
 		spike.impacted.connect(_puff_dust)
+		spike.released.connect(_puff_dust.bind(true))
 		add_child(spike)
 	for point: Vector2 in POGO_CRYSTALS:
 		_add_pogo_crystal(point)
@@ -223,15 +223,15 @@ func _add_pogo_crystal(point: Vector2) -> void:
 	contact.hit_while_overlapping = true
 	contact.add_child(_rectangle_collider(Vector2(10, 25)))
 	crystal.add_child(contact)
-	var art: Sprite2D = Sprite2D.new()
-	art.texture = CRYSTAL
-	art.scale = Vector2(36, 62) / CRYSTAL.get_size()
-	art.position.y = 13
-	art.flip_v = true
-	art.modulate = Color("#d3c4d7")
-	CaveRoomEffects.keep_lit(art)
-	crystal.add_child(art)
+	CaveRoomEffects.keep_lit(crystal)
+	crystal.draw.connect(_draw_pogo_stone.bind(crystal))
 	add_child(crystal)
+
+
+func _draw_pogo_stone(crystal: Hitbox) -> void:
+	StoneFormation.draw_stalagmite(crystal, Vector2(-28, 107), Vector2(82, 228))
+	StoneFormation.draw_stalagmite(crystal, Vector2(36, 144), Vector2(68, 193))
+	StoneFormation.draw_stalagmite(crystal, Vector2(0, -21), Vector2(148, 375))
 
 
 func _rectangle_collider(size: Vector2) -> CollisionShape2D:
@@ -253,7 +253,7 @@ func _add_trigger(bounds: Rect2, callback: Callable) -> Area2D:
 	return area
 
 
-func _puff_dust(point: Vector2) -> void:
+func _puff_dust(point: Vector2, from_roof: bool = false) -> void:
 	if _dust_texture == null:
 		var falloff: Gradient = Gradient.new()
 		falloff.colors = PackedColorArray([Color.WHITE, Color(1.0, 1.0, 1.0, 0.0)])
@@ -265,25 +265,26 @@ func _puff_dust(point: Vector2) -> void:
 		_dust_texture.fill_from = Vector2(0.5, 0.5)
 		_dust_texture.fill_to = Vector2(1.0, 0.5)
 	var fade: Gradient = Gradient.new()
-	fade.colors = PackedColorArray([Color("#b6aca3", 0.40), Color("#8b827b", 0.0)])
+	var density: float = 0.46 if from_roof else 0.40
+	fade.colors = PackedColorArray([Color("#b6aca3", density), Color("#8b827b", 0.0)])
 	var dust: CPUParticles2D = CPUParticles2D.new()
-	dust.name = &"ImpactDust"
-	dust.position = point - Vector2(0, 3)
+	dust.name = &"RoofDust" if from_roof else &"ImpactDust"
+	dust.position = point + Vector2(0, 2 if from_roof else -3)
 	dust.z_index = 2
 	dust.texture = _dust_texture
 	dust.color_ramp = fade
 	dust.emitting = false
-	dust.amount = 18
+	dust.amount = 44 if from_roof else 18
 	dust.one_shot = true
-	dust.lifetime = 0.68
-	dust.explosiveness = 0.90
-	dust.direction = Vector2.UP
-	dust.spread = 75.0
-	dust.gravity = Vector2(0, -24)
-	dust.initial_velocity_min = 38.0
-	dust.initial_velocity_max = 108.0
-	dust.scale_amount_min = 0.45
-	dust.scale_amount_max = 1.15
+	dust.lifetime = 1.24 if from_roof else 0.68
+	dust.explosiveness = 0.84 if from_roof else 0.90
+	dust.direction = Vector2.DOWN if from_roof else Vector2.UP
+	dust.spread = 56.0 if from_roof else 75.0
+	dust.gravity = Vector2(0, 85 if from_roof else -24)
+	dust.initial_velocity_min = 26.0 if from_roof else 38.0
+	dust.initial_velocity_max = 172.0 if from_roof else 108.0
+	dust.scale_amount_min = 0.82 if from_roof else 0.45
+	dust.scale_amount_max = 2.4 if from_roof else 1.15
 	var expansion: Curve = Curve.new()
 	expansion.add_point(Vector2(0, 0.48))
 	expansion.add_point(Vector2(1, 1.0))
@@ -371,12 +372,6 @@ func _draw() -> void:
 		Rect2(1995, 642, 267, 166), Rect2(2810, 656, 312, 133), Rect2(3178, 635, 222, 156),
 	]:
 		draw_texture_rect(CHASM_ROCK, bounds, false, Color("#414555", 0.55))
-	for point: Vector2 in POGO_CRYSTALS:
-		draw_set_transform(point - Vector2(0, 18), PI)
-		draw_texture_rect(CRYSTAL_BASE, Rect2(-49, -356, 98, 356), false, Color("#aaa5af"))
-		draw_set_transform(Vector2.ZERO)
-		draw_circle(point, 28.0, Color("#d1b3e1", 0.11), true, -1.0, true)
-		draw_arc(point, 19.0, PI, TAU, 21, Color("#dbc5ea", 0.54), 1.4, true)
 	var crown: Vector2 = EXIT - Vector2(0, 34)
 	var glow: Color = Color("#b9aac9")
 	draw_rect(Rect2(crown - Vector2(18, 0), Vector2(36, 34)), Color("#22232e"))
