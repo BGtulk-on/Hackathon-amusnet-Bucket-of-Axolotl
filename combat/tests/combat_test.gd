@@ -124,6 +124,8 @@ func _run() -> void:
 	await _test_cataclysm()
 	await _frames(2)
 	await _test_chamber_interactables()
+	await _frames(2)
+	await _test_opening_cinematic()
 	if _failures == 0:
 		print("Combat test passed.")
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -213,7 +215,7 @@ func _test_advanced() -> void:
 
 func _test_challenge() -> void:
 	var previous_canvas: Vector2i = get_window().content_scale_size
-	var arena: Node2D = ARENA.instantiate() as Node2D
+	var arena: Node2D = _arena_for_combat()
 	add_child(arena)
 	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
 	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
@@ -263,7 +265,7 @@ func _test_challenge() -> void:
 
 
 func _test_ledge_clearance() -> void:
-	var arena: Node2D = ARENA.instantiate() as Node2D
+	var arena: Node2D = _arena_for_combat()
 	add_child(arena)
 	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
 	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
@@ -300,7 +302,7 @@ func _test_ledge_clearance() -> void:
 
 
 func _test_weak_points() -> void:
-	var arena: Node2D = ARENA.instantiate() as Node2D
+	var arena: Node2D = _arena_for_combat()
 	add_child(arena)
 	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
 	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
@@ -365,7 +367,7 @@ func _test_weak_points() -> void:
 
 
 func _test_echo_combat() -> void:
-	var arena: Node2D = ARENA.instantiate() as Node2D
+	var arena: Node2D = _arena_for_combat()
 	add_child(arena)
 	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
 	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
@@ -438,7 +440,7 @@ func _test_echo_combat() -> void:
 
 
 func _test_precise_tentacles() -> void:
-	var arena: Node2D = ARENA.instantiate() as Node2D
+	var arena: Node2D = _arena_for_combat()
 	add_child(arena)
 	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
 	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
@@ -473,7 +475,7 @@ func _test_precise_tentacles() -> void:
 
 
 func _test_attack_direction() -> void:
-	var arena: Node2D = ARENA.instantiate() as Node2D
+	var arena: Node2D = _arena_for_combat()
 	add_child(arena)
 	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
 	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
@@ -538,7 +540,7 @@ func _test_attack_direction() -> void:
 
 
 func _test_unpredictable_attacks() -> void:
-	var arena: Node2D = ARENA.instantiate() as Node2D
+	var arena: Node2D = _arena_for_combat()
 	add_child(arena)
 	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
 	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
@@ -588,6 +590,7 @@ func _test_unpredictable_attacks() -> void:
 func _test_cataclysm() -> void:
 	var scene: PackedScene = load("res://combat/arena/cataclysm.tscn") as PackedScene
 	var arena: Node2D = scene.instantiate() as Node2D
+	arena.set(&"cinematic_intro", false)
 	add_child(arena)
 	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
 	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
@@ -631,7 +634,7 @@ func _test_cataclysm() -> void:
 
 
 func _test_echo_choices() -> void:
-	var arena: Node2D = ARENA.instantiate() as Node2D
+	var arena: Node2D = _arena_for_combat()
 	add_child(arena)
 	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
 	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
@@ -679,7 +682,7 @@ func _test_echo_choices() -> void:
 
 
 func _test_chamber_interactables() -> void:
-	var arena: Node2D = ARENA.instantiate() as Node2D
+	var arena: Node2D = _arena_for_combat()
 	add_child(arena)
 	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
 	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
@@ -711,6 +714,29 @@ func _test_chamber_interactables() -> void:
 	arena.queue_free()
 
 
+func _test_opening_cinematic() -> void:
+	var scene: PackedScene = load("res://combat/arena/cataclysm.tscn") as PackedScene
+	var arena: Node2D = scene.instantiate() as Node2D
+	add_child(arena)
+	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
+	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
+	await _frames(180)
+	_check(arena.has_node("StartFlashback") and not boss._started and not player.get(&"_controls_enabled"),
+		"three seconds in, the cinematic still holds the player and the boss")
+	_check(is_equal_approx(arena.get(&"_collapse_timer"), 4.0),
+		"Cataclysm cannot destroy terrain during the flashback")
+	await _frames(66)
+	_check(not arena.has_node("StartFlashback") and boss._started and player.get(&"_controls_enabled"),
+		"after four seconds, the flashback releases control and starts the boss")
+	arena.queue_free()
+
+
+func _arena_for_combat() -> Node2D:
+	var arena: Node2D = ARENA.instantiate() as Node2D
+	arena.set(&"cinematic_intro", false)
+	return arena
+
+
 func _reflect_orb(orb: CinderOrb, player: CharacterBody2D) -> void:
 	for frame: int in range(140):
 		if not is_instance_valid(orb):
@@ -723,7 +749,7 @@ func _reflect_orb(orb: CinderOrb, player: CharacterBody2D) -> void:
 
 
 func _standard_arena() -> Node2D:
-	var arena: Node2D = ARENA.instantiate() as Node2D
+	var arena: Node2D = _arena_for_combat()
 	arena.set(&"challenge_mode", false)
 	arena.set(&"boss_health", 12)
 	return arena

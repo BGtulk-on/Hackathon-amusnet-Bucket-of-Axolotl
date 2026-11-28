@@ -13,7 +13,7 @@ const CEILING_TILE: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expan
 const SCONCE: Script = preload("res://combat/arena/chamber_sconce.gd")
 const BACK_STONE: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/stone_fill.png")
 const FLASHBACK_SHADER: Shader = preload("res://combat/arena/flashback.gdshader")
-const FLASHBACK_TIME: float = 0.95
+const FLASHBACK_TIME: float = 4.0
 const BACK_ARCH: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/architecture/ruined_arch.png")
 const VINE_SHORT: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/foliage/hanging_vine_06.png")
 const MOSS: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/foliage/moss_patch_24.png")
@@ -45,6 +45,7 @@ const ISLANDS: Array[Rect2] = [
 ]
 
 @export var difficulty: Difficulty = Difficulty.ECLIPSE
+@export var cinematic_intro: bool = true
 @export var boss_scene: PackedScene
 @export var player_scene: PackedScene
 @export var boss_health: int = 24
@@ -61,6 +62,8 @@ var _player_hp: ProgressBar
 var _status: Label
 var _echo_status: Label
 var _finished: bool = false
+var _opening_cinematic: bool = false
+var _hud: CanvasLayer
 var _layout_scale: float = 1.0
 var _previous_canvas: Vector2i
 var _islands: Array[Rect2] = []
@@ -152,8 +155,10 @@ func _ready() -> void:
 	_boss.weak_point_reopened.connect(_on_weak_point_reopened)
 	_apply_consequences()
 	add_child(_boss)
-	_boss.start_intro()
-	_play_flashback()
+	if cinematic_intro:
+		_play_flashback()
+	else:
+		_boss.start_intro()
 
 	if practice_enemy:
 		_enemy = PRACTICE_ENEMY.instantiate() as Node2D
@@ -171,7 +176,7 @@ func _scale_rect(rect: Rect2) -> Rect2:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not event.is_action_pressed(&"interact"):
+	if _opening_cinematic or not event.is_action_pressed(&"interact"):
 		return
 	if _finished:
 		if player_scene == null:
@@ -219,6 +224,8 @@ func _apply_consequences() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _opening_cinematic:
+		return
 	if _interaction_hint != null:
 		_update_interaction_hint()
 	if difficulty != Difficulty.CATACLYSM:
@@ -341,6 +348,9 @@ func _add_foreground(bounds: Rect2) -> Node2D:
 
 
 func _play_flashback() -> void:
+	_opening_cinematic = true
+	_player.call(&"set_controls_enabled", false)
+	_hud.hide()
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.name = "StartFlashback"
 	layer.layer = 1
@@ -354,13 +364,23 @@ func _play_flashback() -> void:
 	material.shader = FLASHBACK_SHADER
 	effect.material = material
 	var tween: Tween = layer.create_tween()
+	tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_method(func(progress: float) -> void:
 		material.set_shader_parameter(&"progress", progress), 0.0, 1.0, FLASHBACK_TIME)
 	tween.tween_callback(layer.queue_free)
+	tween.tween_callback(_finish_flashback)
+
+
+func _finish_flashback() -> void:
+	_opening_cinematic = false
+	_hud.show()
+	_player.call(&"set_controls_enabled", true)
+	_boss.start_intro()
 
 
 func _setup_hud() -> void:
-	var overlay: CanvasLayer = CanvasLayer.new()
+	_hud = CanvasLayer.new()
+	var overlay: CanvasLayer = _hud
 	overlay.layer = 2
 	add_child(overlay)
 	_player_hp = _add_meter(overlay, Vector2(44, 51), 160.0, Color("#7eb5a6"))
