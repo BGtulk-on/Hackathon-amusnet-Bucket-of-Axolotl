@@ -19,6 +19,9 @@ const _SHOT_TINT: Color = Color(0.45, 1.0, 0.8)
 @export var activation_range: float = 900.0
 ## Height of the shot above the floor.
 @export var shot_height: float = 18.0
+## Hangs on a wall instead of standing on the floor: place the node on the wall face;
+## the cap points away from the wall (toward direction) and shoots straight out.
+@export var on_wall: bool = false
 
 var _timer: float = 0.0
 var _player: Node2D
@@ -29,6 +32,10 @@ var _player: Node2D
 func _ready() -> void:
 	add_to_group(&"vision_glow")
 	_cap.flip_h = direction < 0
+	if on_wall:
+		_cap.flip_h = false
+		_cap.rotation = direction * PI * 0.5
+		_cap.position = Vector2(direction * 23.0, 0.0)
 	_timer = fire_interval + first_shot_delay
 
 
@@ -51,7 +58,8 @@ func _fire() -> void:
 	bolt.modulate = _SHOT_TINT
 	bolt.add_to_group(&"vision_glow")
 	get_parent().add_child(bolt)
-	bolt.global_position = global_position + Vector2(direction * 16.0, -shot_height) * global_scale.x
+	var muzzle: Vector2 = Vector2(direction * 48.0, 0.0) if on_wall else Vector2(direction * 16.0, -shot_height)
+	bolt.global_position = global_position + muzzle * global_scale.x
 	for child: Node in bolt.get_children():
 		if child is CanvasItem:
 			CaveRoomEffects.keep_lit(child as CanvasItem)

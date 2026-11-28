@@ -16,7 +16,7 @@ const PILLAR_RIGHT: float = ORIGIN.x + (PILLAR.position.x + PILLAR.size.x) * CEL
 const STONE: Array[Rect2i] = [
 	Rect2i(0, 0, 24, 1), Rect2i(0, 1, 1, 13), Rect2i(23, 1, 1, 13),
 	Rect2i(1, 4, 5, 3), Rect2i(6, 5, 5, 2), Rect2i(11, 6, 5, 1),
-	PILLAR, Rect2i(22, 6, 1, 1),
+	PILLAR,
 	Rect2i(1, 13, 6, 1), Rect2i(7, 12, 6, 2), Rect2i(13, 11, 10, 3),
 ]
 const PLATFORMS: Array[Rect2] = [
@@ -24,11 +24,12 @@ const PLATFORMS: Array[Rect2] = [
 ]
 const SPIKES: Rect2 = Rect2(700, 267, 130, 43)
 const SPORE_MUSHROOM_PATH: String = "res://levels/obstacles/spore_mushroom.tscn"
-## Spore mushrooms at the foot of each step and wall: [floor position, direction, delay].
+## Spore mushrooms: [position, direction, delay, on_wall]. Floor ones stand at the foot
+## of a step; the wall one hangs on the right wall.
 const SHOOTERS: Array[Array] = [
 	[Vector2(365, 260), 1, 0.0],
 	[Vector2(612, 310), 1, 1.1],
-	[Vector2(1165, 310), -1, 0.5],
+	[Vector2(1190, 292), -1, 0.5, true],
 	[Vector2(1165, 560), -1, 0.0],
 	[Vector2(668, 610), -1, 1.2],
 ]
@@ -56,7 +57,7 @@ func _ready() -> void:
 	CaveRoomEffects.add_ambient_light(self)
 	_build_stone()
 	for platform: Rect2 in PLATFORMS:
-		_add_surface(platform, true)
+		_add_surface(platform)
 	_build_hud()
 	_player = ORI.instantiate() as Player
 	_player.position = spawn_position
@@ -81,6 +82,7 @@ func _add_shooters() -> void:
 		shooter.position = entry[0]
 		shooter.direction = entry[1]
 		shooter.first_shot_delay = entry[2]
+		shooter.on_wall = entry.size() > 3 and entry[3]
 		add_child(shooter)
 
 

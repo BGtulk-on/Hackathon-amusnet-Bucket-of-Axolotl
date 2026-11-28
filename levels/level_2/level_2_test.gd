@@ -64,10 +64,10 @@ func _run() -> void:
 
 	await _kick_to_platform(ori, Vector2(1023, 445), 467.0)
 	await _kick_to_platform(ori, Vector2(1018, 325), 345.0)
-	await _jump_to(ori, ori.position.x)
-	_check(absf(ori.position.y - 210.0) < 3.0, "Ori jumps from the middle platform onto the upper platform")
+	# The platforms are solid: go round the side, from the middle platform's left edge.
+	await _walk_to(ori, 968)
 	await _jump_to(ori, 858)
-	_check(absf(ori.position.y - 210.0) < 3.0, "Ori can cross from the platforms onto the pillar")
+	_check(absf(ori.position.y - 210.0) < 3.0, "Ori climbs round the middle platform onto the pillar")
 	_check(hint.text.contains("to the gate"), "the upper stairs show the exit prompt")
 	await _jump_to(ori, 657)
 	_check(absf(ori.position.y - 310.0) < 3.0, "Ori can clear the spikes from the top of the pillar")
