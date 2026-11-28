@@ -1,6 +1,6 @@
 # Eclipse combat playtest
 
-Open `combat/arena/arena.tscn` in Godot 4.7.2 and press F6. Move with the arrows or A/D, jump with Space, strike with the left mouse button, and dash with Shift. Press R after a win or loss to restart.
+Open `combat/arena/arena.tscn` in Godot 4.7.2 and press F6. Move with the arrows or A/D, jump with Space, strike with the left mouse button, and dash with Shift. Press R after a win or loss to restart. Both difficulties play a brief sepia flashback on entry and retry. The effect ends during the boss intro.
 
 Choose **II · Cataclysm** in the top-right corner of the practice arena, or open `combat/arena/cataclysm.tscn` and press F6. Use **I · Eclipse** to switch back. Both modes use the 1920×1080 arena.
 

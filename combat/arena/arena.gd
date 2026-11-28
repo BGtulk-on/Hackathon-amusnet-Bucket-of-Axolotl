@@ -10,6 +10,12 @@ const LEDGE_TILE: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansi
 const LEDGE_LEFT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/platform_cap_left.png")
 const LEDGE_RIGHT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/platform_cap_right.png")
 const CEILING_TILE: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/ceiling_bottom.png")
+const FLASHBACK_SHADER: Shader = preload("res://combat/arena/flashback.gdshader")
+const FLASHBACK_TIME: float = 0.95
+const BACK_ARCH: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/architecture/ruined_arch.png")
+const VINE_SHORT: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/foliage/hanging_vine_06.png")
+const MOSS: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/foliage/moss_patch_24.png")
+const ROCKS: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/rocks/rocks_06.png")
 const WALL_LEFT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/wall_right.png")
 const WALL_RIGHT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/wall_left.png")
 const VINES: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/details/foliage/hanging_vine_03.png")
@@ -127,6 +133,7 @@ func _ready() -> void:
 	_apply_consequences()
 	add_child(_boss)
 	_boss.start_intro()
+	_play_flashback()
 
 	if practice_enemy:
 		_enemy = PRACTICE_ENEMY.instantiate() as Node2D
@@ -250,11 +257,40 @@ func _add_foreground(bounds: Rect2) -> Node2D:
 	edge.width = 1.5 * _layout_scale
 	edge.default_color = Color("#a397a5", 0.65)
 	ground.add_child(edge)
+	if bounds.position.x < 1.0 or bounds.end.x > 1279.0 * _layout_scale:
+		var detail: Sprite2D = Sprite2D.new()
+		detail.texture = ROCKS
+		detail.scale = Vector2.ONE * (48.0 * _layout_scale / ROCKS.get_width())
+		detail.position = Vector2(bounds.size.x - 72.0 * _layout_scale, 21.0 * _layout_scale)
+		if bounds.position.x < 1.0:
+			detail.position.x = 62.0 * _layout_scale
+		detail.modulate = Color("#a598a6", 0.85)
+		ground.add_child(detail)
 	return ground
+
+
+func _play_flashback() -> void:
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.name = "StartFlashback"
+	layer.layer = 1
+	add_child(layer)
+
+	var effect: ColorRect = ColorRect.new()
+	effect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(effect)
+	effect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = FLASHBACK_SHADER
+	effect.material = material
+	var tween: Tween = layer.create_tween()
+	tween.tween_method(func(progress: float) -> void:
+		material.set_shader_parameter(&"progress", progress), 0.0, 1.0, FLASHBACK_TIME)
+	tween.tween_callback(layer.queue_free)
 
 
 func _setup_hud() -> void:
 	var overlay: CanvasLayer = CanvasLayer.new()
+	overlay.layer = 2
 	add_child(overlay)
 	_player_hp = _add_meter(overlay, Vector2(44, 51), 160.0, Color("#7eb5a6"))
 	_boss_hp = _add_meter(overlay, Vector2(420, 51), 440.0, Color("#bc5975"))
@@ -408,6 +444,7 @@ func _draw() -> void:
 		var point: Vector2 = Vector2(55 + fposmod(index * 193.7, 1170.0),
 			92 + fposmod(index * 83.3, 490.0))
 		draw_circle(point, 0.65 + float(index % 3) * 0.32, Color("#a58d99", 0.16), true, -1.0, true)
+	_draw_chamber_details()
 	_draw_chamber_frame()
 	for index: int in range(_islands.size()):
 		if not is_instance_valid(_island_bodies[index]):
@@ -428,6 +465,28 @@ func _draw() -> void:
 		_draw_break_warning(_islands[_marked_island])
 		if _marked_floor >= 0:
 			_draw_break_warning(_floor_tile(_marked_floor))
+
+
+func _draw_chamber_details() -> void:
+	for side: float in [-1.0, 1.0]:
+		var x: float = 640.0 + side * 398.0
+		var recess: Rect2 = Rect2(x - 100.0, 186.0, 200.0, 355.0)
+		draw_texture_rect(BACK_ARCH, recess, false, Color("#665c72", 0.46))
+		for course: int in range(5):
+			var y: float = 303.0 + course * 37.0
+			var reach: float = 64.0 - course * 6.0
+			draw_line(Vector2(x - reach, y), Vector2(x + reach, y),
+				Color("#594759", 0.18), 1.0)
+		var fringe_x: float = 640.0 + side * 505.0 - 34.0
+		draw_texture_rect(VINE_SHORT, Rect2(fringe_x, 49.0, 68.0, 93.0), false,
+			Color("#777869", 0.74))
+	var center: Vector2 = Vector2(640.0, 313.0)
+	for radius: float in [199.0, 213.0]:
+		draw_arc(center, radius, PI * 1.12, PI * 1.88, 40, Color("#ad7b86", 0.20), 1.5, true)
+	for index: int in range(9):
+		var direction: Vector2 = Vector2.from_angle(PI * (1.17 + index * 0.0825))
+		draw_line(center + direction * 202.0, center + direction * 210.0,
+			Color("#ad7b86", 0.25), 2.0, true)
 
 
 func _draw_chamber_frame() -> void:
@@ -461,6 +520,10 @@ func _draw_island(island: Rect2, index: int) -> void:
 		draw_texture_rect_region(texture, stone, Rect2(0, 3, 256, 249), Color(1.40, 1.33, 1.47))
 	draw_line(island.position, Vector2(island.end.x, island.position.y),
 		Color("#cbb9aa", 0.82), 1.5, true)
+	if island.size.x > 65.0:
+		var edge_x: float = island.end.x - 29.0
+		draw_texture_rect(MOSS, Rect2(edge_x, island.position.y + 3, 24, 13), false,
+			Color("#a0a29b", 0.65))
 	if index in [0, 4, 5, 6]:
 		var x: float = island.position.x + island.size.x * 0.24
 		draw_circle(Vector2(x + 8, island.position.y - 14), 15.0,
