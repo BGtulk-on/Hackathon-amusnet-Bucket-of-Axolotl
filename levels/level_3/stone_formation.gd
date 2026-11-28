@@ -25,13 +25,21 @@ static func draw_stalactite(canvas: CanvasItem, body_origin: Vector2, size: floa
 	_draw_sections(canvas, frame, STALACTITE, STALACTITE_HEIGHT, Vector2(0.70, 0.18), false)
 
 
+## Same stalactite as draw_stalactite, but appended to a SurfaceTool (PRIMITIVE_TRIANGLES)
+## so hundreds of them can be drawn as one mesh: one draw call instead of 12 each.
+static func add_stalactite(batch: SurfaceTool, body_origin: Vector2, size: float) -> void:
+	var frame: Rect2 = Rect2(body_origin + Vector2(-12, -32) * size, Vector2(24, 58) * size)
+	_draw_sections(null, frame, STALACTITE, STALACTITE_HEIGHT, Vector2(0.70, 0.18), false, batch)
+
+
 static func draw_stalagmite(canvas: CanvasItem, tip: Vector2, size: Vector2) -> void:
 	var frame: Rect2 = Rect2(tip - Vector2(size.x * 0.5, 0), size)
 	_draw_sections(canvas, frame, STALAGMITE, STALAGMITE_HEIGHT, Vector2(0.96, -0.60), true)
 
 
 static func _draw_sections(canvas: CanvasItem, frame: Rect2, profile: Array[Vector3],
-		heights: Array[float], texture_y: Vector2, fades_into_void: bool) -> void:
+		heights: Array[float], texture_y: Vector2, fades_into_void: bool,
+		batch: SurfaceTool = null) -> void:
 	var texture_x: Vector3 = Vector3(0.045, 0.38, 0.94)
 	var facet_offsets: Vector3 = Vector3(-0.08, 0.0, -0.10) if fades_into_void else Vector3.ZERO
 	var lighting: Array[Color] = [Color("#b7b6b4"), Color.WHITE, Color("#757473")]
@@ -62,4 +70,10 @@ static func _draw_sections(canvas: CanvasItem, frame: Rect2, profile: Array[Vect
 				Color(lighting[face], top_alpha), Color(lighting[face + 1], top_alpha),
 				Color(lighting[face + 1], bottom_alpha), Color(lighting[face], bottom_alpha),
 			]
-			canvas.draw_polygon(points, colors, uvs, TEXTURE)
+			if batch == null:
+				canvas.draw_polygon(points, colors, uvs, TEXTURE)
+				continue
+			for corner: int in [0, 1, 2, 0, 2, 3]:
+				batch.set_color(colors[corner])
+				batch.set_uv(uvs[corner])
+				batch.add_vertex(Vector3(points[corner].x, points[corner].y, 0.0))

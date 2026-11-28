@@ -59,6 +59,7 @@ func _ready() -> void:
 	_player.position = spawn_position
 	_player.died.connect(_on_player_died)
 	add_child(_player)
+	HeartHud.attach(self, _player, 2)
 	_add_trigger(Rect2(EXIT - Vector2(19, 46), Vector2(38, 44)), _on_exit_entered)
 	_add_spikes()
 	if spawn_shooters:
