@@ -1,6 +1,8 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://combat/boss/eclipse.gd" id="1"]
+
+[ext_resource type="Script" path="res://combat/boss/combat_hurtbox.gd" id="2"]
 
 [sub_resource type="RectangleShape2D" id="BodyShape"]
 size = Vector2(112, 318)
@@ -24,6 +26,7 @@ position = Vector2(0, -287)
 collision_layer = 4
 collision_mask = 0
 monitoring = false
+script = ExtResource("2")
 monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="CrownHurtbox"]

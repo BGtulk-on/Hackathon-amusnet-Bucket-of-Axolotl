@@ -187,7 +187,7 @@ func _open_echo_follow_up() -> void:
 	var hit_point: WeakPoint = _weak_point
 	var on_left: bool = WEAK_POINT_POSITIONS[hit_point].x < 0.0
 	if hit_point == WeakPoint.CROWN and is_instance_valid(_target):
-		on_left = to_local(_target.global_position).x < 0.0
+		on_left = to_local(_target_center()).x < 0.0
 	var root: WeakPoint = WeakPoint.LEFT_ROOT if on_left else WeakPoint.RIGHT_ROOT
 	var flank: WeakPoint = WeakPoint.LEFT_FLANK if on_left else WeakPoint.RIGHT_FLANK
 	_weak_point = flank if hit_point == root or hit_point == WeakPoint.CROWN else root
@@ -256,8 +256,8 @@ func _expose_weak_point(phase: Phase, normal_seconds: float) -> void:
 		_enter(phase, normal_seconds)
 		return
 	if _weak_point == WeakPoint.NONE:
-		_pick_weak_point(to_local(_target.global_position))
-	var distance: float = to_local(_target.global_position).distance_to(
+		_pick_weak_point(to_local(_target_center()))
+	var distance: float = to_local(_target_center()).distance_to(
 		WEAK_POINT_POSITIONS[_weak_point])
 	var minimum: float = 1.22 if phase == Phase.RECOVER else 1.52
 	if cataclysm:
@@ -408,7 +408,7 @@ func _choose_attack() -> Attack:
 		_opening_attacks += 1
 		return Attack.JAB if _opening_attacks == 1 else Attack.ORB
 
-	var target_position: Vector2 = to_local(_target.global_position)
+	var target_position: Vector2 = to_local(_target_center())
 	var can_jab: bool = (challenge_mode and _opening_attacks == 0) or \
 		not _attack in [Attack.JAB, Attack.DOUBLE_JAB, Attack.FEINT]
 	var can_cast: bool = _attack != Attack.ORB and _attack != Attack.DELAYED_ORB
@@ -452,7 +452,7 @@ func _begin_attack(attack: Attack) -> void:
 	_strained_limb = 0
 	_follow_up_opening = false
 	if challenge_mode:
-		_pick_weak_point(to_local(_target.global_position))
+		_pick_weak_point(to_local(_target_center()))
 	_attack = attack
 	if challenge_mode:
 		_opening_attacks += 1
@@ -477,7 +477,7 @@ func _begin_attack(attack: Attack) -> void:
 
 
 func _begin_pattern(attack: Attack) -> void:
-	var target: Vector2 = to_local(_target.global_position)
+	var target: Vector2 = to_local(_target_center())
 	_strikes.clear()
 	_strike_index = -1
 	_landed_hit = false
@@ -501,7 +501,7 @@ func _begin_pattern(attack: Attack) -> void:
 
 
 func _aim_pincer() -> void:
-	var target: Vector2 = to_local(_target.global_position)
+	var target: Vector2 = to_local(_target_center())
 	_pincer_target = Vector2(clampf(target.x, -480.0, 480.0), clampf(target.y, -420.0, -15.0))
 
 
@@ -594,8 +594,12 @@ func _enter(phase: Phase, seconds: float) -> void:
 	_emit_event(&"boss_phase_changed", [phase])
 
 
+func _target_center() -> Vector2:
+	return (_target as ArenaOri).combat_center() if _target is ArenaOri else _target.global_position
+
+
 func _aim_jab() -> void:
-	_direction = JAB_ROOT.direction_to(to_local(_target.global_position))
+	_direction = JAB_ROOT.direction_to(to_local(_target_center()))
 	if _direction.is_zero_approx():
 		_direction = Vector2.LEFT
 
@@ -613,7 +617,7 @@ func _check_jab_hit() -> void:
 
 
 func _aim_fault() -> void:
-	_fault_x = to_local(_target.global_position).x
+	_fault_x = to_local(_target_center()).x
 
 
 func _check_attack_hit(size: Vector2, local_transform: Transform2D, damage: int) -> void:

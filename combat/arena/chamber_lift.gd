@@ -29,8 +29,8 @@ func _physics_process(delta: float) -> void:
 	position.y = move_toward(position.y, _destination, 114.0 * layout_scale * delta)
 
 
-func can_board(player: Node2D) -> bool:
-	var offset: Vector2 = (player.global_position - global_position) / layout_scale
+func can_board(player_center: Vector2) -> bool:
+	var offset: Vector2 = (player_center - global_position) / layout_scale
 	return absf(offset.x) < WIDTH * 0.5 and offset.y >= -32.0 and offset.y <= -12.0 \
 		and is_equal_approx(position.y, _destination)
 

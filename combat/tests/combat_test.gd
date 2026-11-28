@@ -126,6 +126,8 @@ func _run() -> void:
 	await _test_chamber_interactables()
 	await _frames(2)
 	await _test_opening_cinematic()
+	await _frames(2)
+	await _test_ori_integration()
 	if _failures == 0:
 		print("Combat test passed.")
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -591,6 +593,7 @@ func _test_cataclysm() -> void:
 	var scene: PackedScene = load("res://combat/arena/cataclysm.tscn") as PackedScene
 	var arena: Node2D = scene.instantiate() as Node2D
 	arena.set(&"cinematic_intro", false)
+	arena.set(&"player_scene", null)
 	add_child(arena)
 	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
 	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
@@ -692,14 +695,14 @@ func _test_chamber_interactables() -> void:
 	var lift: ChamberLift = lifts[0]
 	_place(player, lift.position - Vector2(0, 33))
 	await _frames(15)
-	_check(player.is_on_floor() and lift.can_board(player), "the lift can be boarded and operated")
+	_check(player.is_on_floor() and lift.can_board(player.global_position), "the lift can be boarded and operated")
 	var start_y: float = lift.position.y
 	var event: InputEventAction = InputEventAction.new()
 	event.action = &"interact"
 	event.pressed = true
 	get_viewport().push_input(event, true)
 	await _frames(102)
-	_check(lift.position.y < start_y - 245.0 and lift.can_board(player) and player.is_on_floor(),
+	_check(lift.position.y < start_y - 245.0 and lift.can_board(player.global_position) and player.is_on_floor(),
 		"the stone lift carries the player to its upper stop")
 
 	_place(player, Vector2(960, 356))
@@ -717,6 +720,7 @@ func _test_chamber_interactables() -> void:
 func _test_opening_cinematic() -> void:
 	var scene: PackedScene = load("res://combat/arena/cataclysm.tscn") as PackedScene
 	var arena: Node2D = scene.instantiate() as Node2D
+	arena.set(&"player_scene", null)
 	add_child(arena)
 	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
 	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
@@ -731,9 +735,51 @@ func _test_opening_cinematic() -> void:
 	arena.queue_free()
 
 
+func _test_ori_integration() -> void:
+	var arena: Node2D = ARENA.instantiate() as Node2D
+	arena.set(&"cinematic_intro", false)
+	add_child(arena)
+	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
+	var ori: ArenaOri = get_tree().get_first_node_in_group(&"player") as ArenaOri
+	_check(ori != null and ori.get_node_or_null("Visual/Sprite") is AnimatedSprite2D,
+		"the live arena uses Ori and the painted player scene from main")
+	if ori == null:
+		arena.queue_free()
+		return
+	await _frames(25)
+	boss.stop_attacks()
+	Input.action_press(&"jump")
+	await _move_right(34)
+	Input.action_release(&"jump")
+	await _frames(38)
+	_check(ori.is_on_floor() and absf(ori.position.y - 747.0) < 4.0,
+		"Ori can climb onto the arena's first island")
+
+	_place(ori, Vector2(645, 929))
+	await _frames(5)
+	boss._weak_point = Eclipse.WeakPoint.LEFT_ROOT
+	boss._enter(Eclipse.Phase.RECOVER, 2.0)
+	await _swing()
+	_check(boss.current_health == 22,
+		"Ori's animated slash deals damage through the shared weak-point hitbox")
+	await _frames(40)
+	_place(ori, Vector2(645, 929))
+	await _frames(5)
+	boss._begin_attack(Eclipse.Attack.DELAYED_ORB)
+	boss._launch_orb()
+	var orb: CinderOrb = boss.get_node_or_null("CinderOrb") as CinderOrb
+	orb.global_position = Vector2(732, 869)
+	await _swing()
+	await _frames(55)
+	_check(boss.current_health == 19 and boss.is_weak_point_open(),
+		"Ori's animated slash reflects the orb and staggers Eclipse")
+	arena.queue_free()
+
+
 func _arena_for_combat() -> Node2D:
 	var arena: Node2D = ARENA.instantiate() as Node2D
 	arena.set(&"cinematic_intro", false)
+	arena.set(&"player_scene", null)
 	return arena
 
 

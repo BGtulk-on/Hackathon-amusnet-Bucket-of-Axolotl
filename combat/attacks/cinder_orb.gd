@@ -36,9 +36,13 @@ func is_charging() -> bool:
 	return _delay > 0.0 and not _reflected
 
 
+func _target_center() -> Vector2:
+	return (_target as ArenaOri).combat_center() if _target is ArenaOri else _target.global_position
+
+
 func _aim() -> void:
 	if is_instance_valid(_target):
-		_heading = global_position.direction_to(_target.global_position)
+		_heading = global_position.direction_to(_target_center())
 	if _heading.is_zero_approx():
 		_heading = Vector2.RIGHT
 
@@ -84,7 +88,7 @@ func _physics_process(delta: float) -> void:
 				_on_body_entered(body)
 	else:
 		if not _delayed and _age < 0.78 and is_instance_valid(_target):
-			var desired_angle: float = global_position.angle_to_point(_target.global_position)
+			var desired_angle: float = global_position.angle_to_point(_target_center())
 			_heading = Vector2.from_angle(rotate_toward(_heading.angle(), desired_angle, delta * 2.15))
 		var speed: float = DELAYED_SPEED if _delayed else ORB_SPEED
 		global_position += _heading * speed * _speed_scale * delta
@@ -116,6 +120,8 @@ func _reflect_from(area: Area2D) -> void:
 		return
 	try_reflect()
 	var striker: Node = area.get_parent()
+	if area is Hitbox and striker != null:
+		striker = striker.get_parent()
 	if striker != null and striker.has_method(&"reward_timed_reflection"):
 		striker.call(&"reward_timed_reflection")
 

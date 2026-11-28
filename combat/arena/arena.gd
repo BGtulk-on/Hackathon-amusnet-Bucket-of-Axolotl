@@ -47,7 +47,7 @@ const ISLANDS: Array[Rect2] = [
 @export var difficulty: Difficulty = Difficulty.ECLIPSE
 @export var cinematic_intro: bool = true
 @export var boss_scene: PackedScene
-@export var player_scene: PackedScene
+@export var player_scene: PackedScene = preload("res://core/player/player.tscn")
 @export var boss_health: int = 24
 @export var challenge_mode: bool = true
 @export var has_spear: bool = false
@@ -133,14 +133,19 @@ func _ready() -> void:
 	_setup_hud()
 	_player = player_scene.instantiate() as Node2D if player_scene != null else PRACTICE_PLAYER.new()
 	_player.position = Vector2(186, 580) * _layout_scale
-	if player_scene == null:
+	if _player is Player:
+		_setup_ori(_player as Player)
+	elif player_scene == null:
 		_player.set(&"movement_scale", _layout_scale)
 		_player.scale = Vector2.ONE * _layout_scale
 	_player.connect(&"health_changed", _on_player_health)
 	_player.connect(&"died", _on_player_died)
-	if player_scene == null:
+	if _player.has_signal(&"echo_changed"):
 		_player.connect(&"echo_changed", _on_echo_changed)
 	add_child(_player)
+	if _player is ArenaOri:
+		var hp: Health = _player.get_node("Health")
+		_on_player_health(hp.current, hp.max_health)
 
 	_boss = boss_scene.instantiate() as Eclipse
 	_boss.position = Vector2(640, 620) * _layout_scale
@@ -166,6 +171,33 @@ func _ready() -> void:
 		add_child(_enemy)
 
 
+func _setup_ori(ori: Player) -> void:
+	ori.set_script(ArenaOri)
+	ori.scale = Vector2.ONE * _layout_scale
+	ori.collision_mask |= 4
+	ori.speed = 285.0 * _layout_scale
+	ori.jump_velocity = -585.0 * _layout_scale
+	ori.gravity = 1050.0 * _layout_scale
+	ori.max_fall_speed *= _layout_scale
+	ori.dash_speed *= _layout_scale
+	ori.pogo_velocity *= _layout_scale
+	ori.dash_invulnerable = true
+	var hp: Health = ori.get_node("Health")
+	hp.max_health = 6
+	var interaction: InputEventKey = InputEventKey.new()
+	interaction.physical_keycode = KEY_G
+	if not InputMap.has_action(&"interact"):
+		InputMap.add_action(&"interact")
+	if not InputMap.action_has_event(&"interact", interaction):
+		InputMap.action_add_event(&"interact", interaction)
+
+
+func _player_center() -> Vector2:
+	if _player is ArenaOri:
+		return (_player as ArenaOri).combat_center()
+	return _player.global_position
+
+
 func _exit_tree() -> void:
 	if challenge_mode:
 		get_window().content_scale_size = _previous_canvas
@@ -179,13 +211,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _opening_cinematic or not event.is_action_pressed(&"interact"):
 		return
 	if _finished:
-		if player_scene == null:
+		if get_tree().current_scene == self:
 			get_tree().reload_current_scene()
 		return
 	if not challenge_mode:
 		return
 	for lift: ChamberLift in _lifts:
-		if is_instance_valid(lift) and lift.can_board(_player):
+		if is_instance_valid(lift) and lift.can_board(_player_center()):
 			lift.depart()
 			get_viewport().set_input_as_handled()
 			return
@@ -199,7 +231,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _can_ring_bell() -> bool:
-	var offset: Vector2 = _player.position / _layout_scale - BELL_POSITION
+	var offset: Vector2 = to_local(_player_center()) / _layout_scale - BELL_POSITION
 	return not _bell_rung and absf(offset.x) < 30.0 and absf(offset.y) < 25.0
 
 
@@ -208,11 +240,11 @@ func _update_interaction_hint() -> void:
 		_interaction_hint.text = ""
 		return
 	for lift: ChamberLift in _lifts:
-		if is_instance_valid(lift) and lift.can_board(_player):
-			_interaction_hint.text = "R   Move the lift" if player_scene == null else "Interact   Move the lift"
+		if is_instance_valid(lift) and lift.can_board(_player_center()):
+			_interaction_hint.text = "R   Move the lift" if player_scene == null else "G   Move the lift"
 			return
 	if _can_ring_bell():
-		_interaction_hint.text = "R   Ring the ritual bell" if player_scene == null else "Interact   Ring the ritual bell"
+		_interaction_hint.text = "R   Ring the ritual bell" if player_scene == null else "G   Ring the ritual bell"
 	elif _boss.has_bell_opening():
 		_interaction_hint.text = "Ritual bell · next opening lasts longer"
 	else:
@@ -395,7 +427,7 @@ func _setup_hud() -> void:
 	if difficulty == Difficulty.CATACLYSM:
 		_collapse_status = _add_label(overlay, Vector2(400, 94), Vector2(480, 28), "", 16)
 		_collapse_status.add_theme_color_override(&"font_color", Color("#ffb19b"))
-	if player_scene == null and challenge_mode:
+	if challenge_mode:
 		var button: Button = Button.new()
 		var cataclysm: bool = difficulty == Difficulty.CATACLYSM
 		button.text = "I · Eclipse" if cataclysm else "II · Cataclysm"
@@ -409,11 +441,12 @@ func _setup_hud() -> void:
 	if challenge_mode:
 		_interaction_hint = _add_label(overlay, Vector2(395, 625), Vector2(490, 29), "", 16)
 		_interaction_hint.add_theme_color_override(&"font_color", Color("#ffe2a8"))
-	if player_scene == null:
-		_echo_status = _add_label(overlay, Vector2(44, 70), Vector2(290, 46),
-			"Dash through a hit to charge Echo", 13)
-		_practice_hud = _add_label(overlay, Vector2(220, 658), Vector2(840, 36),
-			"A / D  Move     Space  Jump     Left click  Strike     Shift  Dash", 18)
+	_echo_status = _add_label(overlay, Vector2(44, 70), Vector2(290, 46),
+		"Dash through a hit to charge Echo", 13)
+	var controls: String = "A / D  Move     Space  Jump     Left click  Strike     Shift  Dash"
+	if player_scene != null:
+		controls = "A / D  Move     Space  Jump     E  Strike     R  Down slash     F  Dash"
+	_practice_hud = _add_label(overlay, Vector2(220, 658), Vector2(840, 36), controls, 18)
 
 
 func _add_meter(parent: Node, point: Vector2, width: float, color: Color) -> ProgressBar:
@@ -491,8 +524,9 @@ func _on_phase_changed(phase: int) -> void:
 
 func _on_echo_changed(charged: bool) -> void:
 	if _echo_status != null:
-		_echo_status.text = "Echo · S + click to rupture · W + Shift to rise" if charged \
-			else "Dash through a hit to charge Echo"
+		var guide: String = "Echo · S + click to rupture · W + Shift to rise" if player_scene == null \
+			else "Echo · S + E to rupture · W + F to rise"
+		_echo_status.text = guide if charged else "Dash through a hit to charge Echo"
 
 
 func _on_weak_point_reopened() -> void:
@@ -517,7 +551,7 @@ func _on_player_died() -> void:
 	_boss.stop_attacks()
 	_status.text = "You fell"
 	if _practice_hud != null:
-		_practice_hud.text = "Press R to retry"
+		_practice_hud.text = "Press R to retry" if player_scene == null else "Press G to retry"
 
 
 func _on_boss_died() -> void:
@@ -530,8 +564,7 @@ func _on_boss_died() -> void:
 	CombatBurst.spawn(self, _boss.global_position - Vector2(0, 55 * _layout_scale),
 		Color("#a786ab"), 138.0 * _layout_scale, 1.08, true)
 	if _practice_hud != null:
-		_practice_hud.text = "Press R to fight again"
-		return
+		_practice_hud.text = "Press R to fight again" if player_scene == null else "Press G to fight again"
 	var flow: Node = get_node_or_null("/root/GameFlow")
 	if flow != null and flow.get("current_step") != null:
 		flow.call_deferred(&"advance")

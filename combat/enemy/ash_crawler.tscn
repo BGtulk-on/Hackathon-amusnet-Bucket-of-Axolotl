@@ -1,6 +1,8 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://combat/enemy/ash_crawler.gd" id="1"]
+
+[ext_resource type="Script" path="res://combat/boss/combat_hurtbox.gd" id="2"]
 
 [sub_resource type="RectangleShape2D" id="Body"]
 size = Vector2(36, 24)
@@ -20,6 +22,7 @@ shape = SubResource("Body")
 collision_layer = 4
 collision_mask = 0
 monitoring = false
+script = ExtResource("2")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="ShellHurtbox"]
 shape = SubResource("Shell")
