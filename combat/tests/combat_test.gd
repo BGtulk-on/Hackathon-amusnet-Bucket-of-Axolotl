@@ -115,6 +115,8 @@ func _run() -> void:
 	await _frames(2)
 	await _test_unpredictable_attacks()
 	await _frames(2)
+	await _test_tile_steal()
+	await _frames(2)
 	await _test_cataclysm()
 	await _frames(2)
 	await _test_opening_cinematic()
@@ -187,15 +189,17 @@ func _test_advanced() -> void:
 	boss._begin_attack(Eclipse.Attack.DELAYED_ORB)
 	await _wait_phase(Eclipse.Phase.ORB)
 	var orb: CinderOrb = boss.get_node_or_null("CinderOrb") as CinderOrb
-	_check(orb != null and orb.is_charging(), "violet orb hangs in place on release")
+	_check(orb != null and orb.is_relentless(), "the purple orb launches and homes like the blue one")
 	if orb != null:
-		var origin: Vector2 = orb.position
-		await _frames(31)
-		_check(orb.is_charging() and orb.position.is_equal_approx(origin),
-			"the delayed orb holds through its visible countdown")
+		# Past the blue orb's 3.5 s lifetime the purple orb is still chasing.
+		orb._age = 4.0
+		var gap: float = orb.global_position.distance_to(player.global_position)
+		await _frames(6)
+		_check(is_instance_valid(orb) and orb.global_position.distance_to(player.global_position) < gap,
+			"the purple orb keeps chasing the player until struck back")
 		await _reflect_orb(orb, player)
 	await _wait_phase(Eclipse.Phase.STAGGERED)
-	_check(boss.current_health == 3, "the delayed orb can be reflected after launch")
+	_check(boss.current_health == 3, "striking the purple orb back damages Eclipse")
 
 	_place(player, Vector2(809, 473))
 	boss._begin_attack(Eclipse.Attack.DELAYED_ORB)
@@ -204,7 +208,7 @@ func _test_advanced() -> void:
 	_place(player, Vector2(811, 473))
 	await _swing()
 	await _wait_phase(Eclipse.Phase.DEFEATED)
-	_check(boss.current_health == 0, "the waiting orb can be reflected before launch")
+	_check(boss.current_health == 0, "the purple orb can be struck back right after launch")
 	arena.queue_free()
 
 
@@ -476,6 +480,40 @@ func _test_unpredictable_attacks() -> void:
 	_check(false_aim.dot(boss._direction) < 0.0 and player.get(&"_health") == 6,
 		"the feint does no damage and can retarget across the arena")
 	_check(boss._remaining >= Eclipse.LOCK_TIME, "the real jab has a full lock warning")
+	arena.queue_free()
+
+
+func _test_tile_steal() -> void:
+	var arena: Node2D = _arena_for_combat()
+	add_child(arena)
+	var boss: Eclipse = get_tree().get_first_node_in_group(&"boss") as Eclipse
+	var player: CharacterBody2D = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
+	boss.phase_changed.connect(func(phase: int) -> void: _phase = phase)
+	var terrain: TileMapLayer = arena.find_child("TerrainLayer", true, false) as TileMapLayer
+	await _frames(5)
+	boss.stop_attacks()
+	_place(player, Vector2(500, 880))
+	await _frames(20)
+	boss._target = player
+	_check(boss.to_local(player.global_position).y >= -80.0, "the player stands on the floor")
+	boss._started = true
+	boss._begin_attack(Eclipse.Attack.STEAL)
+	await _wait_phase(Eclipse.Phase.STEAL)
+	await _frames(45)
+	var stolen: Vector2i = terrain.local_to_map(terrain.to_local(Vector2(500, 960)))
+	var deep: Vector2i = terrain.local_to_map(terrain.to_local(Vector2(500, 1060)))
+	_check(terrain.get_cell_source_id(stolen) == -1 and terrain.get_cell_source_id(deep) == -1,
+		"the hand from the earth tears out the floor where the player stood, all the way down")
+	_check(player.get(&"_health") == 0, "falling into the stolen floor kills instantly")
+	var under_boss: Vector2i = terrain.local_to_map(terrain.to_local(Vector2(960, 960)))
+	var wall: Vector2i = terrain.local_to_map(terrain.to_local(Vector2(20, 960)))
+	_check(terrain.get_cell_source_id(under_boss) != -1 and terrain.get_cell_source_id(wall) != -1,
+		"the floor under Eclipse and the side walls are never stolen")
+	boss.stop_attacks()
+	boss._fault_x = -150.0
+	boss._begin_attack(Eclipse.Attack.STEAL)
+	_check(absf(boss._fault_x) >= Eclipse.STEAL_MIN_DISTANCE,
+		"the hand never rises on Eclipse's own ground")
 	arena.queue_free()
 
 

@@ -19,7 +19,8 @@ Eclipse shows no warning markers or hint text. The painted animation is the only
 - **Fault:** a floor claw bursts up under your position. It is too tall to jump over, so keep moving.
 - **Rift Rain:** the purple cast summons three spectral tentacles that strike columns in sequence.
 - **Crosslash:** both arms whip out from the shoulders through the middle height band. Stay on the floor to pass under it.
-- **Orbs:** a ball forms in the raised hand and is thrown. Strike the orb to send it back for 3 damage (4 with the spear override) and a stagger. A delayed orb hangs in place before firing at you, and you can strike it during that wait or on approach.
+- **Orbs:** a ball forms in the raised hand and is thrown. The blue orb homes briefly, then flies straight. The purple orb homes until you strike it back, hit it, or it breaks on terrain, and it turns harder the longer it chases. Striking either orb back deals 3 damage (4 with the spear override) and staggers Eclipse.
+- **Tile Steal:** a bleeding hand rises out of the floor where you stand, grips, and tears that stretch of floor out, all the way down (`tile_steal` art). The gap stays for the rest of the fight, and entering it kills instantly. It never takes the side walls or the ground under Eclipse, and Eclipse only uses it on a grounded player clear of its own ground. The arena re-tiles the gap's edges with `TerrainTiles` (the terrain pack's neighbour masks).
 
 In Challenge Mode, Eclipse varies its attack choice and timing. In standard practice it opens with a jab and a cast. At half health it adds a double thrust and the delayed orb.
 

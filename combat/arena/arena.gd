@@ -53,6 +53,8 @@ var _interaction_hint: Label
 var _lifts: Array[ChamberLift] = []
 var _debris: Array[Rect2] = []
 var _debris_time: float = 0.0
+# Floor torn out by Eclipse's Tile Steal stays gone for the fight; each gap kills on entry.
+var _pits: Array[Area2D] = []
 
 # Terrain parent: Layout when the scene has one (authored in 1280x720 and scaled up in challenge
 # modes), otherwise the arena itself (authored directly at the canvas size).
@@ -104,6 +106,7 @@ func _ready() -> void:
 	_boss.health_changed.connect(_on_boss_health)
 	_boss.died.connect(_on_boss_died)
 	_boss.phase_changed.connect(_on_phase_changed)
+	_boss.floor_stolen.connect(_on_floor_stolen)
 	_apply_consequences()
 	add_child(_boss)
 	if cinematic_intro:
@@ -173,6 +176,69 @@ func _setup_terrain() -> void:
 			_remaining_floor.append(index)
 	_remaining_floor.shuffle()
 	_remaining_islands.shuffle()
+
+
+## Tears the floor out of the TerrainLayer around global_x, all the way down, and leaves a pit
+## that kills on entry. The side walls and the ground under Eclipse are never taken.
+func _on_floor_stolen(global_x: float, half_width: float) -> void:
+	var terrain: TileMapLayer = _layout.find_child("TerrainLayer", true, false) as TileMapLayer
+	if terrain == null or terrain.tile_set == null:
+		return
+	var bounds: Rect2i = terrain.get_used_rect()
+	var floor_y: float = _boss.global_position.y + 4.0
+	var cell_width: float = terrain.tile_set.tile_size.x * absf(terrain.global_scale.x)
+	var keep_out: float = 130.0 * absf(_boss.global_scale.x) + cell_width * 0.5
+	var first: Vector2i = terrain.local_to_map(terrain.to_local(Vector2(global_x - half_width, floor_y)))
+	var last: Vector2i = terrain.local_to_map(terrain.to_local(Vector2(global_x + half_width, floor_y)))
+	var removed: Array[Vector2i] = []
+	for column: int in range(first.x, last.x + 1):
+		if column <= bounds.position.x or column >= bounds.end.x - 1:
+			continue
+		var centre: Vector2 = terrain.to_global(terrain.map_to_local(Vector2i(column, first.y)))
+		if absf(centre.x - _boss.global_position.x) < keep_out:
+			continue
+		for row: int in range(first.y, bounds.end.y):
+			var cell: Vector2i = Vector2i(column, row)
+			if terrain.get_cell_source_id(cell) != -1:
+				terrain.erase_cell(cell)
+				removed.append(cell)
+	if removed.is_empty():
+		return
+	TerrainTiles.retile_around(terrain, removed, bounds)
+	var left: float = INF
+	var right: float = -INF
+	for cell: Vector2i in removed:
+		var centre: Vector2 = terrain.to_global(terrain.map_to_local(cell))
+		left = minf(left, centre.x - cell_width * 0.5)
+		right = maxf(right, centre.x + cell_width * 0.5)
+	_add_pit(left, right, floor_y)
+	CombatBurst.spawn(self, to_local(Vector2((left + right) * 0.5, floor_y)), Color("#dc9774"),
+		(right - left) * 0.6, 0.88, true)
+
+
+## A kill zone filling the gap below the floor line, so entering the gap kills instantly.
+func _add_pit(left: float, right: float, floor_y: float) -> void:
+	var pit: Area2D = Area2D.new()
+	pit.name = &"StolenFloorPit"
+	pit.collision_layer = 0
+	pit.collision_mask = 2
+	var shape: CollisionShape2D = CollisionShape2D.new()
+	var box: RectangleShape2D = RectangleShape2D.new()
+	# The zone starts just below the floor line, so standing on the edge is still safe.
+	var top: float = floor_y + 20.0 * _layout_fit.y
+	var bottom: float = top + 600.0 * _layout_fit.y
+	box.size = Vector2(right - left - 8.0, bottom - top)
+	shape.shape = box
+	pit.add_child(shape)
+	pit.position = to_local(Vector2((left + right) * 0.5, (top + bottom) * 0.5))
+	pit.body_entered.connect(_on_pit_entered)
+	add_child(pit)
+	_pits.append(pit)
+
+
+func _on_pit_entered(body: Node2D) -> void:
+	if body == _player and not _finished and _player.has_method(&"force_death"):
+		_player.call(&"force_death")
 
 
 func _discard(node: Node) -> void:

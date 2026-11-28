@@ -4,13 +4,16 @@ extends Node2D
 signal health_changed(current: int, maximum: int)
 signal died
 signal phase_changed(phase: int)
+## The hand from the earth tore out the floor around global_x (half_width each side, in global
+## px). The arena removes that floor for the rest of the fight, never under Eclipse itself.
+signal floor_stolen(global_x: float, half_width: float)
 
 enum Phase {
 	INTRO, REST, JAB_WINDUP, JAB, CAST, ORB, RECOVER, STAGGERED, DEFEATED,
 	ECHO_WINDUP, FAULT_WINDUP, FAULT, RIFT_WINDUP, RIFT, SWEEP_WINDUP, SWEEP,
-	FEINT,
+	FEINT, STEAL_WINDUP, STEAL,
 }
-enum Attack { JAB, ORB, FAULT, DOUBLE_JAB, DELAYED_ORB, RIFT, SWEEP, FEINT }
+enum Attack { JAB, ORB, FAULT, DOUBLE_JAB, DELAYED_ORB, RIFT, SWEEP, FEINT, STEAL }
 
 const ORB_SCENE: PackedScene = preload("res://combat/attacks/cinder_orb.tscn")
 const CROWN: Vector2 = Vector2(0, -287)
@@ -36,6 +39,15 @@ const FAULT_HALF_WIDTH: float = 30.0
 const FAULT_HEIGHT: float = 320.0
 const FAULT_LOCK_TIME: float = 0.63
 const FLOOR_ARM_FRAME_TIME: float = 0.1
+# Tile Steal: a hand rises from the floor where the player stands, then tears out 3 tiles of it.
+# It never reaches under Eclipse: the rubble at its feet spans about 130 px either side.
+const STEAL_FRAMES: SpriteFrames = preload("res://combat/boss/tile_steal_frames.tres")
+const STEAL_HALF_WIDTH: float = 60.0
+const STEAL_MIN_DISTANCE: float = 130.0 + STEAL_HALF_WIDTH
+const STEAL_HAND_SCALE: float = 0.9
+# Hand frames: 0-3 rise, 4-8 grip, 9-10 sink back.
+const STEAL_RISE: int = 4
+const STEAL_GRIP_END: int = 9
 # Painted orb centres in the cast frames, in boss space (Body: 1.85x scale, offset (-3, -128)).
 const CAST_HAND: Vector2 = Vector2(94, -408)
 # The painted ball is thrown from the hand to the orb's launch point over the end of CAST.
@@ -105,6 +117,7 @@ var _random: RandomNumberGenerator = RandomNumberGenerator.new()
 var _echo_pending: bool = false
 var _late_pattern_shown: bool = false
 var _fault_x: float
+var _steal_hand: AnimatedSprite2D
 var _landed_hit: bool = false
 var _contact_remaining: float = 0.0
 # Eclipse takes one hit per opening (RECOVER or STAGGERED).
@@ -146,6 +159,7 @@ func _ready() -> void:
 	_load_whip_textures()
 	_build_arm_hurt_shapes()
 	_build_joints()
+	_build_steal_hand()
 	if challenge_mode:
 		_fit_rooted_body()
 	current_health = max_health
@@ -339,6 +353,12 @@ func _advance_phase() -> void:
 			_emit_event(&"camera_shake_requested", [5.0, 0.18])
 		Phase.FAULT:
 			_open_window(Phase.RECOVER, 2.05)
+		Phase.STEAL_WINDUP:
+			_enter(Phase.STEAL, 0.45)
+			floor_stolen.emit(to_global(Vector2(_fault_x, 0.0)).x, STEAL_HALF_WIDTH * absf(global_scale.x))
+			_emit_event(&"camera_shake_requested", [6.0, 0.22])
+		Phase.STEAL:
+			_open_window(Phase.RECOVER, 1.9)
 		Phase.RIFT_WINDUP:
 			_enter(Phase.RIFT, _strikes.size() * RIFT_BEAT)
 		Phase.SWEEP_WINDUP:
@@ -401,6 +421,10 @@ func _choose_attack() -> Attack:
 				candidates.append(Attack.RIFT)
 		if _attack != Attack.SWEEP:
 			candidates.append(Attack.SWEEP)
+		# The hand only steals floor under a grounded player clear of Eclipse's own ground.
+		if _attack != Attack.STEAL and target_position.y >= -80.0 \
+				and absf(target_position.x) >= STEAL_MIN_DISTANCE:
+			candidates.append(Attack.STEAL)
 	return candidates[_random.randi_range(0, candidates.size() - 1)]
 
 
@@ -423,6 +447,12 @@ func _begin_attack(attack: Attack) -> void:
 			_enter(Phase.FAULT_WINDUP, 0.96 if challenge_mode else 1.05)
 		Attack.RIFT, Attack.SWEEP:
 			_begin_pattern(attack)
+		Attack.STEAL:
+			# The hand rises where the player stood, never closer than Eclipse's own ground.
+			var target_x: float = to_local(_target_center()).x
+			var side: float = 1.0 if target_x >= 0.0 else -1.0
+			_fault_x = side * maxf(absf(target_x), STEAL_MIN_DISTANCE)
+			_enter(Phase.STEAL_WINDUP, 0.95 if challenge_mode else 1.05)
 
 
 func _begin_pattern(attack: Attack) -> void:
@@ -638,6 +668,7 @@ func _update_visuals(delta: float) -> void:
 	# The right arm is either drawn (Crosslash) or painted raised on the body; both can be struck.
 	_fit_arm_hurt(_magic_hurt, _magic_arm, true)
 	_update_floor_arm()
+	_update_steal_hand()
 	_update_cast_ball()
 
 
@@ -838,6 +869,36 @@ func _sweep_active() -> bool:
 	return _duration - _remaining - _strike_index * SWEEP_BEAT < PATTERN_ACTIVE
 
 
+func _build_steal_hand() -> void:
+	_steal_hand = AnimatedSprite2D.new()
+	_steal_hand.name = &"StealHand"
+	_steal_hand.sprite_frames = STEAL_FRAMES
+	_steal_hand.animation = &"steal"
+	_steal_hand.scale = Vector2.ONE * STEAL_HAND_SCALE
+	# The hand's base sits on the floor line.
+	_steal_hand.offset = Vector2(0, -STEAL_FRAMES.get_frame_texture(&"steal", 0).get_height() * 0.5)
+	_steal_hand.show_behind_parent = true
+	_steal_hand.visible = false
+	add_child(_steal_hand)
+
+
+## The hand rises through the wind-up, grips while the floor is torn out, then sinks back.
+func _update_steal_hand() -> void:
+	var frame: int = -1
+	var elapsed: float = _duration - _remaining
+	var progress: float = elapsed / maxf(_duration, 0.001)
+	if _phase == Phase.STEAL_WINDUP:
+		frame = mini(floori(progress * STEAL_RISE), STEAL_RISE - 1)
+	elif _phase == Phase.STEAL:
+		frame = STEAL_RISE + mini(floori(progress * (STEAL_GRIP_END - STEAL_RISE)), STEAL_GRIP_END - STEAL_RISE - 1)
+	elif _phase == Phase.RECOVER and _attack == Attack.STEAL:
+		frame = STEAL_GRIP_END + floori(elapsed / FLOOR_ARM_FRAME_TIME)
+	_steal_hand.visible = frame >= 0 and frame < STEAL_FRAMES.get_frame_count(&"steal")
+	if _steal_hand.visible:
+		_steal_hand.position = Vector2(_fault_x, 0.0)
+		_steal_hand.frame = frame
+
+
 ## Plays the floor arm in step with Fault: the rise while the column hits, then the retraction
 ## during the recovery. There is no warning glow beforehand.
 func _update_floor_arm() -> void:
@@ -881,8 +942,9 @@ func _tentacle_pose() -> PackedVector2Array:
 	elif _phase == Phase.JAB:
 		jab_tip = JAB_ROOT + _direction * _jab_extension()
 		jab_joint = JAB_ROOT
-	elif _phase in [Phase.FAULT_WINDUP, Phase.FAULT]:
-		var locked: bool = _phase == Phase.FAULT or _remaining <= FAULT_LOCK_TIME
+	elif _phase in [Phase.FAULT_WINDUP, Phase.FAULT, Phase.STEAL_WINDUP, Phase.STEAL]:
+		var locked: bool = _phase in [Phase.FAULT, Phase.STEAL_WINDUP, Phase.STEAL] \
+			or _remaining <= FAULT_LOCK_TIME
 		var entry: float = clampf(_fault_x, -156.0, 156.0)
 		jab_tip = Vector2(entry, -5) if locked else Vector2(-150, -262)
 		jab_joint = Vector2(-150, -120)
