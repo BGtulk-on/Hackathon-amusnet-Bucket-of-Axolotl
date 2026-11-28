@@ -1,10 +1,18 @@
 class_name State
 extends Node
-## One state of a StateMachine. Add it as a child node of the StateMachine and
-## override the hooks you need. The machine calls them only while this state is active.
+## One behaviour of a character. Lives as a direct child of a StateMachine;
+## the node name is the state id used by StateMachine.transition_to().
 
-## Set by the StateMachine in its _ready().
+## The machine that owns this state. Set before the first enter().
 var machine: StateMachine
+## The character the machine drives (the scene owner). Set before the first enter().
+var character: Node
+
+
+## Called once by the machine when the character is ready.
+func setup(new_machine: StateMachine, new_character: Node) -> void:
+	machine = new_machine
+	character = new_character
 
 
 func enter(_previous: StringName) -> void:
@@ -12,6 +20,10 @@ func enter(_previous: StringName) -> void:
 
 
 func exit() -> void:
+	pass
+
+
+func handle_input(_event: InputEvent) -> void:
 	pass
 
 
@@ -23,5 +35,6 @@ func physics_update(_delta: float) -> void:
 	pass
 
 
-func handle_input(_event: InputEvent) -> void:
-	pass
+## Shortcut for machine.transition_to().
+func transition_to(state_name: StringName) -> void:
+	machine.transition_to(state_name)

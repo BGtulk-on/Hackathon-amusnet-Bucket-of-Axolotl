@@ -2,14 +2,17 @@ extends PlayerState
 ## Running on the ground.
 
 
+func enter(_previous: StringName) -> void:
+	player.play_visual(&"run")
+
+
 func physics_update(delta: float) -> void:
-	player.apply_gravity(delta)
-	player.apply_run(delta)
-	if not player.is_on_floor():
-		machine.transition_to(&"Fall")
-	elif player.try_dash():
-		pass
-	elif player.wants_jump():
-		player.jump()
-	elif is_zero_approx(player.get_move_axis()):
-		machine.transition_to(&"Idle")
+	move(delta)
+	if try_attack() or try_dash():
+		return
+	if player.try_jump():
+		transition_to(&"Jump")
+	elif not player.is_on_floor():
+		transition_to(&"Fall")
+	elif absf(player.get_move_axis()) <= 0.1:
+		transition_to(&"Idle")

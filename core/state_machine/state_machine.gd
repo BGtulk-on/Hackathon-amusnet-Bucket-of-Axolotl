@@ -1,15 +1,12 @@
 class_name StateMachine
 extends Node
-## Runs one child State at a time. Each child node that extends State is a state,
-## addressed by its node name.
+## Finite state machine: one child State node per state.
+## Forwards input, process and physics process to the current state.
 
 signal state_changed(previous: StringName, current: StringName)
 
-## State entered once the owner is ready. Defaults to the first State child.
+## First state. Defaults to the first State child.
 @export var initial_state: State
-## When true, the owner calls physics_update() itself, so it can move the body
-## after the state has run. When false, the machine runs it in _physics_process().
-@export var driven_by_owner: bool = false
 
 var current: State
 
@@ -18,17 +15,25 @@ var _states: Dictionary[StringName, State] = {}
 
 func _ready() -> void:
 	for child: Node in get_children():
-		if child is State:
-			var state: State = child as State
-			state.machine = self
+		var state := child as State
+		if state != null:
 			_states[state.name] = state
+	var character: Node = owner if owner != null else get_parent()
+	if character != null and not character.is_node_ready():
+		await character.ready
+	for state: State in _states.values():
+		state.setup(self, character)
 	if initial_state == null and not _states.is_empty():
 		initial_state = _states.values()[0] as State
-	if owner != null and not owner.is_node_ready():
-		await owner.ready
-	current = initial_state
-	if current != null:
+	if initial_state != null:
+		current = initial_state
 		current.enter(&"")
+		state_changed.emit(&"", current.name)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if current != null:
+		current.handle_input(event)
 
 
 func _process(delta: float) -> void:
@@ -37,32 +42,27 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not driven_by_owner:
-		physics_update(delta)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if current != null:
-		current.handle_input(event)
-
-
-func physics_update(delta: float) -> void:
 	if current != null:
 		current.physics_update(delta)
 
 
 func transition_to(state_name: StringName) -> void:
-	var next: State = _states.get(state_name, null) as State
+	var next: State = _states.get(state_name)
 	if next == null:
-		push_error("StateMachine: no state named '%s'" % state_name)
+		push_error("StateMachine '%s': no state named '%s'" % [get_path(), state_name])
 		return
-	var previous: StringName = current.name if current != null else &""
+	var previous_name: StringName = &""
 	if current != null:
+		previous_name = current.name
 		current.exit()
 	current = next
-	current.enter(previous)
-	state_changed.emit(previous, current.name)
+	current.enter(previous_name)
+	state_changed.emit(previous_name, current.name)
 
 
-func current_name() -> StringName:
+func get_state_name() -> StringName:
 	return current.name if current != null else &""
+
+
+func has_state(state_name: StringName) -> bool:
+	return _states.has(state_name)

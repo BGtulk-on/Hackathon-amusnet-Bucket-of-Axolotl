@@ -1,0 +1,42 @@
+[gd_resource type="SpriteFrames" load_steps=9 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/butterfly/butter.png" id="1_b1"]
+[ext_resource type="Texture2D" path="res://assets/characters/butterfly/butter_2.png" id="2_b2"]
+[ext_resource type="Texture2D" path="res://assets/characters/butterfly/butter_3.png" id="3_b3"]
+[ext_resource type="Texture2D" path="res://assets/characters/butterfly/butter_4.png" id="4_b4"]
+[ext_resource type="Texture2D" path="res://assets/characters/butterfly/butter_5.png" id="5_b5"]
+[ext_resource type="Texture2D" path="res://assets/characters/butterfly/butter_6.png" id="6_b6"]
+[ext_resource type="Texture2D" path="res://assets/characters/butterfly/butter_7.png" id="7_b7"]
+[ext_resource type="Texture2D" path="res://assets/characters/butterfly/butter_8.png" id="8_b8"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_b1")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_b2")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_b3")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_b4")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_b5")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_b6")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_b7")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_b8")
+}],
+"loop": true,
+"name": &"fly",
+"speed": 16.0
+}]

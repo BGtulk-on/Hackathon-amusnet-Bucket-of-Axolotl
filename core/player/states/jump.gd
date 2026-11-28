@@ -1,16 +1,25 @@
 extends PlayerState
-## Rising after a jump or wall jump. Releasing jump early cuts the arc short.
+## Rising. Releasing jump cuts the rise (variable jump height).
+
+var _approaching_wall: bool = false
+
+
+func enter(_previous: StringName) -> void:
+	_approaching_wall = false
+	player.play_visual(&"jump")
 
 
 func physics_update(delta: float) -> void:
-	player.apply_gravity(delta)
-	player.apply_run(delta)
-	if player.is_on_ceiling():
-		player.velocity.y = maxf(player.velocity.y, 0.0)
-	if player.try_dash():
+	move(delta)
+	if try_attack() or try_dash():
 		return
-	if not player.is_jump_held() and player.velocity.y < 0.0:
-		player.velocity.y *= player.jump_cut_multiplier
-		machine.transition_to(&"Fall")
+	if player.is_on_wall_only() and player.try_jump():
+		_approaching_wall = false
+		return
+	if player.is_on_floor() and player.velocity.y >= 0.0:
+		transition_to(player.free_state())
 	elif player.velocity.y >= 0.0:
-		machine.transition_to(&"Fall")
+		transition_to(&"Fall")
+	elif not _approaching_wall and player.velocity.y > -260.0 and not is_zero_approx(player.get_approaching_wall_dir(24.0)):
+		_approaching_wall = true
+		player.play_visual(&"wall_transform")

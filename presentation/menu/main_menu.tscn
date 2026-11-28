@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://presentation/menu/main_menu.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://assets/ui/title_stone_dash.png" id="3_stone_dash"]
 [ext_resource type="PackedScene" path="res://presentation/settings_panel/settings_panel.tscn" id="4_settings_panel"]
+[ext_resource type="SpriteFrames" path="res://presentation/menu/butterfly_frames.tres" id="5_butterfly_frames"]
+[ext_resource type="Shader" path="res://presentation/menu/white_flashback.gdshader" id="6_flash_shader"]
 
 [sub_resource type="SystemFont" id="SystemFont_serif"]
 font_names = PackedStringArray("Palatino Linotype", "Georgia", "Times New Roman", "serif")
@@ -64,16 +66,41 @@ texture = SubResource("GradientTexture2D_pressed")
 [sub_resource type="Theme" id="Theme_dark_fantasy"]
 default_font = SubResource("SystemFont_serif")
 Button/colors/font_color = Color(0.72, 0.72, 0.75, 1)
+Button/colors/font_disabled_color = Color(0.55, 0.55, 0.58, 0.55)
 Button/colors/font_focus_color = Color(1, 1, 1, 1)
 Button/colors/font_hover_color = Color(1, 1, 1, 1)
 Button/colors/font_hover_pressed_color = Color(1, 1, 1, 1)
 Button/colors/font_pressed_color = Color(1, 1, 1, 1)
 Button/font_sizes/font_size = 28
+Button/styles/disabled = SubResource("StyleBoxEmpty_normal")
 Button/styles/focus = SubResource("StyleBoxTexture_hover")
 Button/styles/hover = SubResource("StyleBoxTexture_hover")
 Button/styles/normal = SubResource("StyleBoxEmpty_normal")
 Button/styles/pressed = SubResource("StyleBoxTexture_pressed")
 
+[sub_resource type="Curve2D" id="Curve2D_butterfly"]
+bake_interval = 2.0
+_data = {
+"points": PackedVector2Array(0, 0, -25, -130, 1220, 745, 70, 55, -70, -55, 1110, 520, 75, -45, -75, 45, 920, 535, -55, -50, 55, 50, 910, 645, -75, 35, 75, -35, 1085, 635, 45, 110, -35, -120, 1155, 410, 80, 60, -80, -60, 1090, 235, 85, -30, -85, 30, 885, 225, -55, -55, 55, 55, 785, 330, -55, 40, 55, -40, 895, 415, 40, 60, -40, -60, 975, 305, 85, 25, -85, -25, 830, 215, 80, -20, -80, 20, 665, 270, 25, -50, 0, 0, 640, 382)
+}
+point_count = 14
+
+[sub_resource type="Gradient" id="Gradient_butterfly_aura"]
+offsets = PackedFloat32Array(0, 0.4, 1)
+colors = PackedColorArray(1, 1, 1, 0.55, 0.85, 0.92, 1, 0.18, 0, 0, 0, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_butterfly_aura"]
+gradient = SubResource("Gradient_butterfly_aura")
+width = 128
+height = 128
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_white_flashback"]
+shader = ExtResource("6_flash_shader")
+shader_parameter/progress = 0.0
+shader_parameter/origin_uv = Vector2(0.5, 0.53)
 [node name="MainMenu" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -217,6 +244,40 @@ text = "EXIT"
 
 [node name="SettingsContainer" type="Control" parent="."]
 unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ButterflyPath" type="Path2D" parent="."]
+unique_name_in_owner = true
+visible = false
+curve = SubResource("Curve2D_butterfly")
+
+[node name="ButterflyFollower" type="PathFollow2D" parent="ButterflyPath"]
+unique_name_in_owner = true
+position = Vector2(1200, 740)
+rotates = false
+loop = false
+
+[node name="Aura" type="Sprite2D" parent="ButterflyPath/ButterflyFollower"]
+texture = SubResource("GradientTexture2D_butterfly_aura")
+scale = Vector2(1.1, 1.1)
+
+[node name="ButterflySprite" type="AnimatedSprite2D" parent="ButterflyPath/ButterflyFollower"]
+unique_name_in_owner = true
+scale = Vector2(0.28, 0.28)
+sprite_frames = ExtResource("5_butterfly_frames")
+animation = &"fly"
+autoplay = "fly"
+
+[node name="FlashOverlay" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+material = SubResource("ShaderMaterial_white_flashback")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0

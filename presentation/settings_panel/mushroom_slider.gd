@@ -2,6 +2,13 @@ class_name MushroomSlider
 extends Control
 
 signal value_changed(new_value: float)
+signal drag_started
+signal drag_ended
+
+@export var mushroom_texture: Texture2D:
+	set(v):
+		mushroom_texture = v
+		queue_redraw()
 
 @export_range(0.0, 1.0, 0.01) var value: float = 0.75:
 	set(v):
@@ -14,11 +21,12 @@ signal value_changed(new_value: float)
 	get:
 		return _value
 
-@export var min_stem_height: float = 26.0
-@export var max_stem_height: float = 210.0
-@export var cap_width: float = 58.0
-@export var cap_height: float = 30.0
-@export var floor_margin: float = 10.0
+@export var min_height: float = 76.0
+@export var max_height: float = 228.0
+@export var sprite_width: float = 104.0
+@export var floor_margin: float = -4.0
+@export_range(0.2, 0.7, 0.01) var stem_mid_start: float = 0.50
+@export_range(0.4, 0.9, 0.01) var stem_mid_end: float = 0.68
 
 var _value: float = 0.75
 var _dragging: bool = false
@@ -26,6 +34,7 @@ var _hovered: bool = false
 
 
 func _ready() -> void:
+	clip_contents = true
 	mouse_default_cursor_shape = Control.CURSOR_VSIZE
 	mouse_entered.connect(_on_mouse_entered)
 	mouse_exited.connect(_on_mouse_exited)
@@ -47,11 +56,14 @@ func _gui_input(event: InputEvent) -> void:
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_dragging = true
+				drag_started.emit()
 				_update_value_from_y(mb.position.y)
 				accept_event()
 			else:
-				_dragging = false
-				queue_redraw()
+				if _dragging:
+					_dragging = false
+					drag_ended.emit()
+					queue_redraw()
 	elif event is InputEventMouseMotion and _dragging:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
 		_update_value_from_y(mm.position.y)
@@ -60,8 +72,8 @@ func _gui_input(event: InputEvent) -> void:
 
 func _update_value_from_y(local_y: float) -> void:
 	var base_y: float = size.y - floor_margin
-	var top_y: float = base_y - max_stem_height
-	var bottom_y: float = base_y - min_stem_height
+	var top_y: float = base_y - max_height
+	var bottom_y: float = base_y - min_height
 	var t: float = inverse_lerp(bottom_y, top_y, local_y)
 	value = clampf(t, 0.0, 1.0)
 
@@ -69,87 +81,102 @@ func _update_value_from_y(local_y: float) -> void:
 func _draw() -> void:
 	var cx: float = size.x * 0.5
 	var base_y: float = size.y - floor_margin
-	var stem_h: float = lerpf(min_stem_height, max_stem_height, _value)
-	var cap_y: float = base_y - stem_h
+	var total_h: float = lerpf(min_height, max_height, _value)
+	var top_y: float = base_y - total_h
 
-	var glow_strength: float = lerpf(0.25, 1.0, _value)
+	var glow_strength: float = lerpf(0.22, 0.95, _value)
 	if _hovered or _dragging:
-		glow_strength = minf(glow_strength + 0.25, 1.25)
+		glow_strength = minf(glow_strength + 0.25, 1.2)
 
-	# Soft vertical guide track (very subtle)
-	var track_top: float = base_y - max_stem_height
+	# Subtle vertical guide line
 	draw_line(
 		Vector2(cx, base_y),
-		Vector2(cx, track_top),
-		Color(1.0, 1.0, 1.0, 0.07),
+		Vector2(cx, base_y - max_height),
+		Color(1.0, 1.0, 1.0, 0.06),
 		2.0,
 		true
 	)
 
-	# Outer luminous halo around the mushroom cap
-	var halo_radius: float = cap_width * (0.72 + 0.28 * _value)
-	for i: int in range(5, 0, -1):
-		var r: float = halo_radius * (float(i) / 5.0)
-		var a: float = (0.075 * glow_strength) * (1.0 - float(i - 1) / 5.5)
-		draw_circle(Vector2(cx, cap_y - cap_height * 0.15), r, Color(0.95, 0.96, 1.0, a))
+	if mushroom_texture == null:
+		return
 
-	# Stem: tapered slightly wider at the base, glowing pale grey-white
-	var base_half_w: float = 5.5
-	var top_half_w: float = 3.5
-	var stem_pts: PackedVector2Array = PackedVector2Array([
-		Vector2(cx - base_half_w, base_y),
-		Vector2(cx - top_half_w, cap_y + 2.0),
-		Vector2(cx + top_half_w, cap_y + 2.0),
-		Vector2(cx + base_half_w, base_y),
-	])
-	var stem_color: Color = Color(
-		lerpf(0.55, 0.92, _value),
-		lerpf(0.55, 0.92, _value),
-		lerpf(0.58, 0.95, _value),
-		0.95
-	)
-	draw_colored_polygon(stem_pts, stem_color)
+	var tex_size: Vector2 = mushroom_texture.get_size()
+	var tex_w: float = tex_size.x
+	var tex_h: float = tex_size.y
+	var scale_x: float = sprite_width / tex_w
+	var natural_h: float = tex_h * scale_x
+	var left_x: float = cx - sprite_width * 0.5
 
-	# Subtle bright core line along the stem
-	draw_line(
-		Vector2(cx, base_y - 2.0),
-		Vector2(cx, cap_y + 2.0),
-		Color(1.0, 1.0, 1.0, 0.45 * glow_strength),
-		2.0,
-		true
-	)
-
-	# Mushroom cap: organic dome shape matching the painted terrain mushrooms
-	var hw: float = cap_width * 0.5
-	var cap_pts: PackedVector2Array = PackedVector2Array([
-		Vector2(cx - hw, cap_y + 3.0),
-		Vector2(cx - hw * 0.88, cap_y - cap_height * 0.35),
-		Vector2(cx - hw * 0.52, cap_y - cap_height * 0.82),
-		Vector2(cx, cap_y - cap_height),
-		Vector2(cx + hw * 0.52, cap_y - cap_height * 0.82),
-		Vector2(cx + hw * 0.88, cap_y - cap_height * 0.35),
-		Vector2(cx + hw, cap_y + 3.0),
-		Vector2(cx + hw * 0.55, cap_y + 7.0),
-		Vector2(cx, cap_y + 5.0),
-		Vector2(cx - hw * 0.55, cap_y + 7.0),
-	])
-
-	var cap_fill: Color = Color(
-		lerpf(0.65, 1.0, _value),
-		lerpf(0.65, 1.0, _value),
-		lerpf(0.68, 0.98, _value),
+	var tint: Color = Color(
+		lerpf(0.78, 1.05, _value),
+		lerpf(0.78, 1.05, _value),
+		lerpf(0.80, 1.05, _value),
 		1.0
 	)
-	draw_colored_polygon(cap_pts, cap_fill)
+	if _hovered or _dragging:
+		tint = Color(1.12, 1.12, 1.12, 1.0)
 
-	# Soft dark-fantasy rim outline on the cap
-	var rim_pts: PackedVector2Array = cap_pts.duplicate()
-	rim_pts.append(cap_pts[0])
-	draw_polyline(rim_pts, Color(0.28, 0.28, 0.30, 0.85), 1.8, true)
+	if total_h <= natural_h:
+		# Below natural height: draw 1:1 unstretched so there is zero seam;
+		# clip_contents cleanly hides the lower stem below the stone floor.
+		draw_texture_rect(
+			mushroom_texture,
+			Rect2(left_x, top_y, sprite_width, natural_h),
+			false,
+			tint
+		)
+	else:
+		# Above natural height: only stretch the uniform cylindrical middle stem
+		var mid_src_y: float = tex_h * stem_mid_start
+		var bot_src_y: float = tex_h * stem_mid_end
+		var mid_src_h: float = bot_src_y - mid_src_y
+		var bot_src_h: float = tex_h - bot_src_y
 
-	# Bright underside gill glow
-	draw_circle(
-		Vector2(cx, cap_y + 2.0),
-		hw * 0.38,
-		Color(1.0, 1.0, 1.0, 0.35 * glow_strength)
+		var top_dst_h: float = mid_src_y * scale_x
+		var bot_dst_h: float = bot_src_h * scale_x
+		var mid_dst_h: float = total_h - top_dst_h - bot_dst_h
+
+		draw_texture_rect_region(
+			mushroom_texture,
+			Rect2(left_x, top_y, sprite_width, top_dst_h),
+			Rect2(0.0, 0.0, tex_w, mid_src_y),
+			tint
+		)
+		draw_texture_rect_region(
+			mushroom_texture,
+			Rect2(left_x, top_y + top_dst_h, sprite_width, mid_dst_h),
+			Rect2(0.0, mid_src_y, tex_w, mid_src_h),
+			tint
+		)
+		draw_texture_rect_region(
+			mushroom_texture,
+			Rect2(left_x, top_y + top_dst_h + mid_dst_h, sprite_width, bot_dst_h),
+			Rect2(0.0, bot_src_y, tex_w, bot_src_h),
+			tint
+		)
+
+	# Ground contact shadow + subtle bounce light on the stone floor
+	var root_y: float = base_y - 2.0
+	var shadow_rx: float = sprite_width * 0.34
+	var shadow_ry: float = 7.5
+	for i: int in range(4, 0, -1):
+		var scale_f: float = float(i) / 4.0
+		var alpha: float = 0.24 * (1.0 - float(i - 1) / 4.5)
+		_draw_ellipse(Vector2(cx, root_y), shadow_rx * scale_f, shadow_ry * scale_f, Color(0.02, 0.02, 0.03, alpha))
+
+	_draw_ellipse(
+		Vector2(cx, root_y + 2.0),
+		sprite_width * 0.48,
+		11.0,
+		Color(0.85, 0.88, 0.95, 0.055 * glow_strength)
 	)
+
+
+func _draw_ellipse(center: Vector2, rx: float, ry: float, col: Color) -> void:
+	const SEGMENTS: int = 20
+	var pts: PackedVector2Array = PackedVector2Array()
+	pts.resize(SEGMENTS)
+	for i: int in range(SEGMENTS):
+		var angle: float = float(i) * TAU / float(SEGMENTS)
+		pts[i] = center + Vector2(cos(angle) * rx, sin(angle) * ry)
+	draw_colored_polygon(pts, col)
