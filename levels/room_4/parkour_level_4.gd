@@ -258,18 +258,15 @@ func _on_kill_zone_body_entered(body: Node2D) -> void:
 		return
 	_completed = true
 	_player.set_controls_enabled(false)
-	var flash: WhiteFlash = WhiteFlash.new()
-	add_child(flash)
-	await flash.flash_in(get_viewport().get_canvas_transform() * _player.global_position, 1.1)
-	get_tree().change_scene_to_file(VOID_RESCUE_SCENE_PATH)
+	LevelDeath.flash_to_rescue(self, _player, VOID_RESCUE_SCENE_PATH)
 
 
-## Out of hearts: the white flash, then the main menu (no death screen).
+## Out of hearts: the white flash and Vesper's rescue, back to Level 1 (as for the void).
 func _on_player_died() -> void:
 	if _completed:
 		return
 	_completed = true
-	LevelDeath.flash_to_menu(self, _player)
+	LevelDeath.flash_to_rescue(self, _player, VOID_RESCUE_SCENE_PATH)
 
 
 func _on_goal_body_entered(body: Node2D) -> void:

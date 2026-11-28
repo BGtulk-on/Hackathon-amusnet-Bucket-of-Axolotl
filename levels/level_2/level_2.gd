@@ -259,10 +259,10 @@ func _on_exit_entered(body: Node2D) -> void:
 		cleared.emit()
 
 
-## Out of hearts: the white flash, then the main menu.
+## Out of hearts: the white flash and Vesper's rescue, back to Level 1.
 func _on_player_died() -> void:
 	_finish("")
-	LevelDeath.flash_to_menu(self, _player)
+	LevelDeath.flash_to_rescue(self, _player, LevelDeath.LEVEL_3_RESCUE)
 
 
 func _finish(message: String) -> void:
