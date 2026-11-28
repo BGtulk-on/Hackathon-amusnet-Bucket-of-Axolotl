@@ -39,15 +39,9 @@ static func add(parent: Node2D, tip: Vector2, size: float = 1.0) -> void:
 	additive.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	glow.material = additive
 	parent.add_child(glow)
-
-	var light: PointLight2D = PointLight2D.new()
-	light.texture = texture
-	light.position = tip
-	light.texture_scale = size * 1.6
-	light.color = Color(0.88, 0.68, 1.0)
-	light.energy = 0.5
-	light.range_z_max = 0
-	parent.add_child(light)
+	# No PointLight2D here: Level 4 alone has 19 floor spikes, and in the Compatibility
+	# renderer every light redraws everything it touches (the whole backdrop included),
+	# which made the frame rate stutter. The additive glow reads the same.
 
 	var spores: CPUParticles2D = ButterflyTrail.make_spores()
 	spores.name = &"SpikeSpores"

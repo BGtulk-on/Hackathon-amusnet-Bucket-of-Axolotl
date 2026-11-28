@@ -181,6 +181,8 @@ func _build_mushrooms() -> void:
 		light.energy = 0.0
 		light.color = Color(0.88, 0.68, 1.0, 1.0)
 		light.range_z_max = 0
+		# An unlit mushroom's light costs a redraw pass too; switch it on when it lights.
+		light.enabled = false
 		holder.add_child(light)
 		var spores: CPUParticles2D = make_spores()
 		holder.add_child(spores)
@@ -259,6 +261,7 @@ func _light_up(entry: Dictionary) -> void:
 	tween.tween_property(sprite, "modulate:a", 0.92, 0.6).set_trans(Tween.TRANS_SINE)
 	tween.tween_property(sprite, "scale", Vector2.ONE * target, 0.6) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	(entry["light"] as PointLight2D).enabled = true
 	tween.tween_property(entry["light"], "energy", 1.15, 0.6).set_trans(Tween.TRANS_SINE)
 	tween.chain().tween_callback(func() -> void: entry["pulsing"] = true)
 
