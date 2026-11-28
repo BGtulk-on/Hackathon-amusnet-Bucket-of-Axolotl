@@ -16,7 +16,7 @@ const ROOMS: Array[String] = [
 	"res://levels/room_1/room_1.tscn",
 	"res://levels/level_2/level_2.tscn",
 	"res://levels/level_3/level_3.tscn",
-	"res://levels/parkour/parkour_level_4.tscn",
+	"res://levels/room_4/parkour_level_4.tscn",
 ]
 
 var _won_opening_trial: bool = false

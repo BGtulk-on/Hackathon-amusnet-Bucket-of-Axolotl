@@ -43,7 +43,7 @@ const CEILING_TRAPS: Array[Vector3] = [
 ]
 const FLOOR_TRAPS: Array[Vector2] = [Vector2(25.5, 12), Vector2(46.5, 12), Vector2(71.5, 12)]
 const POGO_CRYSTALS: Array[Vector2] = [Vector2(2004, 418), Vector2(1228, 418)]
-const LEVEL_4_SCENE_PATH: String = "res://levels/parkour/parkour_level_4.tscn"
+const LEVEL_4_SCENE_PATH: String = "res://levels/room_4/parkour_level_4.tscn"
 ## Falling into the void: Vesper catches the hero and sends him back to Level 1.
 const VOID_RESCUE_SCENE_PATH: String = "res://levels/level_3/void_rescue.tscn"
 ## The butterfly's route (Room 1 guide), from above the spawn on the right, along the

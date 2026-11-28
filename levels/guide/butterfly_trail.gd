@@ -62,6 +62,12 @@ func has_arrived() -> bool:
 	return _waiting
 
 
+## The node of mushroom `index` (in `mushrooms` order), e.g. to make it ride a
+## moving platform.
+func get_mushroom(index: int) -> Node2D:
+	return (_mushrooms[index]["sprite"] as Node2D).get_parent() as Node2D
+
+
 ## Where the butterfly is now (for a camera that follows its flight).
 func butterfly_position() -> Vector2:
 	return _butterfly.global_position if _butterfly != null else Vector2.ZERO

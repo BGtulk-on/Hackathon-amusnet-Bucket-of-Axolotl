@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://levels/parkour/parkour_level_4.gd" id="1_level"]
+[ext_resource type="Script" path="res://levels/room_4/parkour_level_4.gd" id="1_level"]
 [ext_resource type="TileSet" path="res://levels/tilesets/stone_cave_47_tileset.tres" id="2_tileset"]
 [ext_resource type="PackedScene" path="res://core/player/player.tscn" id="4_player"]
 [ext_resource type="PackedScene" path="res://levels/obstacles/floor_spike.tscn" id="5_spike"]
