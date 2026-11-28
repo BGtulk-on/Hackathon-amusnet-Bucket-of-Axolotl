@@ -2,6 +2,7 @@ extends Node2D
 
 enum Difficulty { ECLIPSE, CATACLYSM }
 
+const CAVE_BACKGROUND: Shader = preload("res://levels/cave_background.gdshader")
 const FLOOR_TILE: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/floor_top.png")
 const FLOOR_LEFT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/outer_corner_top_left.png")
 const FLOOR_RIGHT: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/tiles/outer_corner_top_right.png")
@@ -92,6 +93,7 @@ func _ready() -> void:
 	if challenge_mode:
 		_previous_canvas = get_window().content_scale_size
 		get_window().content_scale_size = Vector2i(1920, 1080)
+	_add_background()
 	for index: int in range(1, SOLIDS.size()):
 		_add_surface(_scale_rect(SOLIDS[index]), false)
 	_islands.assign(ISLANDS)
@@ -570,11 +572,21 @@ func _on_boss_died() -> void:
 		flow.call_deferred(&"advance")
 
 
+func _add_background() -> void:
+	var cave_material: ShaderMaterial = ShaderMaterial.new()
+	cave_material.shader = CAVE_BACKGROUND
+	cave_material.set_shader_parameter(&"cave_offset", 0.48)
+	var backdrop: ColorRect = ColorRect.new()
+	backdrop.name = &"Background"
+	backdrop.size = Vector2(1280, 720) * _layout_scale
+	backdrop.z_index = -10
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	backdrop.material = cave_material
+	add_child(backdrop)
+
+
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _layout_scale)
-	for band: int in range(36):
-		var tint: Color = Color("#0e0f15").lerp(Color("#231a25"), float(band) / 35.0)
-		draw_rect(Rect2(0, band * 20, 1280, 20), tint)
 	# A subdued halo keeps Eclipse visible against the chamber's dark interior.
 	for ring: int in range(18):
 		var radius: float = 278.0 - ring * 11.0

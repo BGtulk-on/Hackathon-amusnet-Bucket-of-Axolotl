@@ -3,6 +3,7 @@ extends Node2D
 signal cleared
 
 const ORI: PackedScene = preload("res://core/player/player.tscn")
+const CAVE_BACKGROUND: Shader = preload("res://levels/cave_background.gdshader")
 const ATLAS: Texture2D = preload("res://assets/Flash_a_Back_Terrain_Expansion/terrain_atlas_47_256.png")
 const SELECTOR: Script = preload("res://assets/Flash_a_Back_Terrain_Expansion/terrain_selector.gd")
 const PLATFORM_ART: Texture2D = preload("res://assets/Flash_a_Back_Modular_Assets/terrain/pieces/platform_short.png")
@@ -45,6 +46,7 @@ func _ready() -> void:
 	var flow: Node = get_node_or_null("/root/GameFlow")
 	if flow != null and flow.get("current_step") != null:
 		_active_flow = flow
+	_add_background()
 	_build_stone()
 	for platform: Rect2 in PLATFORMS:
 		_add_surface(platform, true)
@@ -86,6 +88,18 @@ func _plant_mushrooms() -> void:
 		mushroom.reach = 150.0 if mushroom.perch else 195.0
 		add_child(mushroom)
 		_mushrooms.append(mushroom)
+
+
+func _add_background() -> void:
+	var cave_material: ShaderMaterial = ShaderMaterial.new()
+	cave_material.shader = CAVE_BACKGROUND
+	var backdrop: ColorRect = ColorRect.new()
+	backdrop.name = &"Background"
+	backdrop.size = get_viewport_rect().size
+	backdrop.z_index = -10
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	backdrop.material = cave_material
+	add_child(backdrop)
 
 
 func _build_stone() -> void:
@@ -197,7 +211,6 @@ func _build_hud() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 1280, 720), Color("#0c0c0e"))
 	for platform: Rect2 in PLATFORMS:
 		draw_texture_rect(PLATFORM_ART, Rect2(platform.position, Vector2(platform.size.x, 26)), false)
 	var cluster_width: float = SPIKES.size.x / 3.0

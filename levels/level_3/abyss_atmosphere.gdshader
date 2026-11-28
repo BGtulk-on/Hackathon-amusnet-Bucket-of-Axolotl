@@ -1,0 +1,36 @@
+shader_type canvas_item;
+render_mode unshaded;
+
+uniform float void_height = 0.7333;
+
+float mist_hash(vec2 cell) {
+	return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float mist_noise(vec2 point) {
+	vec2 cell = floor(point);
+	vec2 fraction = fract(point);
+	vec2 blend = fraction * fraction * (3.0 - 2.0 * fraction);
+	float upper = mix(mist_hash(cell), mist_hash(cell + vec2(1.0, 0.0)), blend.x);
+	float lower = mix(mist_hash(cell + vec2(0.0, 1.0)), mist_hash(cell + vec2(1.0)), blend.x);
+	return mix(upper, lower, blend.y);
+}
+
+void fragment() {
+	vec2 uv = UV;
+	vec3 rock = texture(TEXTURE, uv).rgb;
+	float depth = smoothstep(void_height - 0.06, 1.0, uv.y);
+	rock *= mix(vec3(0.75, 0.80, 0.84), vec3(0.42, 0.40, 0.52), depth);
+
+	// Draw mist across the threshold using soft, drifting bands in world space.
+	float drift = TIME * 0.13;
+	float eddies = mist_noise(vec2(uv.x * 14.0 - drift, uv.y * 27.0));
+	float ripples = mist_noise(vec2(uv.x * 33.0 + drift * 0.56, uv.y * 53.0));
+	float mist_center = void_height + 0.035 + (eddies - 0.5) * 0.075;
+	float distance_to_mist = (uv.y - mist_center) / 0.040;
+	float rim_mist = exp(-distance_to_mist * distance_to_mist) * mix(0.23, 0.84, ripples);
+	float lower_mist = smoothstep(void_height, void_height + 0.14, uv.y)
+		* (1.0 - smoothstep(0.92, 1.0, uv.y)) * eddies * 0.40;
+	vec3 tint = vec3(0.145, 0.162, 0.235);
+	COLOR = vec4(mix(rock, tint, rim_mist * 0.64 + lower_mist * 0.55), 1.0);
+}
