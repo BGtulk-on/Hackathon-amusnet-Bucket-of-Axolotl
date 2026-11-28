@@ -137,8 +137,16 @@ func _verify_void() -> void:
 	var ori: Player = room.get("_player")
 	var health: Health = ori.get_node("Health")
 	ori.respawn_at(Vector2(2540, 529))
-	await _frames(2)
-	_check(ori.is_dead() and health.current == 0, "the void kills immediately at full health during respawn immunity")
+	await _frames(18)
+	var camera: Camera2D = room.get("_camera")
+	_check(not ori.is_dead() and ori.position.y > 580.0 and camera.offset.y > 50.0,
+		"Ori keeps falling past the mist and the camera follows into the void")
+	for frame: int in range(90):
+		if ori.is_dead():
+			break
+		await _frames(1)
+	_check(ori.is_dead() and ori.position.y >= 900.0 and health.current == 0,
+		"the deeper void kills Ori on reaching its bottom")
 	var jump: InputEventAction = InputEventAction.new()
 	jump.action = &"jump"
 	jump.pressed = true
@@ -175,6 +183,10 @@ func _verify_one_dash_falls_short() -> void:
 	await _frames(65)
 	Input.action_release(&"jump")
 	Input.action_release(&"move_left")
+	for frame: int in range(75):
+		if ori.is_dead():
+			break
+		await _frames(1)
 	_check(ori.is_dead(), "one jump and air dash fall short of the first widened chasm")
 	room.queue_free()
 	await _frames(2)

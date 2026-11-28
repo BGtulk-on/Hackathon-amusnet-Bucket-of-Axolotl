@@ -16,8 +16,11 @@ const LARGE_SLAB: Texture2D = preload("res://assets/environments/modular/terrain
 const CHASM_ROCK: Texture2D = preload("res://assets/environments/modular/details/rocks/rocks_09.png")
 const CELL: int = 32
 const ROOM_WIDTH: int = 109
-const SIZE: Vector2 = Vector2(ROOM_WIDTH * CELL, 720)
-const VOID_Y: float = 528.0
+const VIEW_HEIGHT: float = 720.0
+const VOID_MIST_Y: float = 528.0
+const VOID_DEATH_Y: float = 900.0
+const CHASM_SCROLL: float = VOID_DEATH_Y - VOID_MIST_Y
+const BACKDROP_SIZE: Vector2 = Vector2(ROOM_WIDTH * CELL, VIEW_HEIGHT + CHASM_SCROLL)
 const EXIT: Vector2 = Vector2(76, 128)
 const STONE: Array[Rect2i] = [
 	Rect2i(0, 0, ROOM_WIDTH, 1), Rect2i(0, 1, 1, 17), Rect2i(ROOM_WIDTH - 1, 1, 1, 17),
@@ -85,7 +88,8 @@ func _ready() -> void:
 
 func _physics_process(_delta: float) -> void:
 	_camera.position.x = _player.position.x
-	if not _finished and _player.position.y >= VOID_Y:
+	_camera.offset.y = clampf(_player.position.y - VOID_MIST_Y, 0.0, CHASM_SCROLL)
+	if not _finished and _player.position.y >= VOID_DEATH_Y:
 		_player.force_death()
 	if _finished:
 		return
@@ -98,12 +102,13 @@ func _physics_process(_delta: float) -> void:
 func _add_backdrop() -> void:
 	var material_override: ShaderMaterial = ShaderMaterial.new()
 	material_override.shader = ABYSS_ATMOSPHERE
-	material_override.set_shader_parameter(&"void_height", VOID_Y / SIZE.y)
+	material_override.set_shader_parameter(&"void_height", VOID_MIST_Y / VIEW_HEIGHT)
+	material_override.set_shader_parameter(&"cavern_height", VIEW_HEIGHT / BACKDROP_SIZE.y)
 	var backdrop: TextureRect = TextureRect.new()
 	backdrop.name = &"CavernBackdrop"
 	backdrop.texture = CAVE_PANORAMA
 	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	backdrop.size = SIZE
+	backdrop.size = BACKDROP_SIZE
 	backdrop.z_index = -20
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	backdrop.material = material_override
@@ -112,8 +117,8 @@ func _add_backdrop() -> void:
 
 func _add_camera() -> void:
 	_camera = Camera2D.new()
-	_camera.position = Vector2(_player.position.x, SIZE.y * 0.5)
-	_camera.limit_right = int(SIZE.x)
+	_camera.position = Vector2(_player.position.x, VIEW_HEIGHT * 0.5)
+	_camera.limit_right = int(BACKDROP_SIZE.x)
 	_camera.limit_left = 0
 	_camera.position_smoothing_enabled = true
 	_camera.position_smoothing_speed = 7.0
@@ -186,7 +191,7 @@ func _build_hazards() -> void:
 		spike.size_factor = point.z
 		spike.position = Vector2(point.x, point.y) * CELL + Vector2(0, FallingSpike.MOUNT_OFFSET * point.z)
 		spike.player = _player
-		spike.void_y = VOID_Y
+		spike.void_y = VOID_DEATH_Y
 		CaveRoomEffects.keep_lit(spike)
 		spike.impacted.connect(_puff_dust)
 		spike.released.connect(_puff_dust.bind(true))
@@ -266,7 +271,7 @@ func _puff_dust(point: Vector2, from_roof: bool = false) -> void:
 		_dust_texture.fill_to = Vector2(1.0, 0.5)
 	var fade: Gradient = Gradient.new()
 	var density: float = 0.46 if from_roof else 0.40
-	fade.colors = PackedColorArray([Color("#b6aca3", density), Color("#8b827b", 0.0)])
+	fade.colors = PackedColorArray([Color("#b3b3b3", density), Color("#838383", 0.0)])
 	var dust: CPUParticles2D = CPUParticles2D.new()
 	dust.name = &"RoofDust" if from_roof else &"ImpactDust"
 	dust.position = point + Vector2(0, 2 if from_roof else -3)

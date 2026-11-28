@@ -1,8 +1,6 @@
 extends Node2D
 
 const StoneFormation = preload("res://levels/level_3/stone_formation.gd")
-const ROOF_SHADOW: Color = Color("#0c0c0c", 0.90)
-const EDGE_SHADOW: Color = Color("#1a1a1a", 0.54)
 
 var _ledges: Array[Rect2] = []
 var _trap_mounts: Array[Vector3] = []
@@ -35,7 +33,6 @@ func _draw() -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 628
 	for ledge: Rect2 in _ledges:
-		_draw_roof_face(ledge, rng)
 		_draw_formations(ledge, rng, true)
 		_draw_formations(ledge, rng, false)
 
@@ -57,19 +54,3 @@ func _near_trap(mount: Vector2, clearance: float) -> bool:
 		if trap_mount.y == mount.y and absf(trap_mount.x - mount.x) < clearance + trap_mount.z:
 			return true
 	return false
-
-
-func _draw_roof_face(ledge: Rect2, rng: RandomNumberGenerator) -> void:
-	var left: Vector2 = Vector2(ledge.position.x, ledge.end.y)
-	var left_tint: Color = EDGE_SHADOW
-	while left.x < ledge.end.x:
-		var right_x: float = minf(left.x + rng.randf_range(14.0, 34.0), ledge.end.x)
-		var edge: float = ledge.end.y
-		if right_x < ledge.end.x:
-			edge += rng.randf_range(0.0, 8.0)
-		var right: Vector2 = Vector2(right_x, edge)
-		var right_tint: Color = EDGE_SHADOW.darkened(rng.randf_range(0.0, 0.26))
-		var face: PackedVector2Array = [Vector2(left.x, 0), Vector2(right.x, 0), right, left]
-		draw_polygon(face, PackedColorArray([ROOF_SHADOW, ROOF_SHADOW, right_tint, left_tint]))
-		left = right
-		left_tint = right_tint
