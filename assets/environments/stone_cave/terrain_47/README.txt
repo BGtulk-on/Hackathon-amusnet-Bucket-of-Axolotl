@@ -1,0 +1,11 @@
+FLASH À BACK — TERRAIN EXPANSION (47 tiles)
+
+This add-on reuses the original 256x256 stone artwork; it does not replace the mushrooms, vines or other decorative assets. The nine original tile PNGs are preserved byte-for-pixel after decoding. The 38 new combinations are assembled from the original painted textures. No blue markings or screenshot pixels are used.
+
+The 47 tiles cover all corner-aware 8-neighbor blob terrain combinations. Tile names describe exposed edges of SOLID cells (N top, E right, S bottom, W left). Inner corners name a missing diagonal cell with both adjacent cardinal cells solid. A single-cell horizontal platform uses platform_top_bottom; a single-cell vertical wall uses wall_left_right. Use caps at ends; use inward corners at inside turns, and edge+inner variants at complex joints. Full tile coordinates and neighbor masks are in asset_manifest.json.
+
+GODOT: Import terrain_atlas_47_256.png as a new atlas source, texture region size 256x256, margins and separation zero. Create only the 47 occupied atlas regions; final region (7,5) is blank. Keep your existing world cell size and scale (the artwork is 256px per cell, same as the previous pack). For solid cells, full-cell collision is appropriate; preserve the existing project's collision geometry when changing visuals. Do NOT replace the old atlas texture in-place, because the atlas coordinate layout differs. Use a new source or remap every cell. Individual PNGs are available under tiles/ for projects using sprites instead.
+
+terrain_selector.gd is an optional Godot 4.3+ helper. It selects a tile from a dictionary of occupied Vector2i grid cells. Configure the new atlas source and create the regions first. Pass the correct atlas source ID. If using a custom TileSet terrain, use Match Corners and Sides and set peering bits according to the manifest. The helper is not runtime-tested in Godot.
+
+CLAUDE: Do not redesign the map or change collisions. Read asset_manifest.json and choose tiles by occupied neighbors, not by manually flipping one-sided tiles. Use the same cell positions, scale, and lighting as the existing map. The map preview is an approximate reconstruction of the screenshot, not a Godot scene. The original 9 tile textures are kept for compatibility; the new combinations match their edges but have not been tested in the engine.
