@@ -28,6 +28,7 @@ static var _ball_frames: SpriteFrames
 var _cooldown: float = 0.0
 var _glow_time: float = 0.0
 var _sprite: AnimatedSprite2D
+var _halo: AnimatedSprite2D
 var _glow: PointLight2D
 var _player: Node2D
 var _target: Vector2
@@ -46,11 +47,30 @@ func _ready() -> void:
 	_sprite.frame = randi() % 8
 	_sprite.frame_changed.connect(_on_frame_changed)
 	_sprite.animation_finished.connect(_sprite.play.bind(&"idle"))
+	_add_halo()
 	add_child(_sprite)
 	_add_glow()
 
 
-## A very faint red glow on the wall, so the arm's spot can be found in the dark.
+## The arm glows a little: a slightly larger red copy of its silhouette, added on top
+## of whatever is behind it, that follows the arm's animation.
+func _add_halo() -> void:
+	_halo = AnimatedSprite2D.new()
+	_halo.sprite_frames = _sprite.sprite_frames
+	_halo.centered = false
+	_halo.offset = _sprite.offset
+	_halo.scale = _sprite.scale * 1.08
+	# Grow evenly around the arm, not only towards its tip.
+	_halo.position = Vector2(-192.0 * art_scale * 0.04, 0.0)
+	_halo.modulate = Color(1.0, 0.25, 0.4, 0.45)
+	var additive: CanvasItemMaterial = CanvasItemMaterial.new()
+	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	additive.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_halo.material = additive
+	add_child(_halo)
+
+
+## A soft red light on the wall around the arm.
 func _add_glow() -> void:
 	var gradient: Gradient = Gradient.new()
 	gradient.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
@@ -69,15 +89,25 @@ func _add_glow() -> void:
 	_glow.texture_scale = 0.9
 	_glow.position = Vector2(22.0, 0.0)
 	_glow.color = Color(0.95, 0.3, 0.4)
-	_glow.energy = 0.4
+	_glow.energy = 0.8
+	_glow.texture_scale = 1.2
 	_glow.range_z_max = 0
 	add_child(_glow)
 	_glow_time = randf() * TAU
 
 
+func _process(_delta: float) -> void:
+	# Keep the halo on the same frame as the arm.
+	if _halo.animation != _sprite.animation:
+		_halo.animation = _sprite.animation
+	_halo.frame = _sprite.frame
+
+
 func _physics_process(delta: float) -> void:
 	_glow_time += delta
-	_glow.energy = 0.4 + sin(_glow_time * 1.6) * 0.1
+	var pulse: float = sin(_glow_time * 1.6)
+	_glow.energy = 0.8 + pulse * 0.2
+	_halo.modulate.a = 0.45 + pulse * 0.12
 	if not armed:
 		return
 	_cooldown -= delta

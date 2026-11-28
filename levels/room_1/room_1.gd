@@ -83,6 +83,8 @@ func _ready() -> void:
 	_configure_camera()
 	_spawn_or_place_player()
 	HeartHud.attach(self, _player, HeartHud.HEARTS, true)
+	# The level starts when the butterfly reaches the end: no moving until then.
+	_set_player_controls(false)
 	_setup_prompt_hover()
 	_setup_guide_mushrooms()
 	_start_butterfly_guide()
@@ -419,7 +421,14 @@ func _start_butterfly_guide() -> void:
 			_butterfly_node.global_position = _butterfly_wait_pos
 		if _butterfly_sprite != null:
 			_butterfly_sprite.rotation = 0.0
+		if not _goal_triggered:
+			_set_player_controls(true)
 	)
+
+
+func _set_player_controls(enabled: bool) -> void:
+	if _player != null and _player.has_method("set_controls_enabled"):
+		_player.call("set_controls_enabled", enabled)
 
 
 func _set_butterfly_flight_t(t: float) -> void:

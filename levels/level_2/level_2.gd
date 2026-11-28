@@ -106,6 +106,12 @@ func _ready() -> void:
 	_trail.route = BUTTERFLY_ROUTE
 	_trail.mushrooms = GLOW_MUSHROOMS
 	add_child(_trail)
+	# The level starts when the butterfly reaches the end: no moving until then.
+	_player.set_controls_enabled(false)
+	_trail.arrived.connect(func() -> void:
+		if not _finished:
+			_player.set_controls_enabled(true)
+	)
 	_add_wall_arms()
 	if spawn_shooters:
 		_add_shooters()
