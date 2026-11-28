@@ -9,10 +9,10 @@ extends CharacterBody2D
 ## player_frames.tres (sprites in assets/characters/main). Attack effects spawn from
 ## EarsAnchor, which sits outside Visual.
 ##
-## Controls (keyboard): attack (E) slashes forward on the ground; in the air it slashes
+## Controls (keyboard): attack (Z or E) slashes forward on the ground; in the air it slashes
 ## to the side of the held left/right key, or upwards when neither is held.
-## attack_down (R) is the down slash, air only. dash (F) dashes forward or toward the
-## held left/right key.
+## attack_down (C or R) is the down slash, only while airborne (after a jump or while
+## falling). dash (X or F) dashes forward or toward the held left/right key.
 
 signal died
 signal health_changed(current: int, maximum: int)
@@ -414,12 +414,14 @@ func wants_attack() -> bool:
 ## the held side. Returns &"" when no swing is possible (attack_down on the ground).
 func pick_attack_state() -> StringName:
 	if _attack_request_down:
+		# Air only: standing on the floor never starts a down slash or a ground pogo.
+		if is_on_floor():
+			return &""
 		if _has_ground_below_for_pogo():
 			velocity.y = pogo_bounce_velocity
 			_last_wall_normal_x = 0.0
 			jump_cut_enabled = false
-			return &"AttackDown"
-		return &"" if is_on_floor() else &"AttackDown"
+		return &"AttackDown"
 	var axis := get_move_axis()
 	if absf(axis) > 0.1:
 		facing = signf(axis)
@@ -669,9 +671,8 @@ func get_approaching_wall_dir(distance: float = 24.0) -> float:
 	return 0.0
 
 
+## True when an airborne Ori is about to land: the down slash then bounces off the ground.
 func _has_ground_below_for_pogo() -> bool:
-	if is_on_floor():
-		return true
 	var space := get_world_2d().direct_space_state
 	var origin := global_position + Vector2(0.0, -4.0)
 	var query := PhysicsRayQueryParameters2D.create(
