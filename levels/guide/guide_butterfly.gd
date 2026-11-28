@@ -6,7 +6,7 @@ extends Node2D
 ## it returns to the start of the route.
 ## The route is a Node2D whose children, in order, are Marker2D waypoints (flown
 ## through) and GlowMushroom stops (landed on). Distances are in the butterfly's
-## own (local) units, so it works inside a scaled World node. Placeholder art.
+## own (local) units, so it works inside a scaled World node.
 
 ## Holds the waypoints and mushrooms, in route order.
 @export var route: Node2D
@@ -35,13 +35,10 @@ var _distance: float = 0.0
 var _player_distance: float = 0.0
 var _land_timer: float = 0.0
 var _time: float = 0.0
-var _flap: float = 0.0
 var _scale: float = 1.0
 var _player: Node2D
 
-@onready var _visual: Node2D = $Visual
-@onready var _wing_left: Node2D = $Visual/WingLeft
-@onready var _wing_right: Node2D = $Visual/WingRight
+@onready var _visual: AnimatedSprite2D = $Visual
 
 
 func _ready() -> void:
@@ -64,10 +61,12 @@ func _process(delta: float) -> void:
 		_next_stop += 1
 	var target: float = minf(_player_distance + lead_distance * _scale, _distances[-1])
 	var landed: bool = false
+	var landing_point: Vector2 = Vector2.ZERO
 	if _next_stop < _stops.size() and target >= _stop_distances[_next_stop]:
 		target = _stop_distances[_next_stop]
 		if absf(_distance - target) < 2.0 * _scale:
 			landed = true
+			landing_point = _stops[_next_stop].get_landing_point()
 			_land_timer += delta
 			if _land_timer >= land_time:
 				_stops[_next_stop].light_up()
@@ -78,7 +77,7 @@ func _process(delta: float) -> void:
 	var previous: Vector2 = global_position
 	var hover: float = 0.0 if landed else clampf(1.0 - gap / (120.0 * _scale), 0.0, 1.0)
 	var wobble: Vector2 = Vector2(sin(_time * 1.7) * 14.0, sin(_time * 2.9) * 9.0) * _scale
-	global_position = _point_at(_distance) + wobble * hover
+	global_position = landing_point if landed else _point_at(_distance) + wobble * hover
 	_animate(delta, global_position - previous, landed)
 
 
@@ -152,10 +151,7 @@ func _track_player() -> void:
 
 
 func _animate(delta: float, moved: Vector2, landed: bool) -> void:
-	_flap += delta * (4.0 if landed else 15.0)
-	var open: float = 0.3 + 0.7 * absf(cos(_flap))
-	_wing_left.scale.x = open
-	_wing_right.scale.x = open
+	_visual.speed_scale = 0.35 if landed else 1.0
 	var speed_x: float = 0.0 if delta <= 0.0 else moved.x / delta / _scale
 	var tilt: float = 0.0 if landed else clampf(speed_x * 0.0007, -0.35, 0.35)
 	_visual.rotation = lerpf(_visual.rotation, tilt, minf(delta * 8.0, 1.0))

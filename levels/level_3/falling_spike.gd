@@ -21,6 +21,7 @@ enum Phase { WAITING, WARNING, FALLING, EMBEDDED }
 var player: Player
 var void_y: float
 var size_factor: float = 1.0
+var trigger_depth: float = INF
 var _phase: Phase = Phase.WAITING
 var _warning_left: float
 var _hit_player: bool = false
@@ -57,7 +58,8 @@ func _physics_process(delta: float) -> void:
 	match _phase:
 		Phase.WAITING:
 			var offset: Vector2 = player.global_position - global_position
-			if not player.is_dead() and absf(offset.x) <= DETECTION_RANGE and offset.y > 0.0:
+			if not player.is_dead() and absf(offset.x) <= DETECTION_RANGE \
+					and offset.y > 0.0 and offset.y <= trigger_depth:
 				_phase = Phase.WARNING
 				_warning_left = WARNING_TIME
 		Phase.WARNING:
@@ -91,6 +93,9 @@ func _embed(collision: KinematicCollision2D) -> void:
 	_damage_shape.set_deferred(&"position", Vector2(0, -20.0 * size_factor + exposed_height * 0.5))
 	queue_redraw()
 	impacted.emit(collision.get_position())
+	var platform: AnimatableBody2D = collision.get_collider() as AnimatableBody2D
+	if platform != null:
+		reparent.call_deferred(platform)
 
 
 func _on_player_entered(body: Node2D) -> void:

@@ -3,10 +3,7 @@ extends Node2D
 signal cleared
 
 const ORI: PackedScene = preload("res://core/player/player.tscn")
-const STAIR_GROTTO: Texture2D = preload("res://assets/environments/backdrops/stair_grotto.webp")
-const ATLAS: Texture2D = preload("res://assets/environments/modular/terrain_expansion/terrain_atlas_47_256.png")
 const SELECTOR: Script = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
-const PLATFORM_ART: Texture2D = preload("res://assets/environments/modular/terrain/pieces/platform_short.png")
 const SPIKE_ART: Texture2D = preload("res://assets/environments/modular/details/spikes/stalagmites_12.png")
 const LEVEL_3_SCENE_PATH: String = "res://levels/level_3/level_3.tscn"
 const CELL: float = 50.0
@@ -164,12 +161,14 @@ func _add_background() -> void:
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	backdrop.color = Color.BLACK
 	# Like Room 1: a plain lit texture, so the darkness hides it except near lights
-	# (the shared backdrop shader is unshaded and would stay bright).
+	# (the shared backdrop shader is unshaded and would stay bright). It uses the
+	# shared campaign panorama so every cave matches.
 	var art: TextureRect = TextureRect.new()
-	art.texture = STAIR_GROTTO
+	art.texture = CaveDressing.CAVERN_PANORAMA
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_SCALE
-	art.modulate = Color(0.80, 0.82, 0.88)
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	var tint: Vector3 = CaveDressing.CAVERN_TINT
+	art.modulate = Color(tint.x, tint.y, tint.z)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	backdrop.add_child(art)
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -198,7 +197,7 @@ func _build_stone() -> void:
 			for y: int in range(area.position.y, area.end.y):
 				occupied[Vector2i(x, y)] = true
 	var atlas: TileSetAtlasSource = TileSetAtlasSource.new()
-	atlas.texture = ATLAS
+	atlas.texture = CaveDressing.STONE_ATLAS
 	atlas.texture_region_size = Vector2i(256, 256)
 	for coords: Vector2i in SELECTOR.COORDS.values():
 		atlas.create_tile(coords)
@@ -296,4 +295,4 @@ func _build_hud() -> void:
 
 func _draw() -> void:
 	for platform: Rect2 in PLATFORMS:
-		draw_texture_rect(PLATFORM_ART, Rect2(platform.position, Vector2(platform.size.x, 26)), false)
+		CaveDressing.draw_stone_ledge(self, Rect2(platform.position, Vector2(platform.size.x, 26)), 3)
