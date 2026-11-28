@@ -1,0 +1,156 @@
+[gd_scene format=3 uid="uid://c7m4rrhx7t1f3"]
+
+[ext_resource type="Script" uid="uid://dgiwndihcjdm5" path="res://core/player/effects/wind_slash.gd" id="1_script"]
+[ext_resource type="Shader" uid="uid://byb8vnu3va1jr" path="res://core/player/effects/wind_slash.gdshader" id="2_shader"]
+[ext_resource type="SpriteFrames" path="res://core/player/effects/wind_slash_frames.tres" id="3_as3ou"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add"]
+blend_mode = 1
+light_mode = 1
+
+[sub_resource type="Gradient" id="Gradient_glow"]
+colors = PackedColorArray(0.890196, 0.956863, 1, 1, 0.890196, 0.956863, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_glow"]
+gradient = SubResource("Gradient_glow")
+width = 128
+height = 128
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_crescent"]
+resource_local_to_scene = true
+shader = ExtResource("2_shader")
+shader_parameter/progress = 1.0
+shader_parameter/arc_start_deg = -110.0
+shader_parameter/arc_end_deg = 35.0
+shader_parameter/radius = 0.94
+shader_parameter/thickness = 0.4
+shader_parameter/softness = 0.05
+shader_parameter/color = Color(0.890196, 0.956863, 1, 1)
+shader_parameter/intensity = 1.15
+shader_parameter/trail_length = 0.85
+shader_parameter/fade = 1.0
+shader_parameter/streak_count = 6.0
+shader_parameter/streak_strength = 0.35
+
+[sub_resource type="Gradient" id="Gradient_white"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_quad"]
+gradient = SubResource("Gradient_white")
+
+[sub_resource type="Gradient" id="Gradient_dot"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_dot"]
+gradient = SubResource("Gradient_dot")
+width = 32
+height = 32
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[sub_resource type="Gradient" id="Gradient_wisp_ramp"]
+colors = PackedColorArray(0.890196, 0.956863, 1, 0.9, 0.890196, 0.956863, 1, 0)
+
+[sub_resource type="Animation" id="Animation_slash"]
+resource_name = "slash"
+length = 0.27
+step = 0.01
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Crescent:material:shader_parameter/progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.15),
+"transitions": PackedFloat32Array(0.5, 1),
+"update": 0,
+"values": [0.0, 1.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Crescent:material:shader_parameter/fade")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.27),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [1.0, 1.0, 0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Glow:modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.045, 0.27),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 0.4), Color(1, 1, 1, 0)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Painted:modulate")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.27),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_slash"]
+_data = {
+&"slash": SubResource("Animation_slash")
+}
+
+[node name="WindSlash" type="Node2D" unique_id=731833945]
+script = ExtResource("1_script")
+
+[node name="Glow" type="Sprite2D" parent="." unique_id=1007487328]
+modulate = Color(1, 1, 1, 0)
+material = SubResource("CanvasItemMaterial_add")
+scale = Vector2(0.45, 0.45)
+texture = SubResource("GradientTexture2D_glow")
+
+[node name="Crescent" type="Sprite2D" parent="." unique_id=1898380302]
+material = SubResource("ShaderMaterial_crescent")
+position = Vector2(12, 34)
+scale = Vector2(2.59, 2.59)
+texture = SubResource("GradientTexture2D_quad")
+
+[node name="Painted" type="AnimatedSprite2D" parent="." unique_id=162969215]
+visible = false
+texture_filter = 4
+sprite_frames = ExtResource("3_as3ou")
+animation = &"side"
+
+[node name="Wisps" type="CPUParticles2D" parent="." unique_id=1023177822]
+material = SubResource("CanvasItemMaterial_add")
+emitting = false
+amount = 12
+texture = SubResource("GradientTexture2D_dot")
+lifetime = 0.35
+one_shot = true
+explosiveness = 0.85
+spread = 12.0
+gravity = Vector2(0, 0)
+initial_velocity_min = 60.0
+initial_velocity_max = 140.0
+damping_min = 150.0
+damping_max = 250.0
+scale_amount_min = 0.15
+scale_amount_max = 0.35
+color_ramp = SubResource("Gradient_wisp_ramp")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=452097329]
+libraries/ = SubResource("AnimationLibrary_slash")

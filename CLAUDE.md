@@ -32,7 +32,7 @@ See docs/integration_contract.md.
 1 world, 2 player, 3 boss, 4 player_attack, 5 enemy_attack, 6 triggers
 
 ## Input actions (use names only)
-move_left, move_right, up, down, jump, attack, dash, interact, skip, pause
+move_left, move_right, up, down, jump, attack, attack_down, dash, interact, skip, pause
 
 ## Conventions
 snake_case files, PascalCase nodes, class_name on reusable types, static typing everywhere,
