@@ -286,8 +286,8 @@ func _build_hazards() -> void:
 		art.texture = FLOOR_SPIKES
 		art.position.y = -5
 		art.scale = Vector2(29, 25) / FLOOR_SPIKES.get_size()
-		# Hidden in the dark: only the purple glow on its tips shows where it is.
-		art.visible = false
+		# Barely visible in the dark; the purple glow on its tips shows where it is.
+		SpikeGlow.dim(art)
 		trap.add_child(art)
 		SpikeGlow.add(trap, Vector2(0, -16), 0.7)
 

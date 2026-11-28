@@ -84,8 +84,8 @@ func _ready() -> void:
 	add_child(_void_music)
 	for spike: Node in find_children("*", "Node2D", true, false):
 		if spike.scene_file_path == "res://levels/obstacles/floor_spike.tscn":
-			# Hidden in the dark: only the purple glow on its tips shows where it is.
-			spike.get_node(^"Sprite").visible = false
+			# Barely visible in the dark; the purple glow on its tips shows where it is.
+			SpikeGlow.dim(spike.get_node(^"Sprite") as CanvasItem)
 			# The spike lives in the World node (scaled 0.5), so its glow is drawn larger.
 			SpikeGlow.add(spike as Node2D, Vector2(0, -52), 1.4)
 	_replace_guide()

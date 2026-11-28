@@ -146,8 +146,8 @@ func _add_spikes() -> void:
 		tips.centered = false
 		tips.position = SPIKES.position + Vector2(cluster_width * index, 0)
 		tips.scale = Vector2(cluster_width, SPIKES.size.y) / SPIKE_ART.get_size()
-		# Hidden in the dark: only the purple glow on its tips shows where it is.
-		tips.visible = false
+		# Barely visible in the dark; the purple glow on its tips shows where it is.
+		SpikeGlow.dim(tips)
 		add_child(tips)
 		SpikeGlow.add(self, tips.position + Vector2(cluster_width * 0.5, 8.0), 0.9)
 	_add_trigger(Rect2(SPIKES.position + Vector2(3, 22), Vector2(SPIKES.size.x - 6, 20)),

@@ -1,8 +1,16 @@
 class_name SpikeGlow
 extends RefCounted
 ## A faint purple glow (the glow mushrooms' colour) with a few drifting spores on a
-## spike tip. The floor spikes themselves are hidden in the dark; this glow is how
+## spike tip. The floor spikes themselves are only faintly visible (dim()); this glow is how
 ## the player sees where they are.
+
+
+## Shows a floor spike's art only very faintly in the dark (a dim purple-grey
+## silhouette), so it reads as spikes without standing out.
+static func dim(art: CanvasItem) -> void:
+	art.visible = true
+	CaveRoomEffects.keep_lit(art)
+	art.modulate = Color(0.62, 0.55, 0.72, 0.3)
 
 
 ## Adds the glow at `tip` (in parent's local units). `size` scales it.
