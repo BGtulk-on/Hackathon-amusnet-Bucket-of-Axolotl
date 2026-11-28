@@ -11,7 +11,7 @@ const BAR_HEIGHT: float = 78.0
 const GALLERY: Texture2D = preload("res://assets/environments/backdrops/cave_gallery.webp")
 const ABYSS: Texture2D = preload("res://assets/environments/backdrops/abyss_cavern.webp")
 const SANCTUARY: Texture2D = preload("res://assets/environments/backdrops/eclipse_sanctuary.webp")
-const PAINTED_SHOT: Shader = preload("res://presentation/cutscene/painted_shot.gdshader")
+const SOFT_SHOT: Shader = preload("res://presentation/cutscene/soft_shot.gdshader")
 const BOSS: Texture2D = preload("res://assets/characters/boss/stretched arms/boss_body.png")
 ## The painted eye inside the 256x256 body art.
 const BOSS_EYE: Vector2 = Vector2(134, 123)
@@ -249,9 +249,9 @@ func _build() -> void:
 	_backdrop.size = SIZE
 	_backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	var painted_shot: ShaderMaterial = ShaderMaterial.new()
-	painted_shot.shader = PAINTED_SHOT
-	_backdrop.material = painted_shot
+	var shot_material: ShaderMaterial = ShaderMaterial.new()
+	shot_material.shader = SOFT_SHOT
+	_backdrop.material = shot_material
 	_stage.add_child(_backdrop)
 	_boss = TextureRect.new()
 	_boss.texture = BOSS
