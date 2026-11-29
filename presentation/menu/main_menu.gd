@@ -3,14 +3,17 @@ extends Control
 
 signal new_game_requested
 signal settings_requested
+signal credits_requested
 signal intro_flashback_finished
 
 @export var settings_panel_scene: PackedScene
+@export var credits_scene: PackedScene
 @export_file("*.tscn") var next_scene_path: String = "res://narrative/cutscenes/boss_intro.tscn"
 @export var butterfly_flight_seconds: float = 6.5
 
 @onready var _new_game_button: Button = %NewGameButton
 @onready var _settings_button: Button = %SettingsButton
+@onready var _credits_button: Button = %CreditsButton
 @onready var _exit_button: Button = %ExitButton
 @onready var _settings_container: Control = %SettingsContainer
 @onready var _flash_label: Label = %FlashLabel
@@ -47,6 +50,7 @@ const _LEDGE_MUSHROOM_REGIONS: Array[Rect2] = [
 ]
 
 var _settings_instance: Control = null
+var _credits_instance: Control = null
 var _intro_playing: bool = false
 var _island_mushrooms: Array[Dictionary] = []
 var _flight_curve: Curve2D = null
@@ -58,9 +62,10 @@ func _ready() -> void:
 	SettingsPanel.load_and_apply_audio()
 	_new_game_button.pressed.connect(_on_new_game_pressed)
 	_settings_button.pressed.connect(_on_settings_pressed)
+	_credits_button.pressed.connect(_on_credits_pressed)
 	_exit_button.pressed.connect(_on_exit_pressed)
 
-	for button: Button in [_new_game_button, _settings_button, _exit_button]:
+	for button: Button in [_new_game_button, _settings_button, _credits_button, _exit_button]:
 		button.mouse_entered.connect(_on_button_mouse_entered.bind(button))
 
 	_setup_title_hover(_flash_label, _flash_glow)
@@ -243,7 +248,7 @@ func _on_new_game_pressed() -> void:
 	_intro_playing = true
 	new_game_requested.emit()
 
-	for button: Button in [_new_game_button, _settings_button, _exit_button]:
+	for button: Button in [_new_game_button, _settings_button, _credits_button, _exit_button]:
 		button.disabled = true
 
 	await _play_butterfly_and_flashback()
@@ -326,7 +331,7 @@ func _reset_after_preview_flash() -> void:
 		fade_out.tween_property(_flash_overlay, "modulate:a", 0.0, 0.6)
 		await fade_out.finished
 		_flash_overlay.visible = false
-	for button: Button in [_new_game_button, _settings_button, _exit_button]:
+	for button: Button in [_new_game_button, _settings_button, _credits_button, _exit_button]:
 		button.disabled = false
 	for entry: Dictionary in _island_mushrooms:
 		entry["shown"] = false
@@ -342,6 +347,8 @@ func _on_settings_pressed() -> void:
 	if _intro_playing:
 		return
 	settings_requested.emit()
+	if _credits_instance != null:
+		_credits_instance.visible = false
 	if settings_panel_scene == null:
 		print("[MainMenu] Settings pressed (no settings_panel_scene assigned yet).")
 		return
@@ -359,6 +366,31 @@ func _on_settings_pressed() -> void:
 
 func _on_settings_closed() -> void:
 	_settings_button.grab_focus()
+
+
+func _on_credits_pressed() -> void:
+	if _intro_playing:
+		return
+	credits_requested.emit()
+	if _settings_instance != null:
+		_settings_instance.visible = false
+	if credits_scene == null:
+		print("[MainMenu] Credits pressed (no credits_scene assigned yet).")
+		return
+
+	if _credits_instance == null:
+		var instance: Node = credits_scene.instantiate()
+		if instance is Control:
+			_credits_instance = instance as Control
+			if _credits_instance.has_signal("closed"):
+				_credits_instance.connect("closed", _on_credits_closed)
+			_settings_container.add_child(_credits_instance)
+	else:
+		_credits_instance.visible = not _credits_instance.visible
+
+
+func _on_credits_closed() -> void:
+	_credits_button.grab_focus()
 
 
 func _on_exit_pressed() -> void:

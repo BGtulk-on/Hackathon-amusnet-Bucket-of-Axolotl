@@ -5,3 +5,4 @@
 [node name="Cataclysm" instance=ExtResource("1")]
 difficulty = 1
 boss_health = 48
+victory_scene_path = "res://narrative/cutscenes/boss_ending.tscn"

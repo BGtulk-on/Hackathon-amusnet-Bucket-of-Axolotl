@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="DialogueData" format=3]
+
+[ext_resource type="Script" path="res://narrative/dialogue_box/dialogue_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://narrative/dialogue_box/dialogue_line.gd" id="2_line"]
+
+[sub_resource type="Resource" id="Line_01"]
+script = ExtResource("2_line")
+speaker = "Anima"
+text = "It's over. The eye closed... and the light is coming back."
+cue = &"sigh"
+
+[sub_resource type="Resource" id="Line_02"]
+script = ExtResource("2_line")
+speaker = "Via"
+text = "Every drop it drank from the Mystic Caves. Time can breathe again."
+cue = &"glow"
+
+[sub_resource type="Resource" id="Line_03"]
+script = ExtResource("2_line")
+speaker = "Anima"
+text = "Via—your wings. You're fading."
+cue = &"step"
+
+[sub_resource type="Resource" id="Line_04"]
+script = ExtResource("2_line")
+speaker = "Via"
+text = "I spent my light turning the clock back for you. It was always meant to end here."
+cue = &"dim"
+
+[sub_resource type="Resource" id="Line_05"]
+script = ExtResource("2_line")
+speaker = "Anima"
+text = "Wait. Don't go. I couldn't have made it through the dark without you."
+
+[sub_resource type="Resource" id="Line_06"]
+script = ExtResource("2_line")
+speaker = "Via"
+text = "You don't need my lantern anymore, Anima. The caves remember the light now—and so do you."
+cue = &"rise"
+
+[sub_resource type="Resource" id="Line_07"]
+script = ExtResource("2_line")
+speaker = "Via"
+text = "Walk back into the morning. I'll be waiting in the first glow."
+cue = &"ascend"
+
+[resource]
+script = ExtResource("1_data")
+lines = Array[ExtResource("2_line")]([SubResource("Line_01"), SubResource("Line_02"), SubResource("Line_03"), SubResource("Line_04"), SubResource("Line_05"), SubResource("Line_06"), SubResource("Line_07")])
+speaker_colors = Dictionary[String, Color]({
+"Anima": Color(0.95, 0.83, 0.74, 1),
+"Via": Color(0.55, 1, 0.88, 1)
+})

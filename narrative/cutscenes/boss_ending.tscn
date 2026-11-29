@@ -1,0 +1,232 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://narrative/cutscenes/boss_ending.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/environments/backdrops/eclipse_sanctuary.webp" id="2_backdrop"]
+[ext_resource type="TileSet" path="res://levels/tilesets/stone_cave_47_tileset.tres" id="3_tiles"]
+[ext_resource type="SpriteFrames" path="res://combat/boss/eclipse_frames.tres" id="4_boss"]
+[ext_resource type="SpriteFrames" path="res://core/player/player_frames.tres" id="5_hero"]
+[ext_resource type="SpriteFrames" path="res://presentation/menu/butterfly_frames.tres" id="6_vesper"]
+[ext_resource type="PackedScene" path="res://narrative/dialogue_box/dialogue_box.tscn" id="7_dialogue"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
+light_mode = 1
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_glow"]
+blend_mode = 1
+light_mode = 1
+
+[sub_resource type="Gradient" id="Gradient_glow"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_glow"]
+gradient = SubResource("Gradient_glow")
+width = 128
+height = 128
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[sub_resource type="Gradient" id="Gradient_light_release"]
+offsets = PackedFloat32Array(0, 0.25, 0.7, 1)
+colors = PackedColorArray(1, 0.98, 0.9, 0, 1, 0.95, 0.8, 0.95, 0.72, 0.96, 0.92, 0.7, 0.6, 0.9, 1, 0)
+
+[sub_resource type="Gradient" id="Gradient_motes"]
+offsets = PackedFloat32Array(0, 0.2, 0.8, 1)
+colors = PackedColorArray(1, 0.98, 0.92, 0, 1, 0.96, 0.86, 0.65, 0.78, 0.96, 0.94, 0.45, 1, 1, 1, 0)
+
+[sub_resource type="Gradient" id="Gradient_trail"]
+offsets = PackedFloat32Array(0, 0.15, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.9, 1, 1, 1, 0)
+
+[sub_resource type="SystemFont" id="SystemFont_serif"]
+font_names = PackedStringArray("Palatino Linotype", "Georgia", "Times New Roman", "serif")
+subpixel_positioning = 0
+
+[node name="BossEnding" type="Node2D"]
+script = ExtResource("1_script")
+
+[node name="Stage" type="Node2D" parent="."]
+
+[node name="Backdrop" type="TextureRect" parent="Stage"]
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 1300.0
+offset_bottom = 740.0
+mouse_filter = 2
+texture = ExtResource("2_backdrop")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Floor" type="TileMapLayer" parent="Stage"]
+scale = Vector2(0.3125, 0.3125)
+tile_set = ExtResource("3_tiles")
+
+[node name="CaveLight" type="CanvasModulate" parent="Stage"]
+color = Color(0.46, 0.41, 0.54, 1)
+
+[node name="SanctuaryMotes" type="CPUParticles2D" parent="Stage"]
+material = SubResource("CanvasItemMaterial_glow")
+position = Vector2(640, 620)
+emitting = false
+amount = 64
+lifetime = 4.5
+emission_shape = 3
+emission_rect_extents = Vector2(620, 40)
+direction = Vector2(0, -1)
+spread = 18.0
+gravity = Vector2(0, -18)
+initial_velocity_min = 24.0
+initial_velocity_max = 62.0
+scale_amount_min = 1.5
+scale_amount_max = 4.0
+color_ramp = SubResource("Gradient_motes")
+
+[node name="Boss" type="Node2D" parent="Stage"]
+position = Vector2(940, 560)
+
+[node name="Body" type="AnimatedSprite2D" parent="Stage/Boss"]
+material = SubResource("CanvasItemMaterial_unshaded")
+modulate = Color(0.85, 0.82, 0.88, 1)
+scale = Vector2(2.3, 2.3)
+sprite_frames = ExtResource("4_boss")
+animation = &"idle"
+autoplay = "idle"
+offset = Vector2(0, -128)
+
+[node name="EyeGlow" type="Sprite2D" parent="Stage/Boss"]
+modulate = Color(1, 0.18, 0.22, 0.7)
+material = SubResource("CanvasItemMaterial_glow")
+position = Vector2(14, -306)
+scale = Vector2(1.4, 1.4)
+texture = SubResource("GradientTexture2D_glow")
+
+[node name="EyeLight" type="PointLight2D" parent="Stage/Boss"]
+position = Vector2(14, -306)
+color = Color(1, 0.2, 0.25, 1)
+energy = 1.1
+texture = SubResource("GradientTexture2D_glow")
+texture_scale = 5.0
+
+[node name="LightRelease" type="CPUParticles2D" parent="Stage"]
+material = SubResource("CanvasItemMaterial_glow")
+position = Vector2(940, 350)
+emitting = false
+amount = 72
+lifetime = 2.0
+emission_shape = 1
+emission_sphere_radius = 90.0
+direction = Vector2(0, -1)
+spread = 45.0
+gravity = Vector2(0, -90)
+initial_velocity_min = 60.0
+initial_velocity_max = 180.0
+scale_amount_min = 2.5
+scale_amount_max = 6.0
+color_ramp = SubResource("Gradient_light_release")
+
+[node name="Hero" type="Node2D" parent="Stage"]
+position = Vector2(360, 560)
+scale = Vector2(1.5, 1.5)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="Stage/Hero"]
+material = SubResource("CanvasItemMaterial_unshaded")
+texture_filter = 4
+scale = Vector2(0.4, 0.4)
+sprite_frames = ExtResource("5_hero")
+animation = &"idle"
+autoplay = "idle"
+offset = Vector2(6, -88)
+
+[node name="Vesper" type="Node2D" parent="Stage"]
+visible = false
+position = Vector2(1340, 60)
+
+[node name="Glow" type="Sprite2D" parent="Stage/Vesper"]
+modulate = Color(0.85, 1, 0.96, 0.55)
+material = SubResource("CanvasItemMaterial_glow")
+scale = Vector2(1.4, 1.4)
+texture = SubResource("GradientTexture2D_glow")
+
+[node name="Light" type="PointLight2D" parent="Stage/Vesper"]
+color = Color(0.85, 1, 0.96, 1)
+energy = 0.95
+texture = SubResource("GradientTexture2D_glow")
+texture_scale = 3.8
+
+[node name="Trail" type="CPUParticles2D" parent="Stage/Vesper"]
+material = SubResource("CanvasItemMaterial_glow")
+amount = 32
+lifetime = 1.2
+local_coords = false
+emission_shape = 1
+emission_sphere_radius = 6.0
+direction = Vector2(0, 1)
+spread = 180.0
+gravity = Vector2(0, 18)
+initial_velocity_min = 4.0
+initial_velocity_max = 14.0
+scale_amount_min = 1.5
+scale_amount_max = 3.2
+color_ramp = SubResource("Gradient_trail")
+
+[node name="Sprite" type="AnimatedSprite2D" parent="Stage/Vesper"]
+material = SubResource("CanvasItemMaterial_unshaded")
+scale = Vector2(0.22, 0.22)
+sprite_frames = ExtResource("6_vesper")
+animation = &"fly"
+autoplay = "fly"
+
+[node name="Camera" type="Camera2D" parent="."]
+position = Vector2(640, 360)
+
+[node name="DialogueBox" parent="." instance=ExtResource("7_dialogue")]
+layer = 25
+
+[node name="Overlay" type="CanvasLayer" parent="."]
+layer = 20
+
+[node name="BarTop" type="ColorRect" parent="Overlay"]
+offset_top = -50.0
+offset_right = 1280.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="BarBottom" type="ColorRect" parent="Overlay"]
+offset_top = 720.0
+offset_right = 1280.0
+offset_bottom = 770.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Fade" type="ColorRect" parent="Overlay"]
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+color = Color(0, 0, 0, 0)
+
+[node name="EpilogueLine" type="Label" parent="Overlay"]
+offset_left = 140.0
+offset_top = 270.0
+offset_right = 1140.0
+offset_bottom = 350.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.92, 0.9, 0.96, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 32
+text = "The light returned to the Mystic Caves."
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="EpilogueTitle" type="Label" parent="Overlay"]
+offset_left = 140.0
+offset_top = 360.0
+offset_right = 1140.0
+offset_bottom = 440.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.75, 0.88, 0.86, 0.92)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 20
+text = "F L A S H - B A C K"
+horizontal_alignment = 1
+vertical_alignment = 1

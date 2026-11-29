@@ -5,7 +5,7 @@ extends CanvasLayer
 ## white, flash_out() fades it away again. Kept on top of everything (layer 100).
 
 const SHADER: Shader = preload("res://presentation/menu/white_flashback.gdshader")
-const FLASH_SFX: AudioStreamMP3 = preload("res://assets/music/audiomass-output.mp3")
+const FLASH_SFX: AudioStreamWAV = preload("res://assets/music/hollow_shade_startle.wav")
 const FLASH_SFX_DB: float = -4.0
 
 var _cover: ColorRect
@@ -24,9 +24,7 @@ static func play_sfx(tree: SceneTree) -> void:
 		player = AudioStreamPlayer.new()
 		player.name = &"WhiteFlashSfx"
 		player.process_mode = Node.PROCESS_MODE_ALWAYS
-		var stream: AudioStreamMP3 = FLASH_SFX.duplicate() as AudioStreamMP3
-		stream.loop = false
-		player.stream = stream
+		player.stream = FLASH_SFX
 		player.volume_db = FLASH_SFX_DB
 		player.finished.connect(player.queue_free)
 		tree.root.add_child(player)

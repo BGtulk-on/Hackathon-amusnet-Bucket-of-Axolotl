@@ -27,6 +27,8 @@ const CEILING_COLS: int = 32
 @export var challenge_mode: bool = true
 @export var has_spear: bool = false
 @export var practice_enemy: bool = false
+## Scene opened after defeating the boss when nothing is listening to `victory`.
+@export_file("*.tscn") var victory_scene_path: String = ""
 ## The size the Layout node is authored at. It is scaled to fill the canvas: 1920x1080 in Eclipse
 ## and Cataclysm, 1280x720 in standard practice.
 @export var layout_size: Vector2 = Vector2(1920, 1080)
@@ -705,7 +707,15 @@ func _on_boss_died() -> void:
 		return
 	victory.emit()
 	if not is_in_group(&"campaign_arena") and victory.get_connections().is_empty():
-		_show_victory_banner()
+		if not victory_scene_path.is_empty():
+			var flash: WhiteFlash = WhiteFlash.new()
+			add_child(flash)
+			var origin: Vector2 = get_viewport().get_canvas_transform() * _boss.crown_position()
+			await flash.flash_in(origin, 1.3)
+			if is_inside_tree():
+				get_tree().change_scene_to_file(victory_scene_path)
+		else:
+			_show_victory_banner()
 
 
 func _show_victory_banner() -> void:

@@ -6,12 +6,12 @@
 [sub_resource type="Resource" id="Line_01"]
 script = ExtResource("2_line")
 speaker = "Anima"
-text = "Vesper... I fell again. Deeper this time. I could almost hear the Eclipse above me."
+text = "Via... I fell again. Deeper this time. I could almost hear the Eclipse above me."
 cue = &"startle"
 
 [sub_resource type="Resource" id="Line_02"]
 script = ExtResource("2_line")
-speaker = "Vesper"
+speaker = "Via"
 text = "And again I caught you. You kept to the stone longer than before, but the void under these last caves is hungrier."
 cue = &"glow"
 
@@ -22,7 +22,7 @@ text = "I was so close. One more cave and I would have reached its hall first."
 
 [sub_resource type="Resource" id="Line_04"]
 script = ExtResource("2_line")
-speaker = "Vesper"
+speaker = "Via"
 text = "Close is not enough. Every time I turn time for you, its thread grows thinner."
 cue = &"dim"
 
@@ -33,7 +33,7 @@ text = "Then how many more times can you save me?"
 
 [sub_resource type="Resource" id="Line_06"]
 script = ExtResource("2_line")
-speaker = "Vesper"
+speaker = "Via"
 text = "Not many. Back to the beginning once more. Remember every stone I lit for you."
 cue = &"lead"
 
@@ -47,5 +47,5 @@ script = ExtResource("1_data")
 lines = Array[ExtResource("2_line")]([SubResource("Line_01"), SubResource("Line_02"), SubResource("Line_03"), SubResource("Line_04"), SubResource("Line_05"), SubResource("Line_06"), SubResource("Line_07")])
 speaker_colors = Dictionary[String, Color]({
 "Anima": Color(0.95, 0.83, 0.74, 1),
-"Vesper": Color(0.55, 1, 0.88, 1)
+"Via": Color(0.55, 1, 0.88, 1)
 })

@@ -11,6 +11,8 @@ const MEETING: String = "res://narrative/cutscenes/butterfly_meeting.tscn"
 ## The playable Eclipse prologue; not part of this run any more (see BOSS_INTRO).
 const ECLIPSE: String = "res://combat/arena/eclipse_prologue.tscn"
 const CATACLYSM: String = "res://combat/arena/cataclysm.tscn"
+const BOSS_ENDING: String = "res://narrative/cutscenes/boss_ending.tscn"
+const CREDITS: String = "res://presentation/ending/credits.tscn"
 const BLESSING_ALTAR: Script = preload("res://levels/room_1/blessing_altar.gd")
 const ROOMS: Array[String] = [
 	"res://levels/room_1/room_1.tscn",
@@ -58,9 +60,13 @@ func _on_scene_changed() -> void:
 	elif path == CATACLYSM:
 		CaveRoomEffects.add_stage_overlay(current_scene)
 		current_scene.add_to_group(&"campaign_arena")
-		current_scene.connect(&"victory", _flash_to.bind(MENU), CONNECT_ONE_SHOT)
+		current_scene.connect(&"victory", _flash_to.bind(BOSS_ENDING), CONNECT_ONE_SHOT)
 		for picker: Node in get_nodes_in_group(&"arena_difficulty_picker"):
 			(picker as Control).hide()
+	elif path == BOSS_ENDING:
+		current_scene.connect(&"finished", _queue_scene.bind(CREDITS), CONNECT_ONE_SHOT)
+	elif path == CREDITS:
+		current_scene.connect(&"finished", _flash_to.bind(MENU), CONNECT_ONE_SHOT)
 	else:
 		var index: int = ROOMS.find(path)
 		if index >= 0:
