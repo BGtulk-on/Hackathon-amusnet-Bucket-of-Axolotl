@@ -6,6 +6,7 @@ extends RefCounted
 const BODY: Texture2D = preload("res://assets/characters/boss/stretched arms/boss_body.png")
 const SHAFT: Texture2D = preload("res://assets/characters/boss/stretched arms/arm_shaft_var/arm_shaft.png")
 const SPEAR: Texture2D = preload("res://assets/characters/boss/stretched arms/arm_tip_spear.png")
+const SPEAR_NO_BLADE: Texture2D = preload("res://assets/characters/boss/stretched arms/arm_tip_spear_no_blade.png")
 const OUTLINE: Color = Color("#0b0910")
 const RIM: Color = Color("#8a7c99")
 const SHAFT_LIFT: float = 1.9
@@ -43,7 +44,7 @@ static func eye(breath: float) -> Vector2:
 ## Paints a tentacle along its sampled path: an obsidian shaft, a glowing vein in the
 ## attack colour, and optionally a spear tip whose point ends exactly at the path's end.
 static func draw_limb(canvas: CanvasItem, points: PackedVector2Array, vein: Color, width: float,
-		shade: Color, spear: bool) -> void:
+		shade: Color, spear: bool, no_blade: bool = false) -> void:
 	if points.size() < 2:
 		return
 	canvas.draw_polyline(points, OUTLINE, width + 4.0, true)
@@ -79,6 +80,7 @@ static func draw_limb(canvas: CanvasItem, points: PackedVector2Array, vein: Colo
 	# Short enough to stay on the last straight stretch of the curve, as wide as the limb.
 	var size: Vector2 = Vector2(clampf(width / 30.0, 0.5, 1.4), clampf(width / 16.0, 0.8, 2.4))
 	canvas.draw_set_transform(points[last], direction.angle(), size)
-	canvas.draw_texture_rect(SPEAR, Rect2(Vector2(-SPEAR_SIZE.x, -SPEAR_SIZE.y * 0.5), SPEAR_SIZE),
+	var spear_tex: Texture2D = SPEAR_NO_BLADE if no_blade else SPEAR
+	canvas.draw_texture_rect(spear_tex, Rect2(Vector2(-SPEAR_SIZE.x, -SPEAR_SIZE.y * 0.5), SPEAR_SIZE),
 		false, shade)
 	canvas.draw_set_transform(Vector2.ZERO)

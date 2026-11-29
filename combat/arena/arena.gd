@@ -131,6 +131,7 @@ func _ready() -> void:
 		_enemy = PRACTICE_ENEMY.instantiate() as Node2D
 		_enemy.position = _layout_point(Vector2(1530, 900))
 		add_child(_enemy)
+	CaveRoomEffects.add_stage_overlay(self)
 
 
 func _setup_ceiling_spikes() -> void:
@@ -490,6 +491,7 @@ func _apply_consequences() -> void:
 		_boss.hit_damage = 1
 		_boss.direct_damage_scale = Blessings.boss_hit()
 		_boss.damage_unit = roundi(Blessings.BASE_HIT / 2.0)
+		_boss.set_weapon_stolen(Blessings.has(Blessings.Id.BOSS_WEAPON))
 		var powers: BlessingPowers = BlessingPowers.new()
 		powers.setup(self, _boss, _player)
 		add_child(powers)

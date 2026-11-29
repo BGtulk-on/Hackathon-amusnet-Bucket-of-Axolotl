@@ -26,6 +26,7 @@ signal pogoed
 signal dashed
 
 const WIND_SLASH_SCENE: PackedScene = preload("res://core/player/effects/wind_slash.tscn")
+const BLADE_FRAMES: SpriteFrames = preload("res://core/player/player_frames_blade.tres")
 const KIND_SIDE: StringName = &"side"
 const KIND_UP: StringName = &"up"
 const KIND_DOWN: StringName = &"down"
@@ -316,7 +317,14 @@ func _apply_blessings() -> void:
 		side_slash_offset *= reach
 	if Blessings.has(Blessings.Id.IMMORTAL_FLASH):
 		dash_invulnerable = true
-	down_attack_enabled = not Blessings.has(Blessings.Id.BOSS_WEAPON)
+	var has_boss_weapon: bool = Blessings.has(Blessings.Id.BOSS_WEAPON)
+	down_attack_enabled = not has_boss_weapon
+	if has_boss_weapon and _sprite != null:
+		var current_anim: StringName = _sprite.animation
+		var was_playing: bool = _sprite.is_playing()
+		_sprite.sprite_frames = BLADE_FRAMES
+		if was_playing and _sprite.sprite_frames.has_animation(current_anim):
+			_sprite.play(current_anim)
 
 
 ## Movement and cameras update in _physics_process. At 60 ticks on a 74/144 Hz screen,

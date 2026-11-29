@@ -16,6 +16,8 @@ enum Attack { JAB, ORB, DELAYED_ORB, FAULT, STEAL, SWEEP }
 
 const ORB_SCENE: PackedScene = preload("res://combat/attacks/cinder_orb.tscn")
 const VULNERABLE_OUTLINE_SHADER: Shader = preload("res://combat/boss/vulnerable_outline.gdshader")
+const NO_BLADE_FRAMES: SpriteFrames = preload("res://combat/boss/eclipse_frames_no_blade.tres")
+const FLOOR_ARM_NO_BLADE_FRAMES: SpriteFrames = preload("res://combat/boss/floor_arm_frames_no_blade.tres")
 const EMERGE_DURATION: float = 1.35
 const CROWN: Vector2 = Vector2(0, -287)
 const REACH: float = 618.0
@@ -44,6 +46,7 @@ const STEAL_SINK_FRAME_TIME: float = 0.1
 # Tile Steal: a hand rises from the floor where the player stands, then tears out 3 tiles of it.
 # It never reaches under Eclipse: the rubble at its feet spans about 130 px either side.
 const STEAL_FRAMES: SpriteFrames = preload("res://combat/boss/tile_steal_frames.tres")
+const STEAL_NO_BLADE_FRAMES: SpriteFrames = preload("res://combat/boss/tile_steal_frames_no_blade.tres")
 const STEAL_HALF_WIDTH: float = 60.0
 const STEAL_MIN_DISTANCE: float = 130.0 + STEAL_HALF_WIDTH
 const STEAL_MAX_USES: int = 3
@@ -67,6 +70,7 @@ const ARM_ART_RATIO: float = 24.0 / 17.0
 # The whip spike frames (whip_arm_frames.tres) are drawn along WhipArm, stretched end to end.
 # The painted tip stops at 86% of the frame, so the line runs past the intended tip by the rest.
 const WHIP_FRAMES: SpriteFrames = preload("res://combat/boss/whip_arm_frames.tres")
+const WHIP_NO_BLADE_FRAMES: SpriteFrames = preload("res://combat/boss/whip_arm_frames_no_blade.tres")
 const WHIP_PAINTED_FRACTION: float = 0.86
 # Width keeps the frame near its painted proportions (length = 2 x width) within these limits;
 # at full reach the shaft (18 of 128 px) matches the 34 px jab hitbox.
@@ -109,6 +113,9 @@ var direct_damage_scale: float = 1.0
 ## Multiplies the damage a reflected orb deals (the final fight counts health in
 ## larger units, see Blessings.BOSS_HEALTH).
 var damage_unit: int = 1
+## True for this run only when the player chose the Boss Weapon blessing:
+## swaps Eclipse's body textures to the no-blade set and nerfs its attack damage.
+var weapon_stolen: bool = false
 var can_steal_at: Callable
 var _direct_damage_remainder: float = 0.0
 var _phase: Phase = Phase.INTRO
@@ -154,6 +161,7 @@ var _collapse_burst_spawned: bool = false
 
 # The spike frames rotated so each frame's base (bottom edge) starts the WhipArm line.
 static var _whip_textures: Array[Texture2D] = []
+static var _whip_no_blade_textures: Array[Texture2D] = []
 
 @onready var _hurtbox: Area2D = $Hurtbox
 @onready var _body: AnimatedSprite2D = $Body
@@ -175,6 +183,7 @@ func _ready() -> void:
 	_build_steal_hand()
 	if challenge_mode:
 		_fit_rooted_body()
+	_apply_weapon_stolen_visuals()
 	current_health = max_health
 	_report_health()
 	if start_automatically:
@@ -232,6 +241,26 @@ func configure(has_spear: bool, maximum: int) -> void:
 	_direct_damage_remainder = 0.0
 	if is_node_ready():
 		_report_health()
+
+
+func set_weapon_stolen(stolen: bool) -> void:
+	weapon_stolen = stolen
+	if is_node_ready():
+		_apply_weapon_stolen_visuals()
+
+
+func _apply_weapon_stolen_visuals() -> void:
+	if not weapon_stolen or _body == null:
+		return
+	var current_anim: StringName = _body.animation
+	var was_playing: bool = _body.is_playing()
+	_body.sprite_frames = NO_BLADE_FRAMES
+	if was_playing and _body.sprite_frames.has_animation(current_anim):
+		_body.play(current_anim)
+	if _floor_arm != null:
+		_floor_arm.sprite_frames = FLOOR_ARM_NO_BLADE_FRAMES
+	if _steal_hand != null:
+		_steal_hand.sprite_frames = STEAL_NO_BLADE_FRAMES
 
 
 func start_intro() -> void:
@@ -524,7 +553,7 @@ func _check_limb_paths(paths: Array[PackedVector2Array], width: float) -> void:
 
 
 func _attack_damage() -> int:
-	return 2
+	return 1 if weapon_stolen else 2
 
 
 func _check_contact(delta: float) -> void:
@@ -858,15 +887,20 @@ func _arm_curve(root: Vector2, pose: PackedVector2Array) -> PackedVector2Array:
 
 
 static func _load_whip_textures() -> void:
-	if not _whip_textures.is_empty():
-		return
-	for index: int in range(WHIP_FRAMES.get_frame_count(&"spike")):
-		var image: Image = WHIP_FRAMES.get_frame_texture(&"spike", index).get_image()
-		image.decompress()
-		# Clockwise turns the frame's bottom edge (the spike's base) into the left edge, which
-		# STRETCH maps to the start of the line.
-		image.rotate_90(CLOCKWISE)
-		_whip_textures.append(ImageTexture.create_from_image(image))
+	if _whip_textures.is_empty():
+		for index: int in range(WHIP_FRAMES.get_frame_count(&"spike")):
+			var image: Image = WHIP_FRAMES.get_frame_texture(&"spike", index).get_image()
+			image.decompress()
+			# Clockwise turns the frame's bottom edge (the spike's base) into the left edge, which
+			# STRETCH maps to the start of the line.
+			image.rotate_90(CLOCKWISE)
+			_whip_textures.append(ImageTexture.create_from_image(image))
+	if _whip_no_blade_textures.is_empty():
+		for index: int in range(WHIP_NO_BLADE_FRAMES.get_frame_count(&"spike")):
+			var image: Image = WHIP_NO_BLADE_FRAMES.get_frame_texture(&"spike", index).get_image()
+			image.decompress()
+			image.rotate_90(CLOCKWISE)
+			_whip_no_blade_textures.append(ImageTexture.create_from_image(image))
 
 
 ## The left arm is the painted spike growing out of the shoulder stub while attacking; when idle
@@ -917,7 +951,8 @@ func _set_whip(points: PackedVector2Array, frame: int) -> void:
 	_whip_arm.width = clampf((length + overshoot) * 0.5, WHIP_MIN_WIDTH, WHIP_MAX_WIDTH)
 	# The painted shaft is 18 of the frame's 128 px.
 	_whip_arm.set_meta(&"hurt_radius", _whip_arm.width * 9.0 / 128.0 + 4.0)
-	_whip_arm.texture = _whip_textures[clampi(frame, 0, _whip_textures.size() - 1)]
+	var textures: Array[Texture2D] = _whip_no_blade_textures if weapon_stolen else _whip_textures
+	_whip_arm.texture = textures[clampi(frame, 0, textures.size() - 1)]
 
 
 func _update_magic_arm(armless: bool) -> void:

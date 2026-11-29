@@ -13,7 +13,7 @@ enum Id {
 	GOD_MODE,        ## Boss fight, once (V): 10 s of double damage and +2 hearts; then double damage taken.
 	ECHO,            ## Boss fight (V): 1-5 falling stones, 20 damage each; costs a heart per use.
 	IMMORTAL_FLASH,  ## Invulnerable while dashing.
-	BOSS_WEAPON,     ## Hits deal 75 instead of 50; -1 heart and no down attack (C).
+	BOSS_WEAPON,     ## Steal boss blade: hits deal 75 instead of 50, boss attacks deal half damage; -1 heart and no down attack (C).
 }
 
 ## The two choices offered after each level (1-4), with their card texts.
@@ -32,7 +32,7 @@ const CHOICES: Dictionary[int, Array] = {
 	],
 	4: [
 		[Id.IMMORTAL_FLASH, "Immortal Flash", "Nothing can hurt you while you dash."],
-		[Id.BOSS_WEAPON, "Boss Weapon", "Your hits deal 75 instead of 50. You lose a heart and the down attack (C)."],
+		[Id.BOSS_WEAPON, "Boss Weapon", "Steal the boss's blade: your hits deal 75 instead of 50 and boss attacks deal half damage. Lose a heart and down attack (C)."],
 	],
 }
 

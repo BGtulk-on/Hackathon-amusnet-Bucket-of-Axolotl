@@ -147,3 +147,20 @@ theme_override_styles/hover = SubResource("StyleBoxFlat_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_hover")
 theme_override_styles/focus = SubResource("StyleBoxFlat_focus")
 text = "Resume · Esc"
+
+[node name="Exit" type="Button" parent="PauseScreen/Center/Frame/Inset/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(212, 50)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.92, 0.84, 0.73, 1)
+theme_override_colors/font_hover_color = Color(1, 0.94, 0.82, 1)
+theme_override_colors/font_focus_color = Color(1, 0.94, 0.82, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 23
+theme_override_styles/normal = SubResource("StyleBoxFlat_resume")
+theme_override_styles/hover = SubResource("StyleBoxFlat_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_hover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_focus")
+text = "Exit"

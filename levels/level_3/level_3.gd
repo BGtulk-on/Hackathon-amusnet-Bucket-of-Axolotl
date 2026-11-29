@@ -4,6 +4,9 @@ signal cleared
 
 const ORI: PackedScene = preload("res://core/player/player.tscn")
 const DEATH_SCREEN: PackedScene = preload("res://levels/common/death_screen.tscn")
+const LEVEL_MUSIC: AudioStreamMP3 = preload("res://assets/music/3level.mp3")
+const LEVEL_MUSIC_DB: float = -8.0
+const MUSIC_FADE_IN_SECONDS: float = 1.0
 const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
 const CaveRoof = preload("res://levels/level_3/cave_roof.gd")
 const StoneFormation = preload("res://levels/level_3/stone_formation.gd")
@@ -87,6 +90,7 @@ var _flow: Node
 var _finished: bool = false
 var _trail: ButterflyTrail
 var _spikes: Array[FallingSpike] = []
+var _level_music: LevelMusic
 
 
 func _ready() -> void:
@@ -119,6 +123,7 @@ func _ready() -> void:
 	finish.name = &"Finish"
 	_add_butterfly_trail()
 	CaveRoomEffects.add_stage_overlay(self)
+	_start_level_music()
 
 
 ## Room 1's guide: the butterfly flies the route and lights the mushrooms. The level
@@ -365,6 +370,7 @@ func _on_exit_entered(body: Node2D) -> void:
 		return
 	_finished = true
 	_player.set_controls_enabled(false)
+	_stop_level_music(1.0)
 	# Room 1's white flash from the butterfly, then on to Level 4.
 	await _trail.play_flash()
 	# The white holds while Vesper offers her blessing.
@@ -382,6 +388,7 @@ func _on_exit_entered(body: Node2D) -> void:
 func _rescue_from_void() -> void:
 	_finished = true
 	_player.set_controls_enabled(false)
+	_stop_level_music(0.9)
 	LevelDeath.flash_to_rescue(self, _player, VOID_RESCUE_SCENE_PATH)
 
 
@@ -390,7 +397,20 @@ func _rescue_from_void() -> void:
 func _on_player_died() -> void:
 	_finished = true
 	_hud.hide()
+	_stop_level_music(0.8)
 	LevelDeath.flash_to_rescue(self, _player, "res://levels/level_3/hit_rescue.tscn")
+
+
+func _start_level_music() -> void:
+	if _level_music != null:
+		return
+	_level_music = LevelMusic.play_for(self, LEVEL_MUSIC, &"Level3Music",
+		LEVEL_MUSIC_DB, MUSIC_FADE_IN_SECONDS)
+
+
+func _stop_level_music(fade_duration: float = 1.0) -> void:
+	if _level_music != null:
+		_level_music.stop_music(fade_duration)
 
 
 func _restart_level() -> void:

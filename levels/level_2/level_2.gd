@@ -3,6 +3,9 @@ extends Node2D
 signal cleared
 
 const ORI: PackedScene = preload("res://core/player/player.tscn")
+const LEVEL_MUSIC: AudioStreamMP3 = preload("res://assets/music/2level.mp3")
+const LEVEL_MUSIC_DB: float = -8.0
+const MUSIC_FADE_IN_SECONDS: float = 1.0
 const SELECTOR: Script = preload("res://assets/environments/modular/terrain_expansion/terrain_selector.gd")
 const SPIKE_ART: Texture2D = preload("res://assets/environments/modular/details/spikes/stalagmites_12.png")
 const LEVEL_3_SCENE_PATH: String = "res://levels/level_3/level_3.tscn"
@@ -74,6 +77,7 @@ var _hint: Label
 var _finished: bool = false
 var _active_flow: Node
 var _trail: ButterflyTrail
+var _level_music: LevelMusic
 
 
 func _ready() -> void:
@@ -113,6 +117,7 @@ func _ready() -> void:
 	if spawn_shooters:
 		_add_shooters()
 	CaveRoomEffects.add_stage_overlay(self)
+	_start_level_music()
 
 
 func _add_wall_arms() -> void:
@@ -263,6 +268,7 @@ func _on_exit_entered(body: Node2D) -> void:
 	if body != _player or _finished or _player.is_dead():
 		return
 	_finish("")
+	_stop_level_music(1.0)
 	# Room 1's white flash from the butterfly, then on to Level 3.
 	await _trail.play_flash()
 	# The white holds while Vesper offers her blessing.
@@ -279,7 +285,20 @@ func _on_exit_entered(body: Node2D) -> void:
 ## down), back to Level 1.
 func _on_player_died() -> void:
 	_finish("")
+	_stop_level_music(0.8)
 	LevelDeath.flash_to_rescue(self, _player, "res://levels/level_2/hit_rescue.tscn")
+
+
+func _start_level_music() -> void:
+	if _level_music != null:
+		return
+	_level_music = LevelMusic.play_for(self, LEVEL_MUSIC, &"Level2Music",
+		LEVEL_MUSIC_DB, MUSIC_FADE_IN_SECONDS)
+
+
+func _stop_level_music(fade_duration: float = 1.0) -> void:
+	if _level_music != null:
+		_level_music.stop_music(fade_duration)
 
 
 func _finish(message: String) -> void:

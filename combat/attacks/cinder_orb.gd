@@ -113,7 +113,10 @@ func _on_body_entered(body: Node2D) -> void:
 			if (area.collision_layer & 8) != 0:
 				_reflect_from(area)
 				return
-		body.call(&"take_damage", 2 if _speed_scale > 1.0 else 1)
+		var orb_damage: int = 2 if _speed_scale > 1.0 else 1
+		if is_instance_valid(_boss) and bool(_boss.get(&"weapon_stolen")):
+			orb_damage = 1
+		body.call(&"take_damage", orb_damage)
 	elif body.is_in_group(&"one_way_terrain"):
 		# Orbs fly through jump-through platforms; solid stone breaks them.
 		return

@@ -3,6 +3,7 @@ extends CanvasLayer
 @onready var _arrival_flash: ColorRect = %ArrivalFlash
 @onready var _pause_screen: ColorRect = %PauseScreen
 @onready var _resume_button: Button = %Resume
+@onready var _exit_button: Button = %Exit
 
 var _paused_here: bool = false
 
@@ -15,6 +16,7 @@ func _ready() -> void:
 		escape.keycode = KEY_ESCAPE
 		InputMap.action_add_event(&"pause", escape)
 	_resume_button.pressed.connect(_resume)
+	_exit_button.pressed.connect(_exit_game)
 	_style_like_blessing_cards()
 	var flash: Tween = create_tween().set_ignore_time_scale(true)
 	flash.tween_interval(0.04)
@@ -54,17 +56,22 @@ func _style_like_blessing_cards() -> void:
 	content.add_child(ornament)
 	content.move_child(ornament, rule.get_index())
 
-	_resume_button.text = "RESUME  ·  ESC"
-	_resume_button.add_theme_font_size_override(&"font_size", 20)
+	_style_button(_resume_button, "RESUME  ·  ESC")
+	_style_button(_exit_button, "EXIT")
+
+
+func _style_button(button: Button, label: String) -> void:
+	button.text = label
+	button.add_theme_font_size_override(&"font_size", 20)
 	for state: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
 		var box: StyleBoxFlat = StyleBoxFlat.new()
 		box.bg_color = Color(0.16, 0.16, 0.17, 0.96) if state != &"focus" else Color(0, 0, 0, 0)
 		box.draw_center = state != &"focus"
 		box.set_border_width_all(2 if state in [&"hover", &"focus"] else 1)
 		box.border_color = Color(0.93, 0.93, 0.93) if state in [&"hover", &"focus"] else Color(0.62, 0.62, 0.62)
-		_resume_button.add_theme_stylebox_override(state, box)
+		button.add_theme_stylebox_override(state, box)
 	for color_name: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
-		_resume_button.add_theme_color_override(color_name,
+		button.add_theme_color_override(color_name,
 			Color(0.85, 0.85, 0.85) if color_name == &"font_color" else Color(0.97, 0.97, 0.97))
 
 
@@ -92,3 +99,7 @@ func _resume() -> void:
 	_paused_here = false
 	_pause_screen.hide()
 	get_tree().paused = false
+
+
+func _exit_game() -> void:
+	get_tree().quit()

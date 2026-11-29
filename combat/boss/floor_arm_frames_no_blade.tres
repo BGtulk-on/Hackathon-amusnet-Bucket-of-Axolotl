@@ -1,0 +1,54 @@
+[gd_resource type="SpriteFrames" load_steps=12 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/boss/floor_arm/floor_arm_claw_1_no_blade.png" id="1_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/floor_arm/floor_arm_claw_2_no_blade.png" id="2_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/floor_arm/floor_arm_claw_3_no_blade.png" id="3_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/floor_arm/floor_arm_claw_4_no_blade.png" id="4_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/floor_arm/floor_arm_claw_5_no_blade.png" id="5_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/floor_arm/floor_arm_claw_no_blade.png" id="6_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/floor_arm/floor_arm_claw_6_no_blade.png" id="7_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/floor_arm/floor_arm_claw_7_no_blade.png" id="8_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/floor_arm/floor_arm_claw_8_no_blade.png" id="9_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/floor_arm/floor_arm_claw_9_no_blade.png" id="10_tex"]
+[ext_resource type="Texture2D" path="res://assets/characters/boss/floor_arm/floor_arm_claw_10_no_blade.png" id="11_tex"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("9_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("10_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("11_tex")
+}],
+"loop": false,
+"name": &"erupt",
+"speed": 12.0
+}]

@@ -19,6 +19,8 @@ static func add_ambient_light(room: Node2D) -> void:
 
 
 static func add_stage_overlay(stage: Node) -> void:
+	if stage.get_node_or_null(^"StageOverlay") != null:
+		return
 	stage.add_child(STAGE_OVERLAY.instantiate())
 
 

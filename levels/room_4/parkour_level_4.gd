@@ -3,6 +3,9 @@ extends "res://levels/common/platform_level.gd"
 signal cleared
 
 const DEATH_SCREEN: PackedScene = preload("res://levels/common/death_screen.tscn")
+const LEVEL_MUSIC: AudioStreamMP3 = preload("res://assets/music/4level.mp3")
+const LEVEL_MUSIC_DB: float = -8.0
+const MUSIC_FADE_IN_SECONDS: float = 1.0
 const ABYSS_ATMOSPHERE: Shader = preload("res://levels/level_3/abyss_atmosphere.gdshader")
 const CaveRoof = preload("res://levels/level_3/cave_roof.gd")
 const VOID_MIST_Y: float = 1400.0
@@ -57,6 +60,7 @@ var _death_screen: CaveDeathScreen
 var _trail: ButterflyTrail
 var _arms: Array[WallArm] = []
 var _spikes: Array[FallingSpike] = []
+var _level_music: LevelMusic
 
 
 func _ready() -> void:
@@ -87,6 +91,7 @@ func _ready() -> void:
 	_replace_guide()
 	_replace_turrets_with_arms()
 	CaveRoomEffects.add_stage_overlay(self)
+	_start_level_music()
 
 
 ## The scene's placeholder guide and turrets give way to the guide and wall arms of
@@ -285,6 +290,7 @@ func _on_kill_zone_body_entered(body: Node2D) -> void:
 		return
 	_completed = true
 	_player.set_controls_enabled(false)
+	_stop_level_music(0.9)
 	LevelDeath.flash_to_rescue(self, _player, VOID_RESCUE_SCENE_PATH)
 
 
@@ -294,6 +300,7 @@ func _on_player_died() -> void:
 	if _completed:
 		return
 	_completed = true
+	_stop_level_music(0.8)
 	LevelDeath.flash_to_rescue(self, _player, "res://levels/room_4/hit_rescue.tscn")
 
 
@@ -302,6 +309,7 @@ func _on_goal_body_entered(body: Node2D) -> void:
 		return
 	_completed = true
 	_player.set_controls_enabled(false)
+	_stop_level_music(1.0)
 	# Room 1's white flash from the butterfly, then on to the boss fight.
 	await _trail.play_flash()
 	# The white holds while Vesper offers her blessing.
@@ -313,6 +321,18 @@ func _on_goal_body_entered(body: Node2D) -> void:
 		get_tree().change_scene_to_file(BOSS_SCENE_PATH)
 	else:
 		cleared.emit()
+
+
+func _start_level_music() -> void:
+	if _level_music != null:
+		return
+	_level_music = LevelMusic.play_for(self, LEVEL_MUSIC, &"Level4Music",
+		LEVEL_MUSIC_DB, MUSIC_FADE_IN_SECONDS)
+
+
+func _stop_level_music(fade_duration: float = 1.0) -> void:
+	if _level_music != null:
+		_level_music.stop_music(fade_duration)
 
 
 func _build_death_screen() -> void:

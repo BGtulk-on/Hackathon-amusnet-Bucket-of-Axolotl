@@ -39,7 +39,10 @@ func _start() -> void:
 
 func _on_scene_changed() -> void:
 	var path: String = current_scene.scene_file_path
-	_soundtrack.play_cue(_cue_for_scene(path))
+	if path == ROOMS[1] or path == ROOMS[2] or path == ROOMS[3]:
+		_soundtrack.stop_music(0.5)
+	else:
+		_soundtrack.play_cue(_cue_for_scene(path))
 	if _flash.is_covering():
 		_flash.flash_out()
 	if path == MENU:
@@ -73,12 +76,13 @@ func _on_scene_changed() -> void:
 func _cue_for_scene(path: String) -> CampaignSoundtrack.Cue:
 	if path == ECLIPSE or path == CATACLYSM or path == BOSS_INTRO:
 		return CampaignSoundtrack.Cue.RITUAL_BELL
-	# Room 1, Level 2 and Level 3 share one theme (it keeps playing between them).
+	# Room 1 uses the shared theme; Levels 2, 3 and 4 play their own tracks.
 	return CampaignSoundtrack.Cue.DESCENDING_MOTIF
 
 
 func _start_new_run() -> void:
 	_won_opening_trial = false
+	Blessings.reset()
 
 
 func _on_opening_trial_ended(won: bool) -> void:
