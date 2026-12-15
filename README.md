@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/ui/heart/heart.png" alt="Flash:Back Heart" width="64" />
+<img src="art_source/main_menu.png" alt="Flash:Back Main Menu" width="100%" />
 
 # Flash:Back
 
@@ -8,10 +8,6 @@
 
 [![Play Live Demo](https://img.shields.io/badge/Play_Live_Demo-Browser-8b1e24?style=for-the-badge&logo=githubpages&logoColor=white)](https://bgtulk-on.github.io/Hackathon-amusnet-Bucket-of-Axolotl/)
 [![Godot 4.7.2](https://img.shields.io/badge/Made_with-Godot_4.7.2-478cbf?style=for-the-badge&logo=godotengine&logoColor=white)](https://godotengine.org/)
-
-<br />
-
-<img src="art_source/backgrounds/eclipse_sanctuary.webp" alt="Eclipse Sanctuary" width="100%" />
 
 </div>
 
@@ -37,7 +33,7 @@ godot --path . --script res://levels/play_full_game.gd
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="assets/characters/main/idle/player_idle_blade.png" alt="Via" height="140" /><br />
+      <img src="art_source/via_idle.gif" alt="Via" height="140" /><br />
       <b>Via</b><br />
       <sub>Tiny, fast, armed and ready.</sub>
     </td>
@@ -47,7 +43,7 @@ godot --path . --script res://levels/play_full_game.gd
       <sub>Does not like visitors.</sub>
     </td>
     <td align="center" width="33%">
-      <img src="assets/characters/butterfly/butter.png" alt="Cave Butterfly" height="120" /><br />
+      <img src="art_source/butterfly_idle.gif" alt="Cave Butterfly" height="120" /><br />
       <b>Cave Butterfly</b><br />
       <sub>Just vibing in the dark.</sub>
     </td>
@@ -78,7 +74,7 @@ godot --path . --script res://levels/play_full_game.gd
 ---
 
 <div align="center">
-  <img src="assets/ui/guba1_cutout.png" alt="Cave Mushroom" height="56" />
+  <img src="art_source/heart_beat.gif" alt="Flash:Back Heart" height="56" />
   <br />
   <sub>Made by <b>Bucket of Axolotl</b> at the Amusnet Hackathon.</sub>
 </div>
